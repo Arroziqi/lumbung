@@ -1,0 +1,1305 @@
+openapi: 3.1.0
+info:
+  title: Personal Finance Assistant API
+  version: 1.1.0
+  summary: Household expense tracking and adaptive weekly budgeting (MVP 1).
+  description: |
+    Status: Living (docs/00-governance/documentation-standards.md §1) — approved
+    starting point, refined together with the code during development.
+    Contract-first API (ADR-0008). Conventions: docs/06-api/api-guidelines.md.
+    - Money: integer IDR. Quantity: decimal string with up to 3 decimals.
+    - Dates: YYYY-MM-DD in the household timezone. Instants: RFC 3339 UTC.
+    - Errors: application/problem+json with `code` and `request_id`.
+    - Tags correspond to backend modules.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: identity
+  - name: household
+  - name: ledger
+  - name: budgeting
+  - name: reporting
+
+paths:
+  # ───────────────────────────── identity ─────────────────────────────
+  /auth/register:
+    post:
+      tags: [identity]
+      operationId: register
+      summary: Register a user and start a session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Registered and logged in. Sets the refresh cookie.
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/RefreshCookie' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/login:
+    post:
+      tags: [identity]
+      operationId: login
+      summary: Log in with email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Logged in. Sets the refresh cookie.
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/RefreshCookie' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/refresh:
+    post:
+      tags: [identity]
+      operationId: refreshSession
+      summary: Rotate the refresh token and issue a new access token
+      description: "Reads the `pfa_refresh` cookie. Requires header `X-Requested-With: pfa-web`."
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XRequestedWith'
+      responses:
+        '200':
+          description: Rotated.
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/RefreshCookie' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /auth/logout:
+    post:
+      tags: [identity]
+      operationId: logout
+      summary: Revoke the current session
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XRequestedWith'
+      responses:
+        '204': { description: Logged out. Clears the refresh cookie. }
+
+  /auth/password/forgot:
+    post:
+      tags: [identity]
+      operationId: requestPasswordReset
+      summary: Email a password reset link (same response whether or not the email exists)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        '202': { description: Accepted. If the email is registered, a link valid 60 minutes is sent. }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/password/reset:
+    post:
+      tags: [identity]
+      operationId: resetPassword
+      summary: Set a new password with a reset token; revokes all sessions of the user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, new_password]
+              properties:
+                token: { type: string, minLength: 20, maxLength: 100 }
+                new_password: { type: string, minLength: 8, maxLength: 128, writeOnly: true }
+      responses:
+        '204': { description: Password changed. The user must log in again. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /me:
+    get:
+      tags: [identity]
+      operationId: getMe
+      summary: Current user
+      responses:
+        '200':
+          description: Current user.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  # ───────────────────────────── household ─────────────────────────────
+  /me/households:
+    get:
+      tags: [household]
+      operationId: listMyHouseholds
+      summary: Households the current user belongs to
+      responses:
+        '200':
+          description: Memberships.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Household' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /households:
+    post:
+      tags: [household]
+      operationId: createHousehold
+      summary: Create a household; caller becomes owner; default categories are created
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateHouseholdRequest' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Household' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /households/{householdId}:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+    get:
+      tags: [household]
+      operationId: getHousehold
+      responses:
+        '200':
+          description: Household.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Household' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [household]
+      operationId: updateHousehold
+      summary: Update name or timezone (owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateHouseholdRequest' }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Household' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /households/{householdId}/members:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+    get:
+      tags: [household]
+      operationId: listMembers
+      responses:
+        '200':
+          description: Active members.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Member' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /households/{householdId}/members/{memberId}:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+      - $ref: '#/components/parameters/MemberId'
+    patch:
+      tags: [household]
+      operationId: changeMemberRole
+      summary: Change a member's role (owner). Fails with `last_owner` if no owner would remain.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { $ref: '#/components/schemas/Role' }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Member' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [household]
+      operationId: removeMember
+      summary: Remove a member (owner) or leave (own membership). Fails with `last_owner`.
+      responses:
+        '204': { description: Removed. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /households/{householdId}/invitations:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+    get:
+      tags: [household]
+      operationId: listInvitations
+      summary: List invitations (owner)
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/InvitationStatus' }
+      responses:
+        '200':
+          description: Invitations, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Invitation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [household]
+      operationId: createInvitation
+      summary: Create a link invitation (no email) or an email invitation (owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateInvitationRequest' }
+      responses:
+        '201':
+          description: Created. `invitation_url` is returned only here and on resend.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvitationCreated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /households/{householdId}/invitations/{invitationId}:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+      - $ref: '#/components/parameters/InvitationId'
+    delete:
+      tags: [household]
+      operationId: revokeInvitation
+      summary: Revoke a pending invitation (owner)
+      responses:
+        '204': { description: Revoked. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /households/{householdId}/invitations/{invitationId}/resend:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+      - $ref: '#/components/parameters/InvitationId'
+    post:
+      tags: [household]
+      operationId: resendInvitation
+      summary: Issue a new token (old one stops working), extend expiry, re-send email for email kind (owner)
+      responses:
+        '200':
+          description: Re-issued.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvitationCreated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /invitations/preview:
+    post:
+      tags: [household]
+      operationId: previewInvitation
+      summary: Show household and inviter for a token without joining
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvitationTokenRequest' }
+      responses:
+        '200':
+          description: Valid invitation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvitationPreview' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /invitations/accept:
+    post:
+      tags: [household]
+      operationId: acceptInvitation
+      summary: Join the household of the invitation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvitationTokenRequest' }
+      responses:
+        '200':
+          description: Joined.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Household' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  # ───────────────────────────── ledger ─────────────────────────────
+  /households/{householdId}/categories:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+    get:
+      tags: [ledger]
+      operationId: listCategories
+      parameters:
+        - name: include_archived
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Categories ordered by sort_order, name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Category' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [ledger]
+      operationId: createCategory
+      summary: Create a category (owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCategoryRequest' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Category' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /households/{householdId}/categories/{categoryId}:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+      - $ref: '#/components/parameters/CategoryId'
+    patch:
+      tags: [ledger]
+      operationId: updateCategory
+      summary: Update name, icon, color, sort order (owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateCategoryRequest' }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Category' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      tags: [ledger]
+      operationId: archiveCategory
+      summary: Archive a category (owner). Never deletes.
+      responses:
+        '204': { description: Archived. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /households/{householdId}/transactions:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+    get:
+      tags: [ledger]
+      operationId: listTransactions
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: category_id, in: query, schema: { type: string, format: uuid } }
+        - name: q
+          in: query
+          description: Case-insensitive substring of description or item name.
+          schema: { type: string, minLength: 1, maxLength: 100 }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Transactions, newest transaction_date then created_at first.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TransactionList' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    post:
+      tags: [ledger]
+      operationId: recordTransaction
+      summary: Record an expense (quick entry = one item, detailed entry = many items)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordTransactionRequest' }
+            examples:
+              quick:
+                summary: Quick entry
+                value:
+                  category_id: 0193b5f0-0000-7000-8000-000000000001
+                  transaction_date: '2026-11-24'
+                  items:
+                    - { name: Teh, quantity: '1', line_total: 10000 }
+              receipt:
+                summary: Detailed entry
+                value:
+                  category_id: 0193b5f0-0000-7000-8000-000000000002
+                  transaction_date: '2026-11-24'
+                  description: Belanja pasar
+                  items:
+                    - { name: Ayam, quantity: '0.5', unit: kg, line_total: 24000 }
+                    - { name: Telur, quantity: '1', unit: kg, unit_price: 28000 }
+                    - { name: Teh, quantity: '1', unit: pcs, unit_price: 10000 }
+                    - { name: Minyak, quantity: '1', unit: liter, unit_price: 18000 }
+      responses:
+        '201':
+          description: Recorded. Amounts are computed by the server.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Transaction' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /households/{householdId}/transactions/{transactionId}:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+      - $ref: '#/components/parameters/TransactionId'
+    get:
+      tags: [ledger]
+      operationId: getTransaction
+      responses:
+        '200':
+          description: Transaction.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Transaction' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [ledger]
+      operationId: updateTransaction
+      summary: Update fields; `items`, when present, replaces all items. Requires current `version`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTransactionRequest' }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Transaction' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      tags: [ledger]
+      operationId: deleteTransaction
+      summary: Soft-delete a transaction
+      responses:
+        '204': { description: Deleted. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ───────────────────────────── budgeting ─────────────────────────────
+  /households/{householdId}/budgets:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+    get:
+      tags: [budgeting]
+      operationId: listBudgets
+      summary: Monthly budgets of a year
+      parameters:
+        - name: year
+          in: query
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 9999 }
+      responses:
+        '200':
+          description: Budgets ordered by period.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/MonthlyBudget' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /households/{householdId}/budgets/{period}:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+      - $ref: '#/components/parameters/Period'
+    get:
+      tags: [budgeting]
+      operationId: getBudget
+      summary: Budget of a period with reconciled segments
+      responses:
+        '200':
+          description: Budget detail.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MonthlyBudgetDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [budgeting]
+      operationId: putBudget
+      summary: Create or change the budget of a period (owner)
+      description: |
+        Create → initial allocation (BR-006). Change → revision + future rebalance (BR-007).
+        Same amount → no revision. Period at most 12 months ahead.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PutBudgetRequest' }
+      responses:
+        '200':
+          description: Changed or unchanged.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MonthlyBudgetDetail' }
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MonthlyBudgetDetail' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /households/{householdId}/budgets/{period}/revisions:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+      - $ref: '#/components/parameters/Period'
+    get:
+      tags: [budgeting]
+      operationId: listBudgetRevisions
+      responses:
+        '200':
+          description: Revisions, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/BudgetRevision' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ───────────────────────────── reporting ─────────────────────────────
+  /households/{householdId}/dashboard:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+    get:
+      tags: [reporting]
+      operationId: getDashboard
+      parameters:
+        - name: date
+          in: query
+          description: As-of date (default today in household timezone). Not in the future.
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Dashboard.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dashboard' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /households/{householdId}/reports/weekly:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+    get:
+      tags: [reporting]
+      operationId: getWeeklyReport
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: Any date; expanded to its Monday.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          description: Any date; expanded to its Sunday. Range ≤ 26 weeks.
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Weekly report.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WeeklyReport' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /households/{householdId}/reports/monthly:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+    get:
+      tags: [reporting]
+      operationId: getMonthlyReport
+      parameters:
+        - name: period
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Period' }
+      responses:
+        '200':
+          description: Monthly report.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MonthlyReport' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  headers:
+    RefreshCookie:
+      description: '`pfa_refresh=<token>; Path=/api/v1/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`'
+      schema: { type: string }
+
+  parameters:
+    HouseholdId:
+      { name: householdId, in: path, required: true, schema: { type: string, format: uuid } }
+    MemberId:
+      { name: memberId, in: path, required: true, schema: { type: string, format: uuid } }
+    InvitationId:
+      { name: invitationId, in: path, required: true, schema: { type: string, format: uuid } }
+    CategoryId:
+      { name: categoryId, in: path, required: true, schema: { type: string, format: uuid } }
+    TransactionId:
+      { name: transactionId, in: path, required: true, schema: { type: string, format: uuid } }
+    Period:
+      name: period
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Period' }
+    Page:
+      { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    PageSize:
+      { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    XRequestedWith:
+      name: X-Requested-With
+      in: header
+      required: true
+      schema: { type: string, const: pfa-web }
+
+  responses:
+    BadRequest:
+      description: Bad request (`invitation_invalid`, `password_reset_invalid`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthenticated:
+      description: '`unauthenticated` or `invalid_credentials`.'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: '`forbidden` or `invitation_email_mismatch`.'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: '`not_found` (also returned for households the caller is not a member of).'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: '`email_taken`, `already_member`, `last_owner`, `category_name_taken`, `category_archived`, `version_conflict`, `invitation_not_pending`.'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ValidationFailed:
+      description: '`validation_failed` with `errors[]`.'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooManyRequests:
+      description: '`rate_limited`. Includes `Retry-After` header.'
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    # ── primitives ──
+    Money:
+      type: integer
+      format: int64
+      description: Integer IDR.
+      minimum: 0
+    SignedMoney:
+      type: integer
+      format: int64
+      description: Integer IDR, may be negative (e.g. remaining budget, difference).
+    Quantity:
+      type: string
+      pattern: '^(?:0|[1-9]\d{0,6})(?:\.\d{1,3})?$'
+      description: Decimal > 0 and ≤ 1000000 with up to 3 decimals, e.g. "0.5".
+      examples: ['1', '0.5', '0.125']
+    Period:
+      type: string
+      pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+      examples: ['2026-11']
+    Role:
+      type: string
+      enum: [owner, member]
+    SegmentStatus:
+      type: string
+      enum: [closed, current, planned]
+    InvitationStatus:
+      type: string
+      enum: [pending, accepted, revoked, expired]
+    Problem:
+      type: object
+      required: [type, title, status, code, request_id]
+      properties:
+        type: { type: string, format: uri-reference, examples: ['https://errors.pfa.app/version_conflict'] }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        code: { type: string, examples: [version_conflict] }
+        request_id: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              field: { type: string, examples: ['items[0].quantity'] }
+              code: { type: string, examples: [must_be_positive] }
+              message: { type: string }
+    PageMeta:
+      type: object
+      required: [page, page_size, total_items, total_pages]
+      properties:
+        page: { type: integer }
+        page_size: { type: integer }
+        total_items: { type: integer }
+        total_pages: { type: integer }
+
+    # ── identity ──
+    RegisterRequest:
+      type: object
+      required: [email, password, full_name]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 8, maxLength: 128, writeOnly: true }
+        full_name: { type: string, minLength: 2, maxLength: 150 }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, writeOnly: true }
+    AuthResponse:
+      type: object
+      required: [user, access_token, token_type, expires_in]
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        access_token: { type: string }
+        token_type: { type: string, const: Bearer }
+        expires_in: { type: integer, description: Seconds., examples: [900] }
+    User:
+      type: object
+      required: [id, email, full_name, locale]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        full_name: { type: string }
+        locale: { type: string, examples: [id-ID] }
+
+    # ── household ──
+    CreateHouseholdRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 150 }
+        timezone: { type: string, default: Asia/Jakarta, description: IANA timezone. }
+    UpdateHouseholdRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 2, maxLength: 150 }
+        timezone: { type: string }
+    Household:
+      type: object
+      required: [id, name, timezone, currency, my_role, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        timezone: { type: string }
+        currency: { type: string, const: IDR }
+        my_role: { $ref: '#/components/schemas/Role' }
+        created_at: { type: string, format: date-time }
+    Member:
+      type: object
+      required: [id, user_id, full_name, email, role, joined_at]
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        full_name: { type: string }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/Role' }
+        joined_at: { type: string, format: date-time }
+    CreateInvitationRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          description: Present → email invitation (email is sent). Absent → link invitation.
+        expires_in_hours: { type: integer, minimum: 1, maximum: 168, default: 72 }
+    Invitation:
+      type: object
+      required: [id, kind, status, expires_at, created_at, invited_by]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [link, email] }
+        email: { type: [string, 'null'], format: email }
+        status: { $ref: '#/components/schemas/InvitationStatus' }
+        invited_by: { type: string, format: uuid }
+        expires_at: { type: string, format: date-time }
+        last_sent_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+    InvitationCreated:
+      allOf:
+        - $ref: '#/components/schemas/Invitation'
+        - type: object
+          required: [invitation_url]
+          properties:
+            invitation_url:
+              type: string
+              format: uri
+              description: '`{WEB_BASE_URL}/invite#t=<token>`. Shown once; never stored in plaintext.'
+            email_delivery:
+              type: string
+              enum: [sent, failed, not_applicable]
+    InvitationTokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, minLength: 20, maxLength: 100 }
+    InvitationPreview:
+      type: object
+      required: [household_name, inviter_name, kind, expires_at]
+      properties:
+        household_name: { type: string }
+        inviter_name: { type: string }
+        kind: { type: string, enum: [link, email] }
+        email_hint: { type: [string, 'null'], description: 'Masked, e.g. "b***@mail.com".' }
+        expires_at: { type: string, format: date-time }
+
+    # ── ledger ──
+    CreateCategoryRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        icon: { type: [string, 'null'], maxLength: 50 }
+        color: { type: [string, 'null'], maxLength: 20 }
+        sort_order: { type: integer, minimum: 0, maximum: 999 }
+    UpdateCategoryRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        icon: { type: [string, 'null'], maxLength: 50 }
+        color: { type: [string, 'null'], maxLength: 20 }
+        sort_order: { type: integer, minimum: 0, maximum: 999 }
+    Category:
+      type: object
+      required: [id, name, sort_order, is_default, archived_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        icon: { type: [string, 'null'] }
+        color: { type: [string, 'null'] }
+        sort_order: { type: integer }
+        is_default: { type: boolean }
+        archived_at: { type: [string, 'null'], format: date-time }
+    CategoryRef:
+      type: object
+      required: [id, name, archived]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        icon: { type: [string, 'null'] }
+        color: { type: [string, 'null'] }
+        archived: { type: boolean }
+    ItemInput:
+      type: object
+      required: [name, quantity]
+      description: Exactly one of `unit_price` or `line_total` (BR-002).
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+        unit: { type: string, minLength: 1, maxLength: 30, default: pcs }
+        unit_price: { type: integer, minimum: 0, maximum: 1000000000 }
+        line_total: { type: integer, minimum: 0, maximum: 1000000000 }
+      oneOf:
+        - required: [unit_price]
+          not: { required: [line_total] }
+        - required: [line_total]
+          not: { required: [unit_price] }
+    Item:
+      type: object
+      required: [id, position, name, quantity, unit, price_basis, unit_price, subtotal]
+      properties:
+        id: { type: string, format: uuid }
+        position: { type: integer, minimum: 1 }
+        name: { type: string }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+        unit: { type: string }
+        price_basis: { type: string, enum: [unit, total] }
+        unit_price: { $ref: '#/components/schemas/Money' }
+        subtotal: { $ref: '#/components/schemas/Money' }
+    RecordTransactionRequest:
+      type: object
+      required: [category_id, transaction_date, items]
+      properties:
+        category_id: { type: string, format: uuid }
+        transaction_date: { type: string, format: date }
+        description: { type: [string, 'null'], maxLength: 255 }
+        notes: { type: [string, 'null'], maxLength: 2000 }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/ItemInput' }
+    UpdateTransactionRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1 }
+        category_id: { type: string, format: uuid }
+        transaction_date: { type: string, format: date }
+        description: { type: [string, 'null'], maxLength: 255 }
+        notes: { type: [string, 'null'], maxLength: 2000 }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/ItemInput' }
+    Transaction:
+      type: object
+      required: [id, type, source, category, transaction_date, total_amount, items, version, created_by, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [expense] }
+        source: { type: string, enum: [web] }
+        category: { $ref: '#/components/schemas/CategoryRef' }
+        transaction_date: { type: string, format: date }
+        description: { type: [string, 'null'] }
+        notes: { type: [string, 'null'] }
+        total_amount: { $ref: '#/components/schemas/Money' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Item' }
+        version: { type: integer }
+        created_by: { $ref: '#/components/schemas/UserRef' }
+        updated_by: { $ref: '#/components/schemas/UserRef' }
+        can_modify: { type: boolean, description: Whether the caller may edit/delete it. }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    UserRef:
+      type: object
+      required: [id, full_name]
+      properties:
+        id: { type: string, format: uuid }
+        full_name: { type: string }
+    TransactionList:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Transaction' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+
+    # ── budgeting ──
+    PutBudgetRequest:
+      type: object
+      required: [amount]
+      properties:
+        amount: { type: integer, minimum: 0, maximum: 1000000000000 }
+        reason: { type: [string, 'null'], maxLength: 500 }
+    MonthlyBudget:
+      type: object
+      required: [id, period, amount, currency, current_revision, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        period: { $ref: '#/components/schemas/Period' }
+        amount: { $ref: '#/components/schemas/Money' }
+        currency: { type: string, const: IDR }
+        current_revision: { type: integer }
+        updated_at: { type: string, format: date-time }
+    Segment:
+      type: object
+      required: [period, segment_start, segment_end, day_count, target_amount, status]
+      properties:
+        period: { $ref: '#/components/schemas/Period' }
+        segment_start: { type: string, format: date }
+        segment_end: { type: string, format: date }
+        day_count: { type: integer, minimum: 1, maximum: 7 }
+        target_amount:
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+          description: null = untracked.
+        actual_amount: { $ref: '#/components/schemas/Money' }
+        status: { $ref: '#/components/schemas/SegmentStatus' }
+    MonthlyBudgetDetail:
+      type: object
+      required: [budget, actual_amount, remaining_amount, utilization_percent, segments]
+      properties:
+        budget: { $ref: '#/components/schemas/MonthlyBudget' }
+        actual_amount: { $ref: '#/components/schemas/Money' }
+        remaining_amount: { $ref: '#/components/schemas/SignedMoney' }
+        utilization_percent: { type: [number, 'null'], description: 1 decimal; null if amount is 0. }
+        segments:
+          type: array
+          items: { $ref: '#/components/schemas/Segment' }
+    BudgetRevision:
+      type: object
+      required: [revision_number, amount, changed_by, created_at]
+      properties:
+        revision_number: { type: integer }
+        amount: { $ref: '#/components/schemas/Money' }
+        reason: { type: [string, 'null'] }
+        changed_by: { $ref: '#/components/schemas/UserRef' }
+        created_at: { type: string, format: date-time }
+
+    # ── reporting ──
+    Week:
+      type: object
+      required: [week_start, week_end, target_amount, actual_amount, difference, status, over_target, has_untracked_segments, segments]
+      properties:
+        week_start: { type: string, format: date }
+        week_end: { type: string, format: date }
+        target_amount:
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+        actual_amount: { $ref: '#/components/schemas/Money' }
+        difference:
+          oneOf:
+            - $ref: '#/components/schemas/SignedMoney'
+            - type: 'null'
+          description: target − actual.
+        remaining_target:
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+          description: max(target − actual, 0).
+        over_target: { type: boolean }
+        status: { $ref: '#/components/schemas/SegmentStatus' }
+        has_untracked_segments: { type: boolean }
+        segments:
+          type: array
+          items: { $ref: '#/components/schemas/Segment' }
+    Change:
+      type: object
+      required: [amount, percent]
+      properties:
+        amount: { $ref: '#/components/schemas/SignedMoney' }
+        percent: { type: [number, 'null'], description: 1 decimal; null when previous is 0. }
+    CategorySpending:
+      type: object
+      required: [category, amount, percent]
+      properties:
+        category: { $ref: '#/components/schemas/CategoryRef' }
+        amount: { $ref: '#/components/schemas/Money' }
+        percent: { type: number }
+    ItemSpending:
+      type: object
+      required: [name, amount, times_bought]
+      properties:
+        name: { type: string }
+        amount: { $ref: '#/components/schemas/Money' }
+        times_bought: { type: integer }
+    TransactionSummary:
+      type: object
+      required: [id, transaction_date, category, total_amount, item_count, title]
+      properties:
+        id: { type: string, format: uuid }
+        transaction_date: { type: string, format: date }
+        category: { $ref: '#/components/schemas/CategoryRef' }
+        total_amount: { $ref: '#/components/schemas/Money' }
+        item_count: { type: integer }
+        title: { type: string, description: Description or first item name. }
+    Dashboard:
+      type: object
+      required: [as_of, period, month, current_week, previous_week_actual, week_change, category_breakdown, recent_transactions]
+      properties:
+        as_of: { type: string, format: date }
+        period: { $ref: '#/components/schemas/Period' }
+        month:
+          type: object
+          required: [budget_amount, actual_amount, remaining_amount, utilization_percent, over_budget]
+          properties:
+            budget_amount:
+              oneOf:
+                - $ref: '#/components/schemas/Money'
+                - type: 'null'
+              description: null when no budget is set.
+            actual_amount: { $ref: '#/components/schemas/Money' }
+            remaining_amount:
+              oneOf:
+                - $ref: '#/components/schemas/SignedMoney'
+                - type: 'null'
+            utilization_percent: { type: [number, 'null'] }
+            over_budget: { type: boolean }
+        current_week: { $ref: '#/components/schemas/Week' }
+        previous_week_actual: { $ref: '#/components/schemas/Money' }
+        week_change: { $ref: '#/components/schemas/Change' }
+        category_breakdown:
+          type: array
+          items: { $ref: '#/components/schemas/CategorySpending' }
+        recent_transactions:
+          type: array
+          maxItems: 5
+          items: { $ref: '#/components/schemas/TransactionSummary' }
+    WeeklyReport:
+      type: object
+      required: [from, to, weeks, total_actual, total_target]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        weeks:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Week'
+              - type: object
+                properties:
+                  change_vs_previous: { $ref: '#/components/schemas/Change' }
+        total_actual: { $ref: '#/components/schemas/Money' }
+        total_target:
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+    MonthlyReport:
+      type: object
+      required: [period, budget_amount, actual_amount, remaining_amount, utilization_percent, category_breakdown, weeks, top_items]
+      properties:
+        period: { $ref: '#/components/schemas/Period' }
+        budget_amount:
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+        actual_amount: { $ref: '#/components/schemas/Money' }
+        remaining_amount:
+          oneOf:
+            - $ref: '#/components/schemas/SignedMoney'
+            - type: 'null'
+        utilization_percent: { type: [number, 'null'] }
+        category_breakdown:
+          type: array
+          items: { $ref: '#/components/schemas/CategorySpending' }
+        weeks:
+          type: array
+          description: Segments of this month only, one entry per week the month touches.
+          items: { $ref: '#/components/schemas/Week' }
+        top_items:
+          type: array
+          maxItems: 10
+          items: { $ref: '#/components/schemas/ItemSpending' }

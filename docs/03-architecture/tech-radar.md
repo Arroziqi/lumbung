@@ -1,0 +1,79 @@
+---
+id: TECH-RADAR
+title: Technology Radar
+status: Accepted
+version: 1.1.0
+owner: Tech Lead
+last_updated: 2026-11-25
+---
+
+# Technology Radar
+
+Every technology used in the project is listed here. Adding, upgrading a major
+version, or removing one requires a row change in the same PR, and an ADR when it is
+an architectural choice (constitution A6). Exact versions are pinned in `go.mod` and
+`package.json` at foundation time (latest stable then).
+
+Rings: **Adopt** (use now) · **Trial** (use in a bounded place) · **Assess** (study,
+don't use yet) · **Hold** (do not use).
+
+## Backend
+
+| Technology | Ring | Purpose | Decision |
+| ---------- | ---- | ------- | -------- |
+| Go (latest stable) | Adopt | API language | ADR-0002 |
+| `net/http` + `go-chi/chi` | Adopt | Router/middleware (stdlib-compatible) | ADR-0002 |
+| `jackc/pgx` v5 | Adopt | PostgreSQL driver/pool | ADR-0005 |
+| `sqlc` | Adopt | Type-safe query generation per module | ADR-0005 |
+| `pressly/goose` | Adopt | Per-module migrations (own version table) | ADR-0005 |
+| `log/slog` | Adopt | Structured logging | — |
+| `golang-jwt/jwt` v5 (EdDSA) | Adopt | Access tokens | ADR-0009 |
+| `golang.org/x/crypto/argon2` | Adopt | Password hashing | ADR-0009 |
+| `google/uuid` (v7) | Adopt | IDs | — |
+| `getkin/kin-openapi` | Adopt | Contract validation in tests | ADR-0008 |
+| `testcontainers-go` | Adopt | Integration tests with real PostgreSQL | — |
+| `golangci-lint` + `depguard` | Adopt | Lint + import boundaries | ADR-0002 |
+| `oapi-codegen` | Assess | Server stubs from OpenAPI | ADR-0008 |
+| ORMs (GORM, ent) | Hold | — | Hide SQL; conflict with sqlc per-module approach |
+| Message broker (NATS, Kafka, RabbitMQ) | Assess | Events across services | Only at stage S2 |
+| Transactional outbox | Assess | Reliable events | Stage S1 |
+| PostgreSQL RLS | Assess | Defense-in-depth tenancy | ADR-0003 |
+| OpenTelemetry | Assess | Tracing | When >1 service |
+
+## Frontend
+
+| Technology | Ring | Purpose | Decision |
+| ---------- | ---- | ------- | -------- |
+| Next.js App Router (latest stable) | Adopt | Web framework | ADR-0010 |
+| TypeScript (strict) | Adopt | Language | ADR-0010 |
+| Tailwind CSS | Adopt | Styling | ADR-0010 |
+| shadcn/ui (Radix primitives) | Adopt | Accessible components | ADR-0010 |
+| TanStack Query | Adopt | Server state | ADR-0010 |
+| React Hook Form + Zod | Adopt | Forms + validation | ADR-0010 |
+| `openapi-typescript` + `openapi-fetch` | Adopt | Generated API types + client | ADR-0008 |
+| Recharts | Trial | Charts (weekly bars, category donut) | — |
+| `next-intl` | Adopt | i18n | — |
+| Vitest, Testing Library, MSW | Adopt | Unit/component tests | — |
+| Playwright | Adopt | E2E | — |
+| Global state libs (Redux, Zustand) | Hold | — | Not needed in MVP 1 |
+| PWA / offline | Assess | Faster mobile recording | After MVP 1 |
+
+## Data and infrastructure
+
+| Technology | Ring | Purpose |
+| ---------- | ---- | ------- |
+| PostgreSQL (latest stable major) | Adopt | Primary database; extensions `pgcrypto`, `pg_trgm` |
+| Docker + Docker Compose | Adopt | Local env (API, DB, Mailpit) |
+| Mailpit | Adopt | Local email capture |
+| GitHub Actions | Adopt | CI/CD within free minutes (ADR-0013) |
+| Vercel Hobby | Adopt | Web hosting + `/api` rewrite proxy, personal non-commercial use (ADR-0013) |
+| Render Free web service | Adopt | API container, Git-driven Docker deploy, no card (ADR-0013) |
+| UptimeRobot free (or equivalent) | Adopt | Keep-alive ping + uptime alerts for the API (ADR-0013) |
+| Neon Free | Adopt | Managed PostgreSQL (ADR-0013) |
+| Gmail SMTP (app password) | Adopt | Outgoing email in the personal phase (ADR-0013) |
+| Sentry (free plan) | Adopt | Error tracking (ADR-0013) |
+| Google Cloud Run, Koyeb, Fly.io | Hold | Require a credit card; rejected for the personal phase (ADR-0013) |
+| Vercel Go runtime (functions) | Assess | No-card alternative API host if Render Free changes terms (ADR-0013) |
+| Transactional email provider (Resend, Brevo, …) | Assess | When a custom domain exists or Gmail limits are reached |
+| Kubernetes | Hold | Not justified at this scale |
+| Redis | Hold | No need for cache/queue in MVP 1 |

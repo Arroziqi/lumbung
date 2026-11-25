@@ -1,0 +1,67 @@
+---
+id: DELIVERY-PLAN
+title: Delivery Plan — MVP 1
+status: Accepted
+version: 1.1.0
+owner: Product Owner
+last_updated: 2026-11-25
+related: [PRD-MVP1, US-MVP1, TEST-STRATEGY]
+---
+
+# Delivery Plan — MVP 1
+
+Phases are gated (AGENTS.md §8). No dates are committed here; sizing happens at the
+start of each phase.
+
+## Phase 0 — Foundation documents (done 2026-11-25)
+
+| Deliverable | Document | Status |
+| ----------- | -------- | ------ |
+| Constitution, agent manual, skills | `docs/00-governance/`, `AGENTS.md`, `.agents/skills/` | Accepted |
+| Vision, PRD, glossary | `docs/01-product/` | Accepted |
+| SRS, user stories | `docs/02-requirements/` | Accepted |
+| Architecture + ADRs + tech radar | `docs/03-architecture/` | Accepted |
+| Budget engine | `docs/04-domain/budget-engine.md` | Accepted |
+| Domain model | `docs/04-domain/domain-model.md` | Living |
+| Database schema | `docs/05-data/` | Living |
+| API contract | `contracts/openapi/` | Living |
+| API guidelines | `docs/06-api/` | Accepted |
+| UX baseline | `docs/07-design/` | Draft (finalized in Phase 1) |
+| Testing strategy, engineering standards, delivery plan | `docs/08-quality/`, `docs/09-engineering/` | Accepted |
+
+**Exit (met 2026-11-25):** Product Owner approved the high-level documents; low-level
+contracts are `Living` and evolve during development; all open questions resolved.
+
+## Phase 1 — UI/UX design
+
+Wireframes, tokens, hi-fi key screens, usability check (UX spec §8).
+**Exit:** UX spec 1.0.0 Accepted.
+
+## Phase 2 — Technical foundation
+
+| # | Work | Done when |
+| - | ---- | --------- |
+| 2.1 | Monorepo scaffolding per ADR-0011; `.env.example`; Docker Compose (Postgres, Mailpit) | `docker compose up` gives API + DB + Mailpit |
+| 2.2 | `services/api` skeleton: bootstrap, platform (config, db, httpserver, events, clock, logging), kernel (money, quantity, calendar, ids, apperr) with tests (TV-C*) | health endpoints; kernel tests green |
+| 2.3 | Module template (empty `ledger` with README, migrations, layers) + boundary lint | CI fails on a forbidden import |
+| 2.4 | `apps/web` skeleton: App Router, Tailwind, shadcn/ui, i18n, TanStack Query, generated API types, boundaries lint | typecheck/lint/test green |
+| 2.5 | CI pipeline (path filters, gates of testing strategy §8) + zero-cost, no-card deployment per ADR-0013 (Vercel, Render Free + uptime keep-alive, Neon, Gmail SMTP, Sentry, daily `pg_dump`) | green on `main`; a commit to `main` deploys; health check reachable through the web origin |
+| 2.6 | identity module (register/login/refresh/logout/forgot/reset) + web auth pages | US-001, US-002, US-022 pass |
+
+## Phase 3 — Feature implementation (milestones)
+
+| Milestone | Scope | Stories |
+| --------- | ----- | ------- |
+| M1 Household | create household, members, roles, settings, invitations (link + email), notification module | US-003..US-008 |
+| M2 Ledger | categories (seed on HouseholdCreated), quick + detailed entry, edit, delete, history | US-009..US-014 |
+| M3 Budget engine | budgeting domain (golden vectors first), PUT budget, reconcile, ledger event handler, revisions | US-015..US-017 |
+| M4 Reporting | dashboard, weekly + monthly reports, charts | US-018..US-021 |
+| M5 Hardening | authorization suite complete, concurrency tests, performance check (NFR-01), a11y pass, E2E full | Release criteria |
+
+Order rationale: each milestone builds on contracts of the previous one; budget engine
+domain can start in parallel with M2 because it is pure (inputs are actual amounts).
+
+## Phase 4 — Validation and release
+
+SRS §8 release criteria; deployment per ADR-0013 (cost must stay Rp0); 4-week
+real-usage pilot by the household (vision §7 success measures).

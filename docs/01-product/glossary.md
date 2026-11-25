@@ -1,0 +1,53 @@
+---
+id: GLOSSARY
+title: Glossary (Ubiquitous Language)
+status: Accepted
+version: 1.1.0
+owner: Product Owner
+last_updated: 2026-11-25
+---
+
+# Glossary
+
+One concept, one name, everywhere: docs, API, database, Go, TypeScript, UI keys.
+UI labels (Bahasa Indonesia) are shown for reference; the English term is used in code.
+
+| Term (code) | UI label (id-ID) | Definition | Module |
+| ----------- | ---------------- | ---------- | ------ |
+| `user` | Pengguna | A person with login credentials. Owns no financial data directly. | identity |
+| `session` | Sesi | A server-side login session holding a rotating refresh token. | identity |
+| `password reset` | Atur ulang kata sandi | Single-use, 60-minute emailed token that lets a user set a new password. | identity |
+| `household` | Rumah tangga | Ownership boundary for all financial data. | household |
+| `member` | Anggota | A user's membership in a household, with a `role`. | household |
+| `role` | Peran | `owner` or `member`. | household |
+| `owner` | Pemilik | Role that manages budget, categories, members, settings. | household |
+| `invitation` | Undangan | Single-use, expiring token to join a household; `link` or `email` kind. | household |
+| `category` | Kategori | Household-defined classification of a transaction. Archived, never deleted. | ledger |
+| `transaction` | Transaksi / Pengeluaran | A financial event on a `transaction_date` with ≥ 1 item. MVP 1: `type = expense`. | ledger |
+| `item` | Barang / Item | A line in a transaction: name, quantity, unit, unit price, subtotal. | ledger |
+| `quick entry` | Catat cepat | UI mode creating a transaction with one item. Same entity as detailed entry. | ledger |
+| `detailed entry` | Catat lengkap | UI mode creating a transaction with many items (like a receipt). | ledger |
+| `price basis` | — | Whether the user entered `unit` price or the line `total`. | ledger |
+| `subtotal` | Subtotal | Authoritative amount of one item (integer IDR). | ledger |
+| `total amount` | Total | Sum of item subtotals of a transaction. | ledger |
+| `transaction date` | Tanggal | Calendar date the spending happened (household timezone). Decides reporting period. | ledger |
+| `source` | — | Channel a transaction came from: `web` (MVP 1), later `whatsapp`, `telegram`, `api`. | ledger |
+| `period` | Periode | A calendar month, written `YYYY-MM`. | budgeting |
+| `monthly budget` | Anggaran bulanan | Planned spending amount for a household and period. | budgeting |
+| `budget revision` | Riwayat anggaran | Immutable record of each monthly budget amount change. | budgeting |
+| `week` | Minggu | Calendar week Monday–Sunday, identified by its Monday (`week_start`). | budgeting / reporting |
+| `segment` | — | Intersection of one week and one month. A week has 1 or 2 segments. | budgeting |
+| `weekly allocation` | Target mingguan | Stored target of one segment (`budgeting.weekly_allocations` row). | budgeting |
+| `target` | Target | Recommended spending for a segment or week. Never a limit. | budgeting |
+| `actual` | Realisasi | Sum of non-deleted expense subtotals in a date range. Always computed from ledger. | ledger / reporting |
+| `remaining budget` | Sisa anggaran | Monthly budget − monthly actual. May be negative. | reporting |
+| `allocatable` | — | Amount the engine distributes over segments in a rebalance. | budgeting |
+| `rollover` | — | Rebalance that happens when a segment becomes current. | budgeting |
+| `rebalance` | — | Recalculation of targets for a set of segments. | budgeting |
+| `untracked segment` | — | Segment that ended before its budget existed; target is `NULL`. | budgeting |
+| `segment status` | — | `closed` (ended), `current` (contains today), `planned` (future). | budgeting |
+| `over budget` | Melebihi anggaran | Actual > target (week) or actual > budget (month). Informational. | reporting |
+| `utilization` | Pemakaian | Actual ÷ budget × 100, `null` when budget is 0. | reporting |
+| `module` | — | A bounded context implemented as one folder per app (backend/frontend). | architecture |
+| `public contract` | — | The only surface of a module others may use: interfaces, DTOs, events. | architecture |
+| `kernel` | — | Small shared library of pure primitives (money, calendar, ids, errors). | architecture |

@@ -1,0 +1,257 @@
+---
+id: DOMAIN-MODEL
+title: Domain Model
+status: Living
+version: 1.1.0
+owner: Tech Lead
+last_updated: 2026-11-25
+related: [SRS-MVP1, BUDGET-ENGINE, DB-SCHEMA, ARCH-OVERVIEW]
+---
+
+# Domain Model
+
+Bounded contexts, aggregates, invariants, contracts, and events. Names follow the
+[glossary](../01-product/glossary.md).
+
+## 1. Context map
+
+```mermaid
+flowchart LR
+  identity["identity<br/>(upstream)"]
+  household["household"]
+  ledger["ledger"]
+  budgeting["budgeting"]
+  reporting["reporting<br/>(downstream, read-only)"]
+  notification["notification"]
+  household -->|customer of UserDirectory| identity
+  ledger -.->|subscribes HouseholdCreated| household
+  notification -.->|subscribes InvitationCreated| household
+  budgeting -->|customer of SpendingReader| ledger
+  budgeting -.->|subscribes Transaction*| ledger
+  budgeting -->|customer of HouseholdDirectory| household
+  reporting --> ledger
+  reporting --> budgeting
+  reporting --> household
+```
+
+## 2. identity
+
+### Aggregates
+| Aggregate | Fields | Invariants |
+| --------- | ------ | ---------- |
+| `User` | id, email, password_hash, full_name, locale, email_verified_at, timestamps | email unique (case-insensitive); full_name 2–150 |
+| `Session` | id, user_id, family_id, refresh_token_hash, user_agent, ip, expires_at, last_used_at, rotated_at, revoked_at | a token hash is valid iff not rotated, not revoked, not expired |
+| `PasswordReset` | id, user_id, token_hash, expires_at, used_at, invalidated_at, requested_ip | valid iff not used, not invalidated, `expires_at > now`; at most one valid per user (SRS-AUTH-010) |
+
+### Public contract
+```go
+type UserDirectory interface {
+    GetUsers(ctx context.Context, ids []ids.UserID) (map[ids.UserID]UserSummary, error) // id, full_name, email
+    FindByEmail(ctx context.Context, email string) (UserSummary, bool, error)
+}
+type TokenIssuer interface { /* used by bootstrap only */ }
+```
+
+### Events
+| Event | Payload | Dispatch | Consumers |
+| ----- | ------- | -------- | --------- |
+| `UserRegistered` | user_id | after-commit | — (future) |
+| `PasswordResetRequested` | user_id, email, full_name, plaintext link (in-memory only, never persisted/logged), expires_at | after-commit | notification |
+
+## 3. household
+
+### Aggregates
+| Aggregate | Fields | Invariants |
+| --------- | ------ | ---------- |
+| `Household` (root) with `Member` entities | id, name, timezone, currency=`IDR`, created_by; members: id, user_id, role, joined_at, removed_at | ≥ 1 active owner (BR-013); a user has ≤ 1 active membership per household; timezone is a valid IANA zone |
+| `Invitation` | id, household_id, kind (`link`/`email`), email?, role=`member`, token_hash, status, invited_by, accepted_by, expires_at, accepted_at, revoked_at, last_sent_at | `email` kind ⇒ email present; single-use; valid per BR-012 |
+
+### Policies
+`CanManageHousehold(actor) = actor.Role == owner`.
+
+### Public contract
+```go
+type MembershipResolver interface { // used by platform/authn middleware
+    Resolve(ctx context.Context, userID ids.UserID, householdID ids.HouseholdID) (actor.Actor, bool, error)
+}
+type HouseholdDirectory interface {
+    Get(ctx context.Context, householdID ids.HouseholdID) (HouseholdSummary, error) // id, name, timezone
+    MemberNames(ctx context.Context, householdID ids.HouseholdID) (map[ids.UserID]string, error)
+}
+```
+
+### Events
+| Event | Payload | Dispatch | Consumers |
+| ----- | ------- | -------- | --------- |
+| `HouseholdCreated` | household_id, created_by, timezone | sync-in-tx | ledger (seed categories) |
+| `MemberJoined` | household_id, user_id, role | after-commit | — (future) |
+| `MemberRemoved` | household_id, user_id | after-commit | — (future) |
+| `InvitationCreated` | invitation_id, household_id, kind, email?, plaintext link (in-memory only, never persisted/logged), inviter name, household name, expires_at | after-commit | notification |
+
+## 4. ledger
+
+### Aggregates
+| Aggregate | Fields | Invariants |
+| --------- | ------ | ---------- |
+| `Category` | id, household_id, name, icon, color, sort_order, is_default, archived_at | active names unique per household; never hard-deleted |
+| `Transaction` (root) with `Item` entities | id, household_id, category_id, type=`expense`, source=`web`, description, transaction_date, notes, total_amount, version, created_by, updated_by, deleted_at, deleted_by; items: id, position, name, quantity, unit, price_basis, unit_price, subtotal | 1–100 items; `total_amount = Σ subtotal`; `transaction_date ≤ today(tz)` and ≥ 2000-01-01; category belongs to household and is active when set; BR-002 amounts |
+
+### Value objects
+`money.IDR` (int64 ≥ 0 here), `quantity.Q` (milli-units, > 0, ≤ 1e9 milli),
+`PriceBasis` (`unit` | `total`), `Unit` (free text 1–30, suggestions: pcs, kg, g,
+liter, ml, bungkus, ikat, butir, botol, porsi).
+
+### Domain functions
+```go
+func NewExpense(p NewExpenseParams) (Transaction, error)      // validates, computes amounts
+func (t *Transaction) Revise(p ReviseParams, actor actor.Actor) error // version check outside (repo)
+func ComputeItem(q quantity.Q, basis PriceBasis, price money.IDR) (unitPrice, subtotal money.IDR)
+func CanModify(actor actor.Actor, t Transaction) bool         // owner or creator
+```
+
+### Public contract
+`SpendingReader` (backend architecture §4.1) and:
+```go
+type CategoryReader interface {
+    List(ctx context.Context, householdID ids.HouseholdID, includeArchived bool) ([]CategorySummary, error)
+}
+```
+
+### Events (after-commit)
+| Event | Payload |
+| ----- | ------- |
+| `TransactionRecorded` | household_id, transaction_id, date, total_amount, category_id, actor |
+| `TransactionChanged` | household_id, transaction_id, old_date, new_date, old_total, new_total, actor |
+| `TransactionDeleted` | household_id, transaction_id, date, total_amount, actor |
+
+## 5. budgeting
+
+### Aggregates
+| Aggregate | Fields | Invariants |
+| --------- | ------ | ---------- |
+| `MonthlyBudget` (root) with `Allocation` entities (segments) and revision logs | id, household_id, period, amount, currency, current_revision; allocations: segment fields, target?, status, revision_number | one per (household, period); amount 0..1e12; segments cover period exactly; Σ targets of tracked current+planned segments = last allocatable; closed targets immutable |
+| `BudgetRevision` (append-only) | number, amount, reason, changed_by, created_at | numbers consecutive from 1 |
+| `AllocationRevision` (append-only) | allocation_id, number, target?, reason, triggered_by?, created_at | reason ∈ `initial_allocation`, `week_rollover`, `budget_changed`, `transaction_correction` |
+
+Algorithm: [budget engine](budget-engine.md).
+
+### Public contract
+```go
+type BudgetReader interface {
+    // Get reconciles and returns the budget of a period (found=false if none).
+    Get(ctx context.Context, householdID ids.HouseholdID, period calendar.Period) (BudgetView, bool, error)
+    // Segments returns reconciled segments intersecting [from, to] across periods.
+    Segments(ctx context.Context, householdID ids.HouseholdID, from, to calendar.Date) ([]SegmentView, error)
+}
+```
+
+### Events (after-commit)
+`MonthlyBudgetChanged{household_id, period, old_amount?, new_amount, revision}`,
+`AllocationsRebalanced{household_id, period, reason, segment_ids}`.
+
+## 6. reporting
+
+No aggregates; composes `ledger.SpendingReader`, `ledger.CategoryReader`,
+`budgeting.BudgetReader`, `household.HouseholdDirectory` into the `Dashboard`,
+`WeeklyReport`, and `MonthlyReport` views defined in the OpenAPI contract.
+Calculation rules: SRS-RPT-002..006, budget engine §5.
+
+## 7. notification
+
+`Mailer` port (`Send(ctx, Message) error`) with SMTP adapter; `InvitationEmail` and
+`PasswordResetEmail` templates (`id-ID`). Subscribes to `household.InvitationCreated`
+and `identity.PasswordResetRequested`. On failure: log with
+invitation_id (never the link) and set nothing else — resend is user-initiated.
+
+## 8. Logical ERD (all modules)
+
+Dotted relationships cross module boundaries: they are plain UUID references without
+foreign keys (ADR-0005).
+
+```mermaid
+erDiagram
+  USERS ||--o{ SESSIONS : has
+  USERS ||--o{ PASSWORD_RESETS : requests
+  HOUSEHOLDS ||--o{ MEMBERS : has
+  HOUSEHOLDS ||--o{ INVITATIONS : issues
+  USERS ||..o{ MEMBERS : "is (cross-module)"
+  HOUSEHOLDS ||..o{ CATEGORIES : "scopes (cross-module)"
+  HOUSEHOLDS ||..o{ TRANSACTIONS : "scopes (cross-module)"
+  CATEGORIES ||--o{ TRANSACTIONS : categorizes
+  TRANSACTIONS ||--|{ TRANSACTION_ITEMS : contains
+  HOUSEHOLDS ||..o{ MONTHLY_BUDGETS : "scopes (cross-module)"
+  MONTHLY_BUDGETS ||--|{ MONTHLY_BUDGET_REVISIONS : revised_by
+  MONTHLY_BUDGETS ||--|{ WEEKLY_ALLOCATIONS : split_into
+  WEEKLY_ALLOCATIONS ||--|{ WEEKLY_ALLOCATION_REVISIONS : revised_by
+
+  USERS { uuid id PK
+          text email UK
+          text password_hash
+          text full_name }
+  PASSWORD_RESETS { uuid id PK
+                    uuid user_id FK
+                    text token_hash UK
+                    timestamptz expires_at
+                    timestamptz used_at }
+  SESSIONS { uuid id PK
+             uuid user_id FK
+             uuid family_id
+             text refresh_token_hash UK
+             timestamptz expires_at }
+  HOUSEHOLDS { uuid id PK
+               text name
+               text timezone
+               char currency }
+  MEMBERS { uuid id PK
+            uuid household_id FK
+            uuid user_id
+            text role
+            timestamptz removed_at }
+  INVITATIONS { uuid id PK
+                uuid household_id FK
+                text kind
+                text email
+                text token_hash UK
+                text status
+                timestamptz expires_at }
+  CATEGORIES { uuid id PK
+               uuid household_id
+               text name
+               timestamptz archived_at }
+  TRANSACTIONS { uuid id PK
+                 uuid household_id
+                 uuid category_id FK
+                 date transaction_date
+                 bigint total_amount
+                 int version
+                 timestamptz deleted_at }
+  TRANSACTION_ITEMS { uuid id PK
+                      uuid transaction_id FK
+                      numeric quantity
+                      text price_basis
+                      bigint unit_price
+                      bigint subtotal }
+  MONTHLY_BUDGETS { uuid id PK
+                    uuid household_id
+                    smallint period_year
+                    smallint period_month
+                    bigint amount }
+  MONTHLY_BUDGET_REVISIONS { uuid id PK
+                             uuid monthly_budget_id FK
+                             int revision_number
+                             bigint amount }
+  WEEKLY_ALLOCATIONS { uuid id PK
+                       uuid monthly_budget_id FK
+                       date week_start
+                       date segment_start
+                       date segment_end
+                       bigint target_amount
+                       text status }
+  WEEKLY_ALLOCATION_REVISIONS { uuid id PK
+                                uuid allocation_id FK
+                                int revision_number
+                                bigint target_amount
+                                text reason }
+```
+
+Physical details: [database schema](../05-data/database-schema.md).

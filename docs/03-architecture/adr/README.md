@@ -1,0 +1,32 @@
+---
+id: ADR-INDEX
+title: Architecture Decision Records
+status: Accepted
+version: 1.2.0
+owner: Tech Lead
+last_updated: 2026-11-25
+---
+
+# Architecture Decision Records
+
+Decisions that shape structure, technology, or cross-module behavior are recorded as
+ADRs (process: ADR-0001, template: `0000-template.md`, skill: `architecture-decision`).
+
+| ADR | Title | Status |
+| --- | ----- | ------ |
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](0002-modular-monolith-feature-modules.md) | Modular monolith with feature-sliced, extraction-ready modules | Accepted |
+| [0003](0003-household-tenancy.md) | Household as tenancy and ownership boundary | Accepted |
+| [0004](0004-money-and-quantity-representation.md) | Money as integer IDR, quantity as fixed-point decimal | Accepted |
+| [0005](0005-schema-per-module.md) | Schema per module, no cross-module foreign keys, per-module migrations | Accepted |
+| [0006](0006-inter-module-communication.md) | Inter-module communication via contracts and in-process events | Accepted |
+| [0007](0007-adaptive-allocation-segments.md) | Adaptive allocation with day-proportional segments and lazy reconciliation | Accepted |
+| [0008](0008-api-style-and-contract-first.md) | REST, OpenAPI 3.1 contract-first, household-scoped paths, problem+json | Accepted |
+| [0009](0009-authentication-sessions.md) | JWT access tokens with rotating refresh sessions | Accepted |
+| [0010](0010-frontend-stack-and-structure.md) | Frontend stack and feature-sliced structure | Accepted |
+| [0011](0011-monorepo-layout.md) | Monorepo layout | Accepted |
+| [0012](0012-soft-delete-and-audit.md) | Soft delete and audit columns for financial records | Accepted |
+| [0013](0013-zero-cost-deployment.md) | Zero-cost deployment for the personal phase | Accepted |
+
+ADR-0001..0013 were accepted by the Product Owner on 2026-11-25. New ADRs start as `Proposed`. An Accepted ADR can be superseded
+by a new ADR, never edited in meaning.
