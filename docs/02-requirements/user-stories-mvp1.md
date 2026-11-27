@@ -2,9 +2,9 @@
 id: US-MVP1
 title: User Stories and Acceptance Criteria — MVP 1
 status: Accepted
-version: 1.2.0
+version: 1.4.0
 owner: Product Owner
-last_updated: 2026-11-25
+last_updated: 2026-11-27
 related: [PRD-MVP1, SRS-MVP1]
 ---
 
@@ -16,7 +16,7 @@ planning, not here.
 
 | Epic | Module | Stories |
 | ---- | ------ | ------- |
-| E1 Identity | identity | US-001, US-002, US-022 |
+| E1 Identity | identity | US-001, US-002, US-022, US-023 |
 | E2 Household | household | US-003 … US-008 |
 | E3 Ledger | ledger | US-009 … US-014 |
 | E4 Budgeting | budgeting | US-015 … US-017 |
@@ -48,6 +48,18 @@ Satisfies: SRS-AUTH-004..008 · Priority: Must
 | AC-002-3 | my access token expired, refresh cookie valid | I use the app | the session refreshes silently |
 | AC-002-4 | I am logged in | I log out | refresh fails afterwards and I see the login page |
 | AC-002-5 | a refresh token was already rotated | it is used again | the whole session family is revoked |
+
+### US-023 — Manage my profile and photo
+**As a** household member **I want** to set my name and a profile photo **so that** others recognize who recorded what.
+Satisfies: SRS-PRF-001..004 · Priority: Should
+
+| AC | Given | When | Then |
+| -- | ----- | ---- | ---- |
+| AC-023-1 | no photo | I open Profil | my initials show in a circle; the button reads "Tambah foto" |
+| AC-023-2 | — | I pick a 3 MB landscape JPG | it is cropped square, resized to 256×256 and shown in the header, sidebar, member list and "Dicatat oleh" |
+| AC-023-3 | — | I pick a GIF or a 7 MB file | "Format harus JPG, PNG, atau WebP" / "Ukuran foto maksimal 5 MB"; nothing changes |
+| AC-023-4 | I have a photo | I tap "Hapus foto" | initials show again everywhere |
+| AC-023-5 | a user of another household | requests my photo URL | 404 |
 
 ### US-022 — Reset a forgotten password
 **As a** user who forgot my password **I want** to reset it by email **so that** I don't lose access to my household data.
@@ -145,6 +157,8 @@ Satisfies: SRS-TRX-001..005 · Priority: Must
 | AC-009-2 | — | I save | dashboard week actual increases by 10000 |
 | AC-009-3 | — | I pick tomorrow's date | validation error "Tanggal tidak boleh di masa depan" |
 | AC-009-4 | this week's target already exceeded | I save | it is saved (never blocked) and the week shows over target |
+| AC-009-5 | "Telur" was bought before at Rp28.000 in Belanja Dapur | I type "te" and tap the "Telur" pill | the name is filled, category becomes Belanja Dapur, and price pills show Rp28.000 first |
+| AC-009-6 | any page | I tap + Catat | the form opens over the current page (no navigation); only name, price, category, and date are visible; other fields are collapsed |
 
 ### US-010 — Detailed entry (receipt)
 **As a** member **I want** to record many items in one transaction **so that** a shopping trip is one record.
@@ -157,6 +171,7 @@ Satisfies: SRS-TRX-001..006 · Priority: Must
 | AC-010-3 | no items | I save | "Minimal satu item" |
 | AC-010-4 | the client sends a wrong total | saved | backend total = Σ subtotals |
 | AC-010-5 | — | an item has quantity 0 or price −1 | validation error on that item |
+| AC-010-6 | the entry form is open | I tap "Tambah item lain" | another item block appears in the same form and the total updates live |
 
 ### US-011 — Edit transaction
 **As the** creator (or an owner) **I want** to correct a transaction **so that** mistakes don't distort reports.
@@ -188,6 +203,7 @@ Satisfies: SRS-TRX-011 · Priority: Must
 | AC-013-1 | 45 transactions | I open history | 20 newest grouped by day with day totals; I can load more |
 | AC-013-2 | — | I filter Nov 2026 + Belanja Dapur | only matching transactions |
 | AC-013-3 | a transaction with item "Minyak goreng" | I search "minyak" | it is found |
+| AC-013-4 | transactions from Oct and Nov | I choose "Pilih tanggal…" and pick 28 Oct – 3 Nov in the calendar | only those are listed, grouped by month then day, with a range total |
 
 ### US-014 — Manage categories
 **As an** owner **I want** to tailor categories.
@@ -250,6 +266,7 @@ Satisfies: SRS-RPT-001 · Priority: Must
 | AC-018-1 | budget and transactions | I open overview | budget, spent, remaining, utilization, week target/actual/remaining, previous week change, categories, latest 5 transactions |
 | AC-018-2 | no budget this month | I open overview | spending is shown; a CTA "Atur anggaran bulan ini" (owner) or info text (member) |
 | AC-018-3 | spent > budget | — | remaining shows negative in danger style with "Melebihi anggaran" |
+| AC-018-4 | budget Rp2.000.000, 25 of 30 days passed, Rp1.845.000 spent | I open Ringkasan | the pace chart shows cumulative spending vs the even pace and the verdict "Rp178.333 di atas rencana" |
 
 ### US-019 — Weekly comparison
 Satisfies: SRS-RPT-002, 004 · Priority: Must
@@ -282,5 +299,7 @@ Satisfies: SRS-BUD-005, 008, BR-011 · Priority: Must
 | Version | Date | Change |
 | ------- | ---- | ------ |
 | 1.0.0 | 2026-11-24 | Initial stories from brainstorming. |
+| 1.4.0 | 2026-11-27 | Added US-023 (profile photo). |
+| 1.3.0 | 2026-11-27 | Phase 1 review: AC-009-5/6, AC-010-6, AC-013-4, AC-018-4. |
 | 1.2.0 | 2026-11-25 | Added US-022 (OQ-01). |
 | 1.1.0 | 2026-11-24 | Renumbered into 21 stories by module, Given/When/Then ACs, golden vectors linked. |

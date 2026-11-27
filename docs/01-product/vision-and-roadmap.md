@@ -2,13 +2,18 @@
 id: PRODUCT-VISION
 title: Product Vision and Roadmap
 status: Accepted
-version: 1.0.1
+version: 1.1.0
 owner: Product Owner
 last_updated: 2026-11-25
 related: [PRD-MVP1, GOV-CONSTITUTION]
 ---
 
 # Product Vision and Roadmap
+
+**Product name: Lumbung** (chosen 2026-11-25, OQ-05). *Lumbung* is the traditional
+Indonesian granary: the household's reserve. The name fits money today and groceries
+and meal planning later in the roadmap. Before any public launch, check it against
+trademarks (PDKI) and existing apps.
 
 ## 1. Problem
 
@@ -128,3 +133,4 @@ external integrations. Prioritized by real usage.
 | ------- | ---- | ------ |
 | 1.0.0 | 2026-11-24 | Consolidated from brainstorming sessions. |
 | 1.0.1 | 2026-11-25 | OQ-02 reference updated; brand name to be recorded here at Phase 1 start (OQ-05). |
+| 1.1.0 | 2026-11-25 | Product name Lumbung recorded. |

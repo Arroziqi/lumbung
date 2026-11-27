@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prototipe MVP 1 — Lumbung</title>
+  <link rel="icon" href="../brand/lumbung-mark.svg" type="image/svg+xml">
+  <!-- Layer order: tokens (generated) → base → atoms → molecules → organisms → templates. review.css is prototype-only. -->
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/atoms.css">
+  <link rel="stylesheet" href="styles/molecules.css">
+  <link rel="stylesheet" href="styles/organisms.css">
+  <link rel="stylesheet" href="styles/templates.css">
+  <link rel="stylesheet" href="styles/review.css">
+</head>
+<body>
+  <div class="review" id="review" role="toolbar" aria-label="Kontrol review prototipe"></div>
+  <div class="stage"><div class="frame" id="frame" data-viewport="mobile" data-theme="light"></div></div>
+  <datalist id="units">
+    <option value="pcs"><option value="kg"><option value="g"><option value="liter"><option value="ml"><option value="bungkus">
+    <option value="ikat"><option value="butir"><option value="botol"><option value="porsi"><option value="kotak"><option value="kali">
+  </datalist>
+  <script src="js/lib.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/screens.js"></script>
+  <script src="js/design-system.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

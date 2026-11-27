@@ -15,6 +15,7 @@ in `AGENTS.md` §3.
 | `backend-module` | Creating or modifying a Go module |
 | `frontend-feature` | Creating or modifying a Next.js feature |
 | `financial-logic` | Anything touching money, totals, budgets, allocations, reports |
+| `ui-design` | Design tokens, screens, the clickable prototype, UX changes |
 
 Skills never override the constitution. When a skill and a higher-ranked document
 disagree, follow the document and fix the skill.

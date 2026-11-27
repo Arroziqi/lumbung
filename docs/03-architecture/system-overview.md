@@ -28,7 +28,7 @@ modular monolith to services when — and only when — there is a reason.
 ```mermaid
 flowchart TB
   member["Household member<br/>(Owner / Member)"]
-  system["Personal Finance Assistant"]
+  system["Lumbung"]
   email["Email provider<br/>(SMTP / transactional API)"]
   chat["WhatsApp / Telegram<br/>(MVP 2, future)"]
   member -->|records & reviews spending| system

@@ -2,9 +2,9 @@
 id: GLOSSARY
 title: Glossary (Ubiquitous Language)
 status: Accepted
-version: 1.1.0
+version: 1.3.0
 owner: Product Owner
-last_updated: 2026-11-25
+last_updated: 2026-11-27
 ---
 
 # Glossary
@@ -16,6 +16,7 @@ UI labels (Bahasa Indonesia) are shown for reference; the English term is used i
 | ----------- | ---------------- | ---------- | ------ |
 | `user` | Pengguna | A person with login credentials. Owns no financial data directly. | identity |
 | `session` | Sesi | A server-side login session holding a rotating refresh token. | identity |
+| `avatar` | Foto profil | User's 256×256 profile photo, or initials when absent. | identity |
 | `password reset` | Atur ulang kata sandi | Single-use, 60-minute emailed token that lets a user set a new password. | identity |
 | `household` | Rumah tangga | Ownership boundary for all financial data. | household |
 | `member` | Anggota | A user's membership in a household, with a `role`. | household |
@@ -25,8 +26,10 @@ UI labels (Bahasa Indonesia) are shown for reference; the English term is used i
 | `category` | Kategori | Household-defined classification of a transaction. Archived, never deleted. | ledger |
 | `transaction` | Transaksi / Pengeluaran | A financial event on a `transaction_date` with ≥ 1 item. MVP 1: `type = expense`. | ledger |
 | `item` | Barang / Item | A line in a transaction: name, quantity, unit, unit price, subtotal. | ledger |
-| `quick entry` | Catat cepat | UI mode creating a transaction with one item. Same entity as detailed entry. | ledger |
-| `detailed entry` | Catat lengkap | UI mode creating a transaction with many items (like a receipt). | ledger |
+| `quick entry` | Catat pengeluaran | Default state of the entry form: one item with name, price, category, date. Same entity as detailed entry. | ledger |
+| `detailed entry` | Tambah item lain / detail | The same entry form with optional sections expanded: quantity, unit, price basis, extra items (like a receipt), description, notes. | ledger |
+| `entry suggestion` | Saran | Frequent item name or price shown as a pill under the field. | ledger |
+| `pace` | Laju pengeluaran | Cumulative actual of the month compared with the budget spread evenly by day. | reporting |
 | `price basis` | — | Whether the user entered `unit` price or the line `total`. | ledger |
 | `subtotal` | Subtotal | Authoritative amount of one item (integer IDR). | ledger |
 | `total amount` | Total | Sum of item subtotals of a transaction. | ledger |

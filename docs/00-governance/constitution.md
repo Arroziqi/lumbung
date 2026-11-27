@@ -2,15 +2,15 @@
 id: GOV-CONSTITUTION
 title: Project Constitution
 status: Accepted
-version: 1.0.0
+version: 1.0.1
 owner: Product Owner
 last_updated: 2026-11-25
 ---
 
 # Project Constitution
 
-This constitution holds the non-negotiable principles of the Personal Finance Assistant
-project (working title). Every document, design, line of code, and AI agent working on
+This constitution holds the non-negotiable principles of the Lumbung project
+(formerly "Personal Finance Assistant"). Every document, design, line of code, and AI agent working on
 this project MUST follow it. When anything conflicts with this document, this document
 wins until it is amended through the process in [§9](#9-amendments).
 
@@ -149,3 +149,4 @@ Any AI agent (any vendor, any model) working in this repository MUST:
 | Version | Date | Change |
 | ------- | ---- | ------ |
 | 1.0.0 | 2026-11-24 | Initial constitution. Accepted by the Product Owner on 2026-11-25. |
+| 1.0.1 | 2026-11-25 | PATCH: product name "Lumbung" (ADR-0015). |

@@ -10,11 +10,12 @@ Copilot, or any other) working in this repository. Humans are welcome to read it
 
 ## 1. Project in one paragraph
 
-Personal Finance Assistant (working title) is a household expense tracker with adaptive
+Lumbung (product name; formerly "Personal Finance Assistant") is a household expense tracker with adaptive
 weekly budgeting, built to grow into a conversational personal life assistant.
 MVP 1 is a web app: a Next.js frontend (`apps/web`) and a Go modular-monolith API
 (`services/api`) on PostgreSQL. **Phase 0 (foundation documents)
-is complete (2026-11-25); next is Phase 1 — UI/UX design**, which has not started.
+is complete (2026-11-25). Phase 1 (UI/UX design) is in progress**, done as code in `design/`
+(ADR-0014).
 No application code exists yet; do not scaffold code unless the user explicitly starts
 Phase 2. Database schema, API contract, and domain model are `Living`: refine them
 alongside the code when development reveals problems (documentation standards §1).
@@ -46,6 +47,7 @@ Task-specific playbooks live in `.agents/skills/<name>/SKILL.md`
 | Create or modify a Go backend module | `backend-module` |
 | Create or modify a frontend feature | `frontend-feature` |
 | Anything involving money, totals, budgets, allocations | `financial-logic` |
+| Design tokens, screens, prototype, UX changes | `ui-design` |
 
 If your tool does not load skills automatically, open the `SKILL.md` file and follow it.
 
@@ -58,6 +60,7 @@ If your tool does not load skills automatically, open the `SKILL.md` file and fo
 ├── .agents/skills/           # agent playbooks (tool-agnostic)
 ├── docs/                     # source of truth (see docs/README.md)
 ├── contracts/openapi/        # API contract (OpenAPI 3.1)
+├── design/                   # design tokens + clickable prototype (Phase 1)
 ├── services/api/             # Go modular monolith        (implementation phase)
 └── apps/web/                 # Next.js web app             (implementation phase)
 ```
@@ -116,5 +119,8 @@ Do not start work of a later phase unless the user explicitly says so.
 
 ## 9. Commands
 
-None yet (Phase 0). When code exists, this section lists the exact build, test, lint,
+- Design prototype: `node design/serve.mjs` → http://127.0.0.1:4173 (no install needed); style guide at `#/design-system`.
+- Design tokens → CSS: `node design/tokens/build.mjs` (run after every change to `design/tokens/tokens.json`).
+
+When application code exists, this section also lists the exact build, test, lint,
 and run commands for `services/api` and `apps/web`.

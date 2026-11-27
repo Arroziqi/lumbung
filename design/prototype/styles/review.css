@@ -1,0 +1,11 @@
+/* ── Prototype-only chrome (review toolbar, device frame). Not part of the product design system. ── */
+body { background: #D9D9D4; }
+.review { position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 16px; background: #1C1C1A; color: #F7F7F5; font-size: 13px; }
+.review strong { font-weight: 600; margin-right: 4px; }
+.review label { display: inline-flex; gap: 6px; align-items: center; }
+.review select, .review button { background: #2C2C29; color: #F7F7F5; border: 1px solid #5C5C56; border-radius: 6px; padding: 3px 8px; font-size: 13px; cursor: pointer; }
+.review .hint { color: #A1A19A; margin-left: auto; }
+.stage { display: flex; justify-content: center; padding: 24px 16px 48px; }
+.frame { container: app / inline-size; position: relative; overflow: hidden; background: var(--color-bg); color: var(--color-text); width: 100%; max-width: 1440px; height: 900px; border-radius: 12px; box-shadow: 0 8px 40px rgba(0,0,0,.18); }
+.frame[data-viewport="mobile"] { width: 390px; height: 844px; border-radius: 36px; border: 10px solid #1C1C1A; }
+.frame[data-viewport="full"] { height: auto; min-height: 900px; overflow: visible; }

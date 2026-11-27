@@ -1,0 +1,118 @@
+/* ── Atoms: smallest UI parts. Component tokens where they exist, else semantic. ── */
+
+/* Icon sizing */
+.ic-sm { width: var(--icon-sm); height: var(--icon-sm); }
+.ic-md { width: var(--icon-md); height: var(--icon-md); }
+
+/* Button */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--button-gap);
+  min-height: var(--button-height-md); padding: 0 var(--button-padding-x); border-radius: var(--button-radius);
+  border: var(--button-border-width) solid transparent;
+  font-size: var(--type-label-size); line-height: var(--type-label-line-height); font-weight: var(--type-label-weight);
+  cursor: pointer; text-decoration: none; white-space: nowrap; transition: background var(--motion-fast), border-color var(--motion-fast);
+}
+.btn svg { width: var(--icon-md); height: var(--icon-md); }
+.btn:disabled { opacity: var(--opacity-disabled); cursor: not-allowed; }
+.btn-sm { min-height: var(--button-height-sm); padding: 0 var(--space-3); }
+.btn-block { width: 100%; }
+.btn-primary { background: var(--color-primary); color: var(--color-on-primary); }
+.btn-primary:hover { background: var(--color-primary-hover); }
+.btn-secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border-strong); }
+.btn-secondary:hover { background: var(--color-surface-muted); }
+.btn-ghost { background: transparent; color: var(--color-text); }
+.btn-ghost:hover { background: var(--color-surface-muted); }
+.btn-ghost-danger { color: var(--color-danger-text); }
+.btn-ghost-danger:hover { background: var(--color-danger-soft); }
+.btn-danger { background: var(--color-surface); color: var(--color-danger-text); border-color: var(--color-border-strong); }
+.btn-danger:hover { background: var(--color-danger-soft); }
+.link { color: var(--color-primary-text); font-size: var(--type-label-size); font-weight: var(--type-label-weight); text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; }
+.link:hover { text-decoration: underline; }
+.icon-btn {
+  width: var(--layout-touch-target); height: var(--layout-touch-target); display: grid; place-items: center; flex-shrink: 0;
+  border-radius: var(--button-radius); border: 0; background: transparent; color: var(--color-text); cursor: pointer;
+}
+.icon-btn:hover { background: var(--color-surface-muted); }
+.icon-btn svg { width: var(--icon-md); height: var(--icon-md); }
+
+/* Form controls: input, select, date, textarea share one base (component.control) */
+.input, .select, .textarea {
+  width: 100%; min-height: var(--control-height); padding: 0 var(--control-padding-x);
+  border: var(--control-border-width) solid var(--control-border-color); border-radius: var(--control-radius);
+  background: var(--control-bg); color: var(--color-text); font-size: var(--control-font-size);
+  transition: border-color var(--motion-fast), box-shadow var(--motion-fast);
+}
+.textarea { min-height: 88px; padding: var(--space-3) var(--control-padding-x); resize: vertical; }
+.input::placeholder, .textarea::placeholder { color: var(--color-text-muted); }
+.input:hover, .select:hover, .textarea:hover { border-color: var(--control-border-color-hover); }
+.input:focus, .select:focus, .textarea:focus {
+  outline: none; border-color: var(--control-border-color-focus);
+  box-shadow: 0 0 0 var(--border-focus) color-mix(in srgb, var(--color-focus-ring) 30%, transparent);
+}
+.input[aria-invalid="true"], .select[aria-invalid="true"] { border-color: var(--control-border-color-invalid); }
+.input:disabled, .select:disabled, .textarea:disabled { background: var(--control-bg-disabled); color: var(--color-text-muted); cursor: not-allowed; }
+.select {
+  appearance: none; padding-right: calc(var(--control-padding-x) + var(--icon-md) + var(--space-1)); cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236E6E68' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right var(--control-padding-x) center; background-size: var(--icon-md);
+}
+.input[type="date"] { cursor: pointer; }
+.input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .7; }
+[data-theme="dark"] .input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); }
+.label, .field > label { font-size: var(--type-label-size); line-height: var(--type-label-line-height); font-weight: var(--type-label-weight); color: var(--color-text); }
+.help { font-size: var(--type-caption-size); line-height: var(--type-caption-line-height); color: var(--color-text-muted); }
+.error-text { font-size: var(--type-caption-size); line-height: var(--type-caption-line-height); color: var(--color-danger-text); font-weight: var(--font-weight-medium); }
+
+/* Pill (suggestion) */
+.pill {
+  flex-shrink: 0; min-height: var(--pill-height); padding: 0 var(--pill-padding-x); border-radius: var(--pill-radius);
+  border: var(--border-default) solid var(--color-border); background: var(--color-surface-muted); color: var(--color-text);
+  font-size: var(--type-body-sm-size); white-space: nowrap; cursor: pointer; transition: border-color var(--motion-fast);
+}
+.pill:hover { border-color: var(--color-primary); color: var(--color-primary-text); }
+
+/* Badge (status) — always text, optional icon */
+.badge {
+  display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--badge-padding-y) var(--badge-padding-x);
+  border-radius: var(--badge-radius); font-size: var(--type-caption-size); font-weight: var(--font-weight-semibold); line-height: var(--type-caption-line-height);
+  background: var(--color-surface-muted); color: var(--color-text-muted); white-space: nowrap;
+}
+.badge svg { width: 12px; height: 12px; }
+.badge-ok { background: var(--color-primary-soft); color: var(--color-primary-text); }
+.badge-warn { background: var(--color-warning-soft); color: var(--color-warning-text); }
+.badge-danger { background: var(--color-danger-soft); color: var(--color-danger-text); }
+.badge-info { background: var(--color-info-soft); color: var(--color-info-text); }
+
+/* Avatar — photo with initials fallback */
+.avatar {
+  --_size: var(--avatar-size-md);
+  width: var(--_size); height: var(--_size); border-radius: 50%; flex-shrink: 0; overflow: hidden;
+  display: inline-grid; place-items: center; text-decoration: none;
+  background: var(--color-primary-soft); color: var(--color-primary-text);
+  font-size: var(--type-caption-size); font-weight: var(--font-weight-bold);
+  box-shadow: 0 0 0 var(--border-default) var(--color-border);
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar-sm { --_size: var(--avatar-size-sm); font-size: 11px; }
+.avatar-lg { --_size: var(--avatar-size-lg); font-size: var(--type-heading-size); }
+
+/* Category marks */
+.dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+.cat-icon { width: var(--size-36); height: var(--size-36); border-radius: var(--radius-sm); display: grid; place-items: center; flex-shrink: 0; color: var(--color-on-accent); }
+.cat-icon svg { width: 18px; height: 18px; }
+.cat-icon-lg { width: var(--size-44); height: var(--size-44); }
+.cat-icon-neutral { background: var(--color-surface-muted); color: var(--color-text); }
+
+/* Progress */
+.progress { height: var(--progress-height); border-radius: var(--radius-full); background: var(--color-surface-muted); overflow: hidden; }
+.progress > span { display: block; height: 100%; border-radius: var(--radius-full); background: var(--color-chart-actual); }
+.progress.warn > span { background: var(--color-warning-mark); }
+
+/* Skeleton */
+.skel { background: linear-gradient(90deg, var(--color-surface-muted), var(--color-border), var(--color-surface-muted)); background-size: 200% 100%; animation: sk 1.2s infinite; border-radius: var(--radius-xs); }
+.skel-line { height: 14px; width: 40%; }
+.skel-block { margin-top: var(--space-3); }
+@keyframes sk { to { background-position: -200% 0; } }
+
+/* Logo */
+.logo-mark { display: block; flex-shrink: 0; }

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Foto profil Ani (ilustrasi contoh)">
+  <!-- Sample profile photo for the prototype (illustration, not a real person). -->
+  <rect width="256" height="256" fill="#D1FAEC"/>
+  <path d="M40 256c6-52 44-80 88-80s82 28 88 80Z" fill="#047860"/>
+  <path d="M108 168h40v22c0 11-9 18-20 18s-20-7-20-18Z" fill="#C68B62"/>
+  <path d="M70 120c0-46 26-74 58-74s58 28 58 74c0 30-8 54-18 66H88c-10-12-18-36-18-66Z" fill="#2C2C29"/>
+  <ellipse cx="128" cy="124" rx="42" ry="50" fill="#D9A07A"/>
+  <path d="M84 112c6-34 26-50 46-50 22 0 40 14 44 44-16-6-30-18-38-32-12 20-32 32-52 38Z" fill="#2C2C29"/>
+  <ellipse cx="111" cy="128" rx="5" ry="6" fill="#2C2C29"/>
+  <ellipse cx="145" cy="128" rx="5" ry="6" fill="#2C2C29"/>
+  <path d="M114 150c8 8 20 8 28 0" fill="none" stroke="#9A5B3C" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="100" cy="144" r="7" fill="#F2A28A" opacity=".5"/>
+  <circle cx="156" cy="144" r="7" fill="#F2A28A" opacity=".5"/>
+</svg>

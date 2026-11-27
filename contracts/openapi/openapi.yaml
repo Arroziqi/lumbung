@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
-  title: Personal Finance Assistant API
-  version: 1.1.0
+  title: Lumbung API
+  version: 1.3.0
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -154,6 +154,71 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+    patch:
+      tags: [identity]
+      operationId: updateMe
+      summary: Update profile (full name)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [full_name]
+              properties:
+                full_name: { type: string, minLength: 2, maxLength: 150 }
+      responses:
+        '200':
+          description: Updated user.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /me/avatar:
+    put:
+      tags: [identity]
+      operationId: putMyAvatar
+      summary: Upload profile photo (256×256 WebP, ≤ 200 KB; client crops/resizes first)
+      requestBody:
+        required: true
+        content:
+          image/webp:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: Stored. Returns the user with the new avatar_url.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      tags: [identity]
+      operationId: deleteMyAvatar
+      summary: Remove profile photo (initials are shown instead)
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /users/{userId}/avatar:
+    get:
+      tags: [identity]
+      operationId: getUserAvatar
+      summary: Profile photo of the caller or of a user sharing a household with the caller
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: v, in: query, description: Cache-busting version from avatar_url., schema: { type: string } }
+      responses:
+        '200':
+          description: The image. Headers ETag and Cache-Control private, max-age=86400.
+          content:
+            image/webp:
+              schema: { type: string, format: binary }
+        '304': { description: Not modified. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   # ───────────────────────────── household ─────────────────────────────
   /me/households:
@@ -478,6 +543,40 @@ paths:
       responses:
         '204': { description: Archived. }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /households/{householdId}/item-suggestions:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+    get:
+      tags: [ledger]
+      operationId: listItemSuggestions
+      summary: Frequent item names and prices for the entry form (SRS-TRX-014)
+      parameters:
+        - name: q
+          in: query
+          description: Case-insensitive filter; prefix matches rank first. Omit for the most frequent overall.
+          schema: { type: string, maxLength: 100 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 10, default: 5 }
+      responses:
+        '200':
+          description: Suggestions ordered by prefix match, frequency, recency (last 180 days).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, common_line_totals]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ItemSuggestion' }
+                  common_line_totals:
+                    type: array
+                    maxItems: 3
+                    description: Household-wide most frequent line totals (used when the item is new).
+                    items: { $ref: '#/components/schemas/Money' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /households/{householdId}/transactions:
@@ -906,6 +1005,7 @@ components:
         email: { type: string, format: email }
         full_name: { type: string }
         locale: { type: string, examples: [id-ID] }
+        avatar_url: { type: [string, 'null'], description: '`/api/v1/users/{id}/avatar?v=<etag>`; null when no photo.' }
 
     # ── household ──
     CreateHouseholdRequest:
@@ -939,6 +1039,7 @@ components:
         full_name: { type: string }
         email: { type: string, format: email }
         role: { $ref: '#/components/schemas/Role' }
+        avatar_url: { type: [string, 'null'] }
         joined_at: { type: string, format: date-time }
     CreateInvitationRequest:
       type: object
@@ -1102,10 +1203,11 @@ components:
         updated_at: { type: string, format: date-time }
     UserRef:
       type: object
-      required: [id, full_name]
+      required: [id, full_name, avatar_url]
       properties:
         id: { type: string, format: uuid }
         full_name: { type: string }
+        avatar_url: { type: [string, 'null'] }
     TransactionList:
       type: object
       required: [data, meta]
@@ -1228,7 +1330,7 @@ components:
         title: { type: string, description: Description or first item name. }
     Dashboard:
       type: object
-      required: [as_of, period, month, current_week, previous_week_actual, week_change, category_breakdown, recent_transactions]
+      required: [as_of, period, month, pace, current_week, previous_week_actual, week_change, category_breakdown, recent_transactions]
       properties:
         as_of: { type: string, format: date }
         period: { $ref: '#/components/schemas/Period' }
@@ -1248,6 +1350,7 @@ components:
                 - type: 'null'
             utilization_percent: { type: [number, 'null'] }
             over_budget: { type: boolean }
+        pace: { $ref: '#/components/schemas/MonthPace' }
         current_week: { $ref: '#/components/schemas/Week' }
         previous_week_actual: { $ref: '#/components/schemas/Money' }
         week_change: { $ref: '#/components/schemas/Change' }
@@ -1258,6 +1361,56 @@ components:
           type: array
           maxItems: 5
           items: { $ref: '#/components/schemas/TransactionSummary' }
+    MonthPace:
+      type: object
+      description: Cumulative spending vs even budget pace (SRS-RPT-008).
+      required: [days_in_month, days_elapsed, actual_to_date, planned_to_date, difference, days]
+      properties:
+        days_in_month: { type: integer }
+        days_elapsed: { type: integer }
+        actual_to_date: { $ref: '#/components/schemas/Money' }
+        planned_to_date:
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+          description: round_half_up(budget × days_elapsed ÷ days_in_month); null without budget.
+        difference:
+          oneOf:
+            - $ref: '#/components/schemas/SignedMoney'
+            - type: 'null'
+          description: actual_to_date − planned_to_date. Positive means ahead of (above) the plan.
+        days:
+          type: array
+          description: One entry per day of the month.
+          items:
+            type: object
+            required: [date, cumulative_actual, planned_cumulative]
+            properties:
+              date: { type: string, format: date }
+              cumulative_actual:
+                oneOf:
+                  - $ref: '#/components/schemas/Money'
+                  - type: 'null'
+                description: null for days after as_of.
+              planned_cumulative:
+                oneOf:
+                  - $ref: '#/components/schemas/Money'
+                  - type: 'null'
+    ItemSuggestion:
+      type: object
+      required: [name, times_used, category, common_line_totals]
+      properties:
+        name: { type: string }
+        times_used: { type: integer }
+        category:
+          oneOf:
+            - $ref: '#/components/schemas/CategoryRef'
+            - type: 'null'
+          description: Most frequent category for this item (null if it is archived).
+        common_line_totals:
+          type: array
+          maxItems: 3
+          items: { $ref: '#/components/schemas/Money' }
     WeeklyReport:
       type: object
       required: [from, to, weeks, total_actual, total_target]

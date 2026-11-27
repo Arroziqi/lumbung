@@ -2,7 +2,7 @@
 id: GOV-OPEN-QUESTIONS
 title: Open Questions
 status: Accepted
-version: 1.1.1
+version: 1.2.0
 owner: Product Owner
 last_updated: 2026-11-25
 ---
@@ -21,7 +21,7 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-02 | Custom budget period start | Resolved 2026-11-25 | Calendar month only in MVP 1; revisit MVP 3 |
 | OQ-03 | Background worker for rollover | Resolved 2026-11-25 | Lazy reconciliation; worker when MVP 2 needs it |
 | OQ-04 | Hosting, CI, email, error tracking | Resolved 2026-11-25 | Zero-cost, no-card stack, ADR-0013 |
-| OQ-05 | Product name and domain | Resolved 2026-11-25 | Internal prefix `pfa` is permanent; brand chosen at Phase 1 start; no custom domain |
+| OQ-05 | Product name and domain | Resolved 2026-11-25 | Brand **Lumbung**; internal prefix `pfa` is permanent; no custom domain |
 | OQ-06 | Members manage categories? | Resolved 2026-11-25 | Owner-only |
 | OQ-07 | Multi-household UI | Resolved 2026-11-25 | No switcher in MVP 1 |
 | OQ-08 | Current target reacts to current spending? | Resolved 2026-11-25 | No (snapshot); UI shows remaining target |
@@ -73,6 +73,18 @@ resolved before the named phase. Resolved questions stay here as a record.
      change without a migration.
   2. The brand name is chosen at the start of Phase 1 (design) and recorded in the
      vision document. Phase 2 does not depend on it.
+  - **Chosen 2026-11-25: Lumbung** (Product Owner). Trademark and app-store check is
+    still to do before any public launch.
+  - Candidates proposed on 2026-11-25. Each still needs a check for trademark (PDKI)
+    and existing apps before it is final.
+
+    | Name | Idea |
+    | ---- | ---- |
+    | **Lumbung** (recommended) | "Granary": household reserves. It also fits later groceries and meal planning, so the name grows with the roadmap. |
+    | Catatin | Casual Indonesian for "jot it down": names the core action. |
+    | Kas Rumah | "Household cash": plain and descriptive. |
+    | Sisa | "What's left": the key number on the dashboard. |
+    | Dompet Rumah | "Home wallet": familiar, but less distinctive. |
   3. No custom domain in the personal phase (ADR-0013): the app lives at
      `<project>.vercel.app`. Error type URIs use the placeholder host
      `errors.pfa.app`, which is an identifier only and never resolved.

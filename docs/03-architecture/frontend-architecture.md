@@ -2,9 +2,9 @@
 id: ARCH-FRONTEND
 title: Frontend Architecture (Next.js)
 status: Accepted
-version: 1.1.0
+version: 1.2.0
 owner: Tech Lead
-last_updated: 2026-11-25
+last_updated: 2026-11-27
 related: [ADR-0010, UX-SPEC, API-GUIDELINES]
 ---
 
@@ -39,7 +39,6 @@ apps/web/
 │   │   │       ├── layout.tsx                # app shell, nav, quick-entry FAB
 │   │   │       ├── overview/page.tsx
 │   │   │       ├── transactions/page.tsx
-│   │   │       ├── transactions/new/page.tsx
 │   │   │       ├── transactions/[transactionId]/page.tsx
 │   │   │       ├── budgets/[period]/page.tsx
 │   │   │       ├── reports/weekly/page.tsx
@@ -74,9 +73,9 @@ features/ledger/
 ├── api/                     # TanStack Query hooks: useTransactions, useRecordTransaction…
 │   ├── keys.ts              # query key factory
 │   └── transactions.ts
-├── components/              # QuickEntrySheet, ReceiptForm, TransactionList, CategoryPicker…
+├── components/              # EntrySheet (quick + optional details/items), SuggestionPills, TransactionList, DateRangeFilter…
 ├── model/                   # zod schemas, view models, mappers from API types
-├── hooks/                   # useLiveTotal (preview), useEntryMode
+├── hooks/                   # useLiveTotal (preview), useEntrySuggestions
 └── lib/                     # feature-local pure helpers (+ tests)
 ```
 

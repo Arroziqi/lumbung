@@ -1,10 +1,10 @@
-# Personal Finance Assistant (working title)
+# Lumbung
 
-Household expense tracker with adaptive weekly budgeting, designed to grow into a
+Lumbung is a household expense tracker with adaptive weekly budgeting, designed to grow into a
 conversational personal life assistant (chat recording, financial insights, meal
 planning, and more).
 
-**Current phase:** Phase 0 (foundation documents) done on 2026-11-25. Next: Phase 1, UI/UX design. No application code yet.
+**Current phase:** Phase 1, UI/UX design (in progress). The prototype is in [`design/`](design/README.md); run it with `node design/serve.mjs`. No application code yet.
 
 | Start here | |
 | ---------- | - |

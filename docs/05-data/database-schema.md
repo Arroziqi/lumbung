@@ -2,7 +2,7 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.2.0
+version: 1.3.0
 owner: Tech Lead
 last_updated: 2026-11-25
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
@@ -89,6 +89,16 @@ CREATE TABLE identity.password_resets (
 );
 CREATE INDEX ix_password_resets_user_valid ON identity.password_resets (user_id)
     WHERE used_at IS NULL AND invalidated_at IS NULL;
+
+CREATE TABLE identity.user_avatars (                 -- ADR-0016
+    user_id       UUID PRIMARY KEY REFERENCES identity.users(id),
+    content_type  VARCHAR(20) NOT NULL DEFAULT 'image/webp',
+    bytes         BYTEA       NOT NULL,
+    etag          CHAR(16)    NOT NULL,                -- short content hash
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT ck_user_avatars_type CHECK (content_type = 'image/webp'),
+    CONSTRAINT ck_user_avatars_size CHECK (octet_length(bytes) <= 204800)
+);
 ```
 
 Reset (SRS-AUTH-011) in one transaction: lock the token row (`FOR UPDATE`), check
@@ -272,17 +282,19 @@ Default categories (seeded by the `HouseholdCreated` handler, `is_default = true
 
 | sort | name | icon | color |
 | ---- | ---- | ---- | ----- |
-| 1 | Makan & Minum | utensils | #F97316 |
-| 2 | Belanja Dapur | shopping-basket | #22C55E |
-| 3 | Transportasi | bus | #3B82F6 |
-| 4 | Kebutuhan Rumah | home | #A855F7 |
-| 5 | Tagihan & Utilitas | receipt | #EAB308 |
-| 6 | Kesehatan | heart-pulse | #EF4444 |
-| 7 | Hiburan | gamepad-2 | #EC4899 |
-| 8 | Belanja | shopping-bag | #14B8A6 |
+| 1 | Makan & Minum | utensils | #EA580C |
+| 2 | Belanja Dapur | shopping-basket | #16A34A |
+| 3 | Transportasi | bus | #2563EB |
+| 4 | Kebutuhan Rumah | home | #9333EA |
+| 5 | Tagihan & Utilitas | receipt | #A16207 |
+| 6 | Kesehatan | heart-pulse | #0891B2 |
+| 7 | Hiburan | gamepad-2 | #DB2777 |
+| 8 | Belanja | shopping-bag | #0D9488 |
 | 9 | Lainnya | circle-ellipsis | #6B7280 |
 
-(Icons: Lucide names. Colors are placeholders until design tokens are final.)
+Icons are Lucide names. Colors come from `design/tokens/tokens.json` → `color.category`,
+where `tokens.json` is the source. All of them reach ≥ 3:1 contrast on both light and
+dark surfaces. Red is not used for a category, so it stays reserved for danger.
 
 ## 6. budgeting
 
@@ -380,5 +392,7 @@ them. (A later hardening step MAY revoke those privileges from the app role.)
 | Version | Date | Change |
 | ------- | ---- | ------ |
 | 1.0.0 | 2026-11-24 | Initial schema from brainstorming. |
+| 1.3.0 | 2026-11-27 | `identity.user_avatars` (ADR-0016). |
+| 1.2.1 | 2026-11-25 | Default category colors aligned with design tokens (ADR-0014). |
 | 1.2.0 | 2026-11-25 | `identity.password_resets` (OQ-01). |
 | 1.1.0 | 2026-11-24 | Schema per module; sessions table; removed cross-module FKs; price basis; version; item_count; household_id on items; allocations with nullable target and day_count; revision reasons aligned with budget engine; totals trigger. |

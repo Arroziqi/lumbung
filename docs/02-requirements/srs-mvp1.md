@@ -2,9 +2,9 @@
 id: SRS-MVP1
 title: Software Requirements Specification — MVP 1
 status: Accepted
-version: 1.2.0
+version: 1.4.0
 owner: Tech Lead
-last_updated: 2026-11-25
+last_updated: 2026-11-27
 related: [PRD-MVP1, US-MVP1, DOMAIN-MODEL, BUDGET-ENGINE, API-CONTRACT]
 ---
 
@@ -54,6 +54,10 @@ Priority: Must / Should / Could. "Source" links to PRD functional requirement.
 | SRS-AUTH-010 | Reset tokens MUST be 32 random bytes (base64url), stored only as SHA-256 hashes, valid 60 minutes, single-use. Issuing a new token MUST invalidate the user's earlier unused tokens. | Must | FR-01 |
 | SRS-AUTH-011 | Resetting with a valid token MUST set a new password (same rules as SRS-AUTH-003), mark the token used, and revoke all sessions of the user, in one database transaction. Invalid/expired/used tokens fail with `password_reset_invalid`. | Must | FR-01 |
 | SRS-AUTH-012 | The reset link MUST have the form `{WEB_BASE_URL}/reset-password#t=<token>` (token in the URL fragment) and the plaintext token MUST never be logged or persisted. | Must | NFR-03 |
+| SRS-PRF-001 | Users MUST be able to view and update their full name (2–150 chars). Email changes are out of scope in MVP 1. | Must | FR-01 |
+| SRS-PRF-002 | Users MAY upload a profile photo. The web client MUST accept JPEG/PNG/WebP ≤ 5 MB, center-crop to square and resize to 256×256 WebP before upload. | Should | FR-01 |
+| SRS-PRF-003 | The API MUST accept only `image/webp` exactly 256×256 and ≤ 200 KB, re-encode it (stripping metadata), store it per ADR-0016, and allow removal. | Should | FR-01 |
+| SRS-PRF-004 | A user's photo MUST be readable only by that user and by members of a household they share; otherwise 404. Responses carry `ETag` and private caching. Without a photo, clients show initials. | Should | FR-01 |
 
 ### 2.2 Household (module: household)
 
@@ -91,6 +95,7 @@ Priority: Must / Should / Could. "Source" links to PRD functional requirement.
 | SRS-TRX-011 | List MUST support `from`, `to`, `category_id`, `q` (description or item name, case-insensitive substring), pagination (`page`, `page_size` ≤ 100), sort newest `transaction_date` then `created_at`. | Must | FR-06 |
 | SRS-TRX-012 | Every transaction MUST store `created_by`, `updated_by`, `source` (`web` in MVP 1), and `type` (`expense` in MVP 1). | Must | FR-05 |
 | SRS-TRX-013 | After commit, ledger MUST publish `ledger.TransactionRecorded/Changed/Deleted` events carrying household, old/new dates and amounts. | Must | FR-09 |
+| SRS-TRX-014 | The system MUST provide entry suggestions per household: up to 10 item names ordered by prefix match, then frequency, then recency (last 180 days), each with its most frequent category and up to 3 most frequent line totals; filtered by a case-insensitive `q`. | Should | FR-05 |
 | SRS-CAT-001 | Each household MUST have its own categories; default set per PRD FR-07. | Must | FR-07 |
 | SRS-CAT-002 | Owners MUST be able to create, update (name, icon, color, sort order) and archive categories. | Must | FR-07 |
 | SRS-CAT-003 | Active category names MUST be unique per household case-insensitively. | Must | FR-07 |
@@ -124,6 +129,7 @@ Priority: Must / Should / Could. "Source" links to PRD functional requirement.
 | SRS-RPT-005 | Category breakdown percentages MUST be of the period actual, 1 decimal; categories with zero spend MUST be omitted. | Must | FR-10 |
 | SRS-RPT-006 | Reports MUST exclude soft-deleted transactions and use household timezone for "today". | Must | FR-10 |
 | SRS-RPT-007 | Reporting MUST read data only through ledger and budgeting public contracts (no direct table access). | Must | NFR-04 |
+| SRS-RPT-008 | Dashboard MUST include the month's pace: for each day up to the as-of date the cumulative actual, for every day the planned cumulative `round_half_up(budget × day ÷ days_in_month)` (null without budget), and `difference = cumulative actual − planned` at the as-of date. | Must | FR-04 |
 
 ### 2.6 Notification (module: notification)
 
@@ -287,11 +293,11 @@ Summary — normative sources: PRD §5 (NFR), constitution §6,
 
 | PRD | SRS | Business rules | Stories |
 | --- | --- | -------------- | ------- |
-| FR-01 | SRS-AUTH-001..012, SRS-NTF-003 | — | US-001, US-002, US-022 |
+| FR-01 | SRS-AUTH-001..012, SRS-PRF-001..004, SRS-NTF-003 | — | US-001, US-002, US-022, US-023 |
 | FR-02 | SRS-HH-001..005, 013, 014 | BR-001, BR-013 | US-003, US-007, US-008 |
 | FR-03 | SRS-HH-006..012, SRS-NTF-001..002 | BR-012 | US-004, US-005, US-006 |
-| FR-04 | SRS-RPT-001 | BR-004, BR-005 | US-018 |
-| FR-05 | SRS-TRX-001..010, 012, 013 | BR-002, BR-003 | US-009, US-010, US-011, US-012 |
+| FR-04 | SRS-RPT-001, 008 | BR-004, BR-005 | US-018 |
+| FR-05 | SRS-TRX-001..010, 012..014 | BR-002, BR-003 | US-009, US-010, US-011, US-012 |
 | FR-06 | SRS-TRX-011 | — | US-013 |
 | FR-07 | SRS-CAT-001..005 | — | US-014 |
 | FR-08 | SRS-BUD-001..003 | — | US-015, US-017 |
@@ -304,5 +310,7 @@ Summary — normative sources: PRD §5 (NFR), constitution §6,
 | Version | Date | Change |
 | ------- | ---- | ------ |
 | 1.0.0 | 2026-11-24 | Initial SRS from brainstorming. |
+| 1.4.0 | 2026-11-27 | Profile: SRS-PRF-001..004 (ADR-0016). |
+| 1.3.0 | 2026-11-27 | Added SRS-TRX-014 (entry suggestions) and SRS-RPT-008 (dashboard pace). |
 | 1.2.0 | 2026-11-25 | OQ-01 resolved: password reset (SRS-AUTH-009..012, SRS-NTF-003). |
 | 1.1.0 | 2026-11-24 | Consistency review: segment model, explicit rebalance formulas (BR-006..009), line-total pricing, optimistic concurrency, multiple owners, limits, 404 for non-members, notification module, traceability. |

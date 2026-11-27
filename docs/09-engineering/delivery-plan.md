@@ -32,10 +32,20 @@ start of each phase.
 **Exit (met 2026-11-25):** Product Owner approved the high-level documents; low-level
 contracts are `Living` and evolve during development; all open questions resolved.
 
-## Phase 1 — UI/UX design
+## Phase 1 — UI/UX design (in progress)
 
-Wireframes, tokens, hi-fi key screens, usability check (UX spec §8).
-**Exit:** UX spec 1.0.0 Accepted.
+Design is done as code (ADR-0014): tokens and a clickable prototype in `design/`,
+followed by a usability check (UX spec §8).
+
+| # | Work | Status |
+| - | ---- | ------ |
+| 1.1 | Design tokens with contrast validation | Done (2026-11-25) |
+| 1.2 | Clickable prototype S-01..S-18, all states, both themes and roles | Done (2026-11-25), awaiting review |
+| 1.3 | Brand name (OQ-05) | Done: Lumbung (2026-11-25) |
+| 1.4 | Product Owner review → revisions | Round 1 done (2026-11-27): pace chart, single-form entry with suggestions, date-range filter, tables, header and logo. Awaiting next review. |
+| 1.5 | Usability check: record 5 real receipts; single item ≤ 10 s | Pending |
+
+**Exit:** UX spec 1.0.0 Accepted and design tokens accepted.
 
 ## Phase 2 — Technical foundation
 

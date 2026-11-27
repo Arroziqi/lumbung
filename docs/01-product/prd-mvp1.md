@@ -2,9 +2,9 @@
 id: PRD-MVP1
 title: Product Requirements — MVP 1 Household Expense Tracker
 status: Accepted
-version: 1.2.0
+version: 1.4.0
 owner: Product Owner
-last_updated: 2026-11-25
+last_updated: 2026-11-27
 related: [PRODUCT-VISION, SRS-MVP1, US-MVP1]
 ---
 
@@ -57,6 +57,7 @@ Deliver a web application that lets household members:
 | D-11 | Future-dated expenses | Not allowed in MVP 1 (planning is MVP 4) |
 | D-12 | Forgotten password | Self-service reset by email link (OQ-01) |
 | D-13 | Cost of running the personal phase | Zero: free tiers only (OQ-04, ADR-0013) |
+| D-14 | Profile photo | Optional; 256×256 WebP stored in PostgreSQL (ADR-0016) |
 
 ### 1.4 Principles
 
@@ -120,7 +121,8 @@ Users can register with email + password + full name, log in, stay logged in acr
 browser sessions (refresh), and log out (current device). A user who forgot their
 password requests a reset link by email (valid 60 minutes, single use) and sets a new
 password; all their sessions are then signed out. The request never reveals whether
-an email is registered.
+an email is registered. Users manage a profile: full name and an optional profile
+photo (cropped square, shown as an avatar across the app; initials when absent).
 
 ### FR-02 Household management
 A user without a household is guided to create one or accept an invitation. Creator
@@ -138,20 +140,31 @@ Shows for the current month: monthly budget, spent, remaining (may be negative �
 "over budget"), utilization %; for the current week: target, spent, remaining target,
 status; comparison with previous week (amount and %); category breakdown; latest
 transactions; clear empty states (no budget yet, no transactions yet).
+It also shows **one simple insight chart**: cumulative spending this month against an
+even budget pace (budget spread evenly over the days), with a one-line verdict such as
+"Rp178.333 di atas rencana". This answers at a glance whether the household is on track.
 
 ### FR-05 Expense recording
-- **Quick entry:** item name, amount, category, date (default today). One item,
-  quantity 1 unless given.
-- **Detailed entry:** date, category, description, notes, and one or more items each
-  with name, quantity, unit, and either unit price or line total.
+- **One form, few steps:** recording happens in a single form (a bottom sheet on
+  mobile, a dialog on desktop) without leaving the current page.
+- **Quick entry (default):** item name, amount, category (dropdown), date (calendar
+  picker, default today). One item, quantity 1.
+- **Detailed entry (optional, same form):** collapsible sections reveal quantity, unit,
+  price basis (unit price or line total) per item, extra items ("Tambah item lain", like
+  a receipt), description, and notes.
+- **Suggestions:** under the name and price fields, up to 5 of the household's most
+  frequent item names and up to 3 of its most frequent prices are shown as pills in one
+  horizontally scrollable row. Picking a name also preselects that item's usual category.
 - Subtotals and total are shown live while typing and calculated authoritatively by
   the backend.
 - Edit, delete (with confirmation), view detail.
 - Date MUST NOT be in the future (household timezone).
 
 ### FR-06 Transaction history
-List with pagination, newest first; filters by date range and category; search by
-description or item name; per-day grouping with day totals.
+List with pagination, newest first; filters by period (all time, this month, last
+month, or a custom from–to date range picked from a calendar) and by category; search by
+description or item name. Results are grouped by month (with month total and count)
+and by day (with day total), plus a total for the filtered range.
 
 ### FR-07 Categories
 Default set created with the household: Makan & Minum, Belanja Dapur, Transportasi,
@@ -229,4 +242,6 @@ See [vision](vision-and-roadmap.md) §6.
 | ------- | ---- | ------ |
 | 1.0.0 | 2026-11-24 | Initial PRD from brainstorming. |
 | 1.1.0 | 2026-11-24 | Consistency review: added D-08..D-11, Indonesian default categories, multiple Owners, member leave, line-total price entry, NFR targets. |
+| 1.4.0 | 2026-11-27 | Profile with name and photo (FR-01, D-14). |
+| 1.3.0 | 2026-11-27 | Phase 1 review: dashboard pace chart (FR-04); single-form entry with optional details and suggestions (FR-05); custom date range and month grouping (FR-06). |
 | 1.2.0 | 2026-11-25 | Resolved OQ-01..OQ-08: forgot password in scope (D-12), zero-cost operation (D-13), switcher out of scope. |

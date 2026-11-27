@@ -58,6 +58,14 @@ don't use yet) · **Hold** (do not use).
 | Global state libs (Redux, Zustand) | Hold | — | Not needed in MVP 1 |
 | PWA / offline | Assess | Faster mobile recording | After MVP 1 |
 
+## Design
+
+| Technology | Ring | Purpose | Decision |
+| ---------- | ---- | ------- | -------- |
+| Design tokens in DTCG JSON (`design/tokens/tokens.json`) | Adopt | Single source of token values for prototype and Tailwind theme | ADR-0014 |
+| Dependency-free HTML/CSS/JS prototype (`design/prototype`) | Adopt | Clickable screens for review and usability checks | ADR-0014 |
+| Figma (free Starter plan) via MCP | Hold | Monthly MCP tool-call cap too low for agent work | ADR-0014 |
+
 ## Data and infrastructure
 
 | Technology | Ring | Purpose |

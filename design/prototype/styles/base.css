@@ -1,0 +1,54 @@
+/* ── Base: reset, text styles, layout & utility primitives ─────────────
+   Uses semantic tokens only. Layer order: tokens → base → atoms → molecules → organisms → templates. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: var(--font-family-sans); font-size: var(--type-body-size); line-height: var(--type-body-line-height);
+  color: var(--color-text); background: var(--color-bg);
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+h1, h2, h3, p { margin: 0; }
+:focus-visible { outline: var(--border-focus) solid var(--color-focus-ring); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Text styles (semantic.type.*). Every text in the UI uses one of these. */
+.t-display  { font-size: var(--type-display-size);  line-height: var(--type-display-line-height);  font-weight: var(--type-display-weight);  letter-spacing: var(--type-display-tracking); }
+.t-title    { font-size: var(--type-title-size);    line-height: var(--type-title-line-height);    font-weight: var(--type-title-weight);    letter-spacing: var(--type-title-tracking); }
+.t-heading  { font-size: var(--type-heading-size);  line-height: var(--type-heading-line-height);  font-weight: var(--type-heading-weight);  letter-spacing: var(--type-heading-tracking); }
+.t-lead     { font-size: var(--type-lead-size);     line-height: var(--type-lead-line-height);     font-weight: var(--type-lead-weight); }
+.t-body     { font-size: var(--type-body-size);     line-height: var(--type-body-line-height);     font-weight: var(--type-body-weight); }
+.t-body-sm, .small { font-size: var(--type-body-sm-size); line-height: var(--type-body-sm-line-height); }
+.t-label    { font-size: var(--type-label-size);    line-height: var(--type-label-line-height);    font-weight: var(--type-label-weight); }
+.t-caption, .xs { font-size: var(--type-caption-size); line-height: var(--type-caption-line-height); }
+.t-overline { font-size: var(--type-overline-size); line-height: var(--type-overline-line-height); font-weight: var(--type-overline-weight); letter-spacing: var(--type-overline-tracking); text-transform: uppercase; }
+.num { font-variant-numeric: tabular-nums; }
+.hero { font-size: var(--type-display-size); line-height: var(--type-display-line-height); font-weight: var(--type-display-weight); letter-spacing: var(--type-display-tracking); font-variant-numeric: tabular-nums; }
+
+/* Color utilities (semantic roles only) */
+.muted, .u-muted { color: var(--color-text-muted); }
+.u-danger { color: var(--color-danger-text); }
+.u-warning { color: var(--color-warning-text); }
+.u-primary { color: var(--color-primary-text); }
+
+/* Layout primitives */
+.row { display: flex; align-items: center; gap: var(--layout-gap-sm); }
+.between { justify-content: space-between; }
+.stack { display: grid; gap: var(--layout-gap-sm); }
+.stack-md { display: grid; gap: var(--layout-gap-md); }
+.stack-lg { display: grid; gap: var(--layout-gap-lg); }
+.grid-2, .grid-main { display: grid; gap: var(--layout-gap-lg); }
+.grid-2 > *, .grid-main > *, .stack > *, .stack-md > *, .stack-lg > * { min-width: 0; }
+.item-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--layout-gap-md); }
+.grow, .u-flex-1 { flex: 1; min-width: 0; }
+
+/* Spacing utilities (space scale only) */
+.u-m-0 { margin: 0; }
+.u-mt-1 { margin-top: var(--space-1); } .u-mt-2 { margin-top: var(--space-2); } .u-mt-3 { margin-top: var(--space-3); } .u-mt-4 { margin-top: var(--space-4); }
+.u-mb-2 { margin-bottom: var(--space-2); } .u-mb-3 { margin-bottom: var(--space-3); } .u-mb-4 { margin-bottom: var(--space-4); }
+.u-text-center { text-align: center; } .u-text-right { text-align: right; }
+.u-block { display: block; }
+.u-break { word-break: break-all; }
+.u-gap-1 { gap: var(--space-1); } .u-gap-2 { gap: var(--space-2); } .u-gap-3 { gap: var(--space-3); } .u-gap-4 { gap: var(--space-4); }
+.u-p-2 { padding: var(--space-2); }
+.u-semibold { font-weight: var(--font-weight-semibold); }
+.u-no-underline { text-decoration: none; }

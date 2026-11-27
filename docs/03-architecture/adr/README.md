@@ -27,6 +27,9 @@ ADRs (process: ADR-0001, template: `0000-template.md`, skill: `architecture-deci
 | [0011](0011-monorepo-layout.md) | Monorepo layout | Accepted |
 | [0012](0012-soft-delete-and-audit.md) | Soft delete and audit columns for financial records | Accepted |
 | [0013](0013-zero-cost-deployment.md) | Zero-cost deployment for the personal phase | Accepted |
+| [0014](0014-design-as-code-prototype.md) | Design as code — tokens and clickable prototype in the repository | Accepted |
+| [0015](0015-amend-constitution-product-name.md) | Amend constitution: product name Lumbung | Accepted |
+| [0016](0016-profile-photo-storage.md) | Profile photos stored as small images in PostgreSQL | Accepted |
 
-ADR-0001..0013 were accepted by the Product Owner on 2026-11-25. New ADRs start as `Proposed`. An Accepted ADR can be superseded
+ADR-0001..0013 were accepted by the Product Owner on 2026-11-25; ADR-0014 on the same day (choice of design approach). New ADRs start as `Proposed`. An Accepted ADR can be superseded
 by a new ADR, never edited in meaning.

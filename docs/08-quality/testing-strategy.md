@@ -2,9 +2,9 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.1.0
+version: 1.1.1
 owner: Tech Lead
-last_updated: 2026-11-25
+last_updated: 2026-11-27
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
 ---
 
@@ -61,7 +61,7 @@ has no authorization test (operation IDs are enumerated from the contract).
 | -- | ------- |
 | E2E-01 | Register → create household → default categories visible |
 | E2E-02 | Quick entry → overview week card updates |
-| E2E-03 | Detailed entry with 4 items (incl. line total 0.5 kg) → total Rp80.000 |
+| E2E-03 | Entry form with 4 items via "Tambah item lain" (incl. line total 0.5 kg) → total Rp80.000, without leaving the page |
 | E2E-04 | Edit and delete transaction → reports update |
 | E2E-05 | Owner sets budget → targets visible; changes budget → revision listed |
 | E2E-06 | Invite by link → second user registers via link → joins as member |
