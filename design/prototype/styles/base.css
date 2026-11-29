@@ -4,10 +4,12 @@
 html, body { margin: 0; height: 100%; }
 body {
   font-family: var(--font-family-sans); font-size: var(--type-body-size); line-height: var(--type-body-line-height);
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility;
   color: var(--color-text); background: var(--color-bg);
 }
 button, input, select, textarea { font: inherit; color: inherit; }
 h1, h2, h3, p { margin: 0; }
+h1, h2, h3, strong, b { font-weight: var(--font-weight-semibold); }
 :focus-visible { outline: var(--border-focus) solid var(--color-focus-ring); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -18,11 +20,12 @@ h1, h2, h3, p { margin: 0; }
 .t-lead     { font-size: var(--type-lead-size);     line-height: var(--type-lead-line-height);     font-weight: var(--type-lead-weight); }
 .t-body     { font-size: var(--type-body-size);     line-height: var(--type-body-line-height);     font-weight: var(--type-body-weight); }
 .t-body-sm, .small { font-size: var(--type-body-sm-size); line-height: var(--type-body-sm-line-height); }
+.t-micro    { font-size: var(--type-micro-size); line-height: var(--type-micro-line-height); font-weight: var(--type-micro-weight); }
 .t-label    { font-size: var(--type-label-size);    line-height: var(--type-label-line-height);    font-weight: var(--type-label-weight); }
 .t-caption, .xs { font-size: var(--type-caption-size); line-height: var(--type-caption-line-height); }
-.t-overline { font-size: var(--type-overline-size); line-height: var(--type-overline-line-height); font-weight: var(--type-overline-weight); letter-spacing: var(--type-overline-tracking); text-transform: uppercase; }
+.t-overline { font-size: var(--type-overline-size); line-height: var(--type-overline-line-height); font-weight: var(--type-overline-weight); letter-spacing: var(--type-overline-tracking); }
 .num { font-variant-numeric: tabular-nums; }
-.hero { font-size: var(--type-display-size); line-height: var(--type-display-line-height); font-weight: var(--type-display-weight); letter-spacing: var(--type-display-tracking); font-variant-numeric: tabular-nums; }
+.hero { font-size: var(--type-display-size); line-height: var(--type-display-line-height); font-weight: var(--money-weight); letter-spacing: var(--money-tracking); font-variant-numeric: tabular-nums; }
 
 /* Color utilities (semantic roles only) */
 .muted, .u-muted { color: var(--color-text-muted); }
@@ -52,3 +55,5 @@ h1, h2, h3, p { margin: 0; }
 .u-p-2 { padding: var(--space-2); }
 .u-semibold { font-weight: var(--font-weight-semibold); }
 .u-no-underline { text-decoration: none; }
+/* Re-apply body text inside the app so responsive type sizes take effect there. */
+.app, .auth { font-size: var(--type-body-size); line-height: var(--type-body-line-height); }

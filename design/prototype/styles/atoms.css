@@ -9,7 +9,7 @@
   display: inline-flex; align-items: center; justify-content: center; gap: var(--button-gap);
   min-height: var(--button-height-md); padding: 0 var(--button-padding-x); border-radius: var(--button-radius);
   border: var(--button-border-width) solid transparent;
-  font-size: var(--type-label-size); line-height: var(--type-label-line-height); font-weight: var(--type-label-weight);
+  font-size: var(--button-font-size); line-height: var(--type-label-line-height); font-weight: var(--button-font-weight);
   cursor: pointer; text-decoration: none; white-space: nowrap; transition: background var(--motion-fast), border-color var(--motion-fast);
 }
 .btn svg { width: var(--icon-md); height: var(--icon-md); }
@@ -89,11 +89,11 @@
   width: var(--_size); height: var(--_size); border-radius: 50%; flex-shrink: 0; overflow: hidden;
   display: inline-grid; place-items: center; text-decoration: none;
   background: var(--color-primary-soft); color: var(--color-primary-text);
-  font-size: var(--type-caption-size); font-weight: var(--font-weight-bold);
+  font-size: var(--type-caption-size); font-weight: var(--font-weight-semibold);
   box-shadow: 0 0 0 var(--border-default) var(--color-border);
 }
 .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.avatar-sm { --_size: var(--avatar-size-sm); font-size: 11px; }
+.avatar-sm { --_size: var(--avatar-size-sm); font-size: var(--type-micro-size); }
 .avatar-lg { --_size: var(--avatar-size-lg); font-size: var(--type-heading-size); }
 
 /* Category marks */

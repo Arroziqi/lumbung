@@ -30,7 +30,7 @@ table.data .sub { display: block; font-size: var(--type-caption-size); color: va
 .chart { position: relative; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart .grid line { stroke: var(--color-border); stroke-width: var(--chart-stroke-grid); }
-.chart .axis text { fill: var(--color-text-muted); font-size: 11px; }
+.chart .axis text { fill: var(--color-text-muted); font-size: var(--type-micro-size); }
 .chart .bar { fill: var(--color-chart-actual); }
 .chart .bar.over { fill: var(--color-warning-mark); }
 .chart .target { stroke: var(--color-chart-target); stroke-width: var(--chart-stroke-data); stroke-linecap: round; }
@@ -38,7 +38,7 @@ table.data .sub { display: block; font-size: var(--type-caption-size); color: va
 .chart .area { fill: var(--color-chart-actual); opacity: var(--opacity-area); }
 .chart .pace { fill: none; stroke: var(--color-chart-reference); stroke-width: var(--chart-stroke-reference); stroke-dasharray: 4 4; }
 .chart .end { fill: var(--color-chart-actual); stroke: var(--color-surface); stroke-width: 2; }
-.chart .end-label { fill: var(--color-text); font-weight: var(--font-weight-semibold); font-size: 12px; }
+.chart .end-label { fill: var(--color-text); font-weight: var(--font-weight-semibold); font-size: var(--type-caption-size); }
 .chart .hit { fill: transparent; cursor: pointer; }
 
 /* Sheet / dialog */
@@ -93,7 +93,7 @@ table.data .sub { display: block; font-size: var(--type-caption-size); color: va
 
 /* Bottom navigation */
 .bottom-nav { position: absolute; left: 0; right: 0; bottom: 0; height: var(--nav-bottom-height); z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; background: var(--color-surface); border-top: var(--border-default) solid var(--color-border); }
-.nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: var(--layout-touch-target); font-size: 11px; color: var(--color-text-muted); text-decoration: none; }
+.nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: var(--layout-touch-target); font-size: var(--type-micro-size); color: var(--color-text-muted); text-decoration: none; }
 .nav-item[aria-current="page"] { color: var(--color-primary-text); font-weight: var(--font-weight-semibold); }
 .nav-item svg { width: var(--icon-lg); height: var(--icon-lg); }
 .nav-fab { justify-self: center; width: var(--nav-fab-size); height: var(--nav-fab-size); margin-top: calc(-1 * var(--space-6)); border-radius: var(--radius-full); border: 0; background: var(--color-primary); color: var(--color-on-primary); display: grid; place-items: center; cursor: pointer; box-shadow: var(--shadow-2); }

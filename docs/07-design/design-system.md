@@ -2,9 +2,9 @@
 id: DESIGN-SYSTEM
 title: Lumbung Design System
 status: Draft
-version: 1.0.0
+version: 1.1.0
 owner: Product Designer
-last_updated: 2026-11-27
+last_updated: 2026-11-29
 related: [UX-SPEC, ADR-0014]
 ---
 
@@ -95,17 +95,29 @@ flowchart LR
 
 Use the text-style classes (`.t-*`), never raw sizes.
 
-| Style | Size / line height / weight | Used for |
-| ----- | --------------------------- | -------- |
-| `display` | 32 / 1.2 / 700, tracking −0.01em | Hero numbers (remaining target) |
-| `title` | 24 / 1.2 / 700 | Page title on desktop, auth headings |
-| `heading` | 20 / 1.2 / 700 | Page title on mobile, sheet title, insight line |
-| `lead` | 18 / 1.35 / 600 | Names, empty-state titles |
-| `body` | 16 / 1.5 / 400 | Body text, control values (16 px avoids iOS zoom) |
-| `body-sm` | 14 / 1.5 / 400 | Secondary text, table cells |
-| `label` | 14 / 1.35 / 600 | Form labels, buttons, links, card titles |
-| `caption` | 12 / 1.35 / 400 | Help text, meta, chart axes |
-| `overline` | 12 / 1.35 / 600, uppercase, +0.04em | Day group headers |
+- **Mobile-first.** `size` applies below 1024 px and `size-desktop` from 1024 px. The
+  token build emits the switch, so components never handle it themselves.
+- **Weights stay soft.** Headings and money figures use 600; labels use 500; 700 is not
+  used for text.
+- **No uppercase.** Text is never transformed to uppercase.
+
+| Style | Mobile size / desktop size · line height · weight | Used for |
+| ----- | ------------------------------------------------- | -------- |
+| `display` | 28 / 32 · 1.2 · 600, tracking −0.015em | Hero money figures (remaining target) |
+| `title` | 22 / 24 · 1.2 · 600 | Page title on desktop, auth headings |
+| `heading` | 18 / 20 · 1.35 · 600 | Page title on mobile, sheet title, insight line |
+| `lead` | 16 / 18 · 1.35 · 600 | Names, empty-state titles |
+| `body` | 15 / 16 · 1.55 · 400 | Body text |
+| `body-sm` | 13 / 14 · 1.45 · 400 | Secondary text, table cells |
+| `label` | 13 / 14 · 1.35 · 500 | Form labels, links, card titles |
+| `caption` | 12 / 12 · 1.45 · 400 | Help text, meta, chart labels |
+| `overline` | 12 / 12 · 1.35 · 500, +0.01em | Day group headers (sentence case) |
+| `micro` | 11 / 11 · 1.35 · 500 | Bottom-nav labels, chart axes, small avatar initials |
+
+Fixed exceptions:
+- **Form controls** stay at 16 px on every size, because smaller text makes iOS zoom in
+  on focus.
+- **Buttons** stay at 14 px / 600 for tap clarity (`component.button.font-*`).
 
 Numbers always use `font-variant-numeric: tabular-nums` (`.num`).
 
@@ -130,7 +142,7 @@ All form controls share one base (`component.control`), so they look and behave 
 | Padding x | 12 px (+ adornment width for prefixed inputs such as `Rp` or the search icon) |
 | Radius | 8 px |
 | Border | 1 px `border-strong` (≥ 3:1) |
-| Text | `body` 16 px; placeholder `text-muted` |
+| Text | 16 px on every size (prevents iOS zoom); placeholder `text-muted` |
 
 | State | Treatment |
 | ----- | --------- |
@@ -231,4 +243,5 @@ CSS file per layer: `base.css` → `atoms.css` → `molecules.css` → `organism
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.1.0 | 2026-11-29 | Mobile-first type scale (smaller, softer weights, no uppercase), `micro` style, button font tokens. |
 | 1.0.0 | 2026-11-27 | First version: three-tier tokens, build script, atomic CSS layers, form control base, component inventory, style-guide page. |

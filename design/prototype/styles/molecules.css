@@ -21,7 +21,7 @@
 details.more { border: var(--border-default) solid var(--color-border); border-radius: var(--radius-sm); padding: 0 var(--space-3); }
 details.more > summary { cursor: pointer; min-height: var(--layout-touch-target); display: flex; align-items: center; gap: var(--space-2); font-size: var(--type-label-size); font-weight: var(--font-weight-medium); list-style: none; }
 details.more > summary::-webkit-details-marker { display: none; }
-details.more > summary::before { content: '+'; width: 16px; color: var(--color-primary-text); font-weight: var(--font-weight-bold); }
+details.more > summary::before { content: '+'; width: 16px; color: var(--color-primary-text); font-weight: var(--font-weight-semibold); }
 details.more[open] > summary::before { content: '−'; }
 details.more[open] { padding-bottom: var(--space-3); }
 
@@ -96,7 +96,7 @@ a.list-row, button.list-row { cursor: pointer; }
 .filter-sum strong { color: var(--color-text); }
 
 /* Group headings in lists */
-.day-head { display: flex; justify-content: space-between; padding: var(--space-3) 0 var(--space-1); color: var(--color-text-muted); font-size: var(--type-overline-size); font-weight: var(--type-overline-weight); letter-spacing: var(--type-overline-tracking); text-transform: uppercase; }
+.day-head { display: flex; justify-content: space-between; padding: var(--space-3) 0 var(--space-1); color: var(--color-text-muted); font-size: var(--type-overline-size); font-weight: var(--type-overline-weight); letter-spacing: var(--type-overline-tracking); }
 .month-head {
   display: flex; justify-content: space-between; gap: var(--space-2); margin: var(--space-3) calc(-1 * var(--card-padding)) 0; padding: var(--space-2) var(--card-padding);
   background: var(--table-head-bg); color: var(--table-head-text); font-size: var(--type-label-size); font-weight: var(--type-label-weight);

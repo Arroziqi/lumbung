@@ -22,7 +22,7 @@
 
   P.screens.designSystem = function () {
     const types = [['display', 'Rp112.500'], ['title', 'Judul halaman desktop'], ['heading', 'Judul halaman ponsel · judul sheet'], ['lead', 'Subjudul, judul kosong'],
-      ['body', 'Teks isi, nilai input'], ['body-sm', 'Teks sekunder, isi tabel'], ['label', 'Label form, tombol, tautan'], ['caption', 'Bantuan, meta, sumbu grafik'], ['overline', 'Kepala grup tanggal']];
+      ['body', 'Teks isi, nilai input'], ['body-sm', 'Teks sekunder, isi tabel'], ['label', 'Label form, tombol, tautan'], ['caption', 'Bantuan, meta, sumbu grafik'], ['overline', 'Kepala grup tanggal'], ['micro', 'Label navigasi bawah, sumbu grafik']];
     const nav = ['foundations', 'atoms', 'molecules', 'organisms'].map((s) => `<a class="pill u-no-underline" href="#/design-system" data-jump="${s}">${s[0].toUpperCase() + s.slice(1)}</a>`).join('');
 
     const foundations = `
@@ -33,7 +33,7 @@
       ${sub('Kategori (identitas, selalu dengan nama)')}
       <div class="ds-grid">${P.st.data.categories.filter((c) => !c.archived).map((c) => `<div class="ds-swatch"><span class="cat-icon" style="background:${P.catColor(c)}">${I(c.icon)}</span><div class="stack u-gap-1"><span class="t-label">${esc(c.name)}</span>${v('--color-category-' + c.id)}</div></div>`).join('')}</div>
       ${sub('Tipografi (text styles)')}
-      <div class="stack">${types.map(([k, ex]) => `<div class="ds-row ds-type"><span class="t-${k}">${ex}</span><span class="t-caption muted"><code class="ds-code">.t-${k}</code> · <span data-var="--type-${k}-size"></span> / <span data-var="--type-${k}-line-height"></span> / <span data-var="--type-${k}-weight"></span></span></div>`).join('')}</div>
+      <div class="stack">${types.map(([k, ex]) => `<div class="ds-row ds-type"><span class="t-${k}">${ex}</span><span class="t-caption muted"><code class="ds-code">.t-${k}</code> · <span data-var="--type-${k}-size"></span> (desktop <span data-var="--type-${k}-size-desktop"></span>) / <span data-var="--type-${k}-line-height"></span> / <span data-var="--type-${k}-weight"></span></span></div>`).join('')}</div>
       ${sub('Spasi (grid 4 px)')}
       ${scale('--space-', ['1', '2', '3', '4', '5', '6', '8', '10', '12'], (n) => `<span class="ds-bar" style="width:var(${n})"></span>`)}
       ${sub('Radius')}
