@@ -2,7 +2,7 @@
 -include .env
 export
 
-.PHONY: run migrate build test test-integration vet fmt tidy check lint cover vuln module
+.PHONY: run migrate build test test-integration vet fmt tidy check lint cover vuln sqlc module
 
 run: ## Run the API (reads .env; applies pending migrations first)
 	go run ./cmd/api
@@ -43,6 +43,9 @@ cover: ## Tests with coverage + gates of testing strategy §8 (needs TEST_DATABA
 	@test -n "$(TEST_DATABASE_URL)" || (echo "TEST_DATABASE_URL is not set" && exit 1)
 	go test -count=1 -coverpkg=./... -coverprofile=cover.out ./...
 	./scripts/coverage-gate.sh cover.out
+
+sqlc: ## Regenerate sqlc code from queries and migrations
+	sqlc generate
 
 vuln: ## Known-vulnerability scan (same pinned version as CI)
 	go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...

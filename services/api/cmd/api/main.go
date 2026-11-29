@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"lumbung/services/api/internal/bootstrap"
+	"lumbung/services/api/internal/platform/auth"
 	"lumbung/services/api/internal/platform/config"
 	"lumbung/services/api/internal/platform/database"
 	"lumbung/services/api/internal/platform/logging"
@@ -22,6 +23,10 @@ func main() {
 }
 
 func run() error {
+	if len(os.Args) > 1 && os.Args[1] == "keygen" {
+		fmt.Println(auth.GenerateKey()) // value for JWT_SIGNING_KEY_CURRENT
+		return nil
+	}
 	cfg, err := config.Load()
 	if err != nil {
 		return fmt.Errorf("config: %w", err)

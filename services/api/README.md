@@ -9,6 +9,7 @@ Local environment is native, with no Docker (ADR-0017).
 createdb lumbung_dev
 createdb lumbung_test
 cp .env.example .env
+brew install mailpit   # local email inbox (ADR-0017); run `mailpit`, open http://localhost:8025
 ```
 
 ## Commands
@@ -24,6 +25,8 @@ cp .env.example .env
 | `make lint` | `golangci-lint` with `.golangci.yml` |
 | `make cover` | All tests with `-coverpkg=./...` + coverage gates (domain+kernel ≥ 90%, overall ≥ 75%) |
 | `make vuln` | `govulncheck` (same pinned version as CI) |
+| `make sqlc` | Regenerate sqlc query code (`sqlc.yaml`; output is committed) |
+| `go run ./cmd/api keygen` | Print a new `JWT_SIGNING_KEY_CURRENT` value |
 
 CI (`.github/workflows/api.yml`, ADR-0018) runs `check`, `lint`, `cover` (with `-race`) and
 `vuln`. The production image is built from `Dockerfile` by Render (`render.yaml`).

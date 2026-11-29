@@ -4,6 +4,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"lumbung/services/api/internal/modules/identity"
+	"lumbung/services/api/internal/modules/notification"
 	"lumbung/services/api/internal/platform/database"
 	"lumbung/services/api/internal/platform/events"
 )
@@ -25,13 +26,22 @@ func MigrationSets() []database.MigrationSet {
 
 // buildModules constructs modules and registers event subscriptions.
 // Sync-in-transaction subscriptions (ADR-0006) must be listed explicitly here.
-func (a *App) buildModules() {
+func (a *App) buildModules() error {
+	notif, err := notification.New(notification.Deps{SMTPURL: a.Cfg.SMTPURL, MailFrom: a.Cfg.MailFrom, WebBaseURL: a.Cfg.WebBaseURL, Log: a.Log})
+	if err != nil {
+		return err
+	}
 	a.modules = []module{
-		identity.New(identity.Deps{UoW: a.UoW, Bus: a.Bus, Clock: a.Clock}),
+		identity.New(identity.Deps{
+			UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Limiter: a.Limiter,
+			CookieSecure: a.Cfg.CookieSecure, TrustedProxyHops: a.Cfg.TrustedProxyHops,
+		}),
+		notif,
 	}
 	for _, m := range a.modules {
 		m.Subscribe(a.Bus)
 	}
+	return nil
 }
 
 // mountModules registers module routes under /api/v1.
