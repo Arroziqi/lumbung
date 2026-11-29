@@ -36,8 +36,11 @@ internal/modules/<m>/
 7. Update the module `README.md` charter (owned tables, contract, events).
 
 ## New module
-Needs an ADR (boundary change). Copy the anatomy, create schema `<m>`, add to the
+Needs an ADR (boundary change). Run `make module name=<m>` in `services/api` (copies
+`internal/modules/_template`), register it in `internal/bootstrap/modules.go`
+(`MigrationSets` order + `buildModules`), fill its README charter, and add it to the
 module map in AGENTS.md, system overview, glossary, and frontend (if user-facing).
+`make check` runs the architecture test that enforces the layer rules below.
 
 ## Red flags (stop and reconsider)
 Business rule in a handler or repository · SQL joining another schema · importing

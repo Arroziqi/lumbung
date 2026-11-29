@@ -83,7 +83,7 @@ in test mode only (`APP_ENV=test`).
 
 | Gate | Threshold |
 | ---- | --------- |
-| Go tests, vet, golangci-lint (incl. depguard boundaries) | pass |
+| Go tests (incl. `internal/archtest` boundaries), vet, golangci-lint | pass |
 | Domain + kernel coverage | ≥ 90% lines |
 | Overall backend coverage | ≥ 75% |
 | Frontend typecheck, lint (boundaries), unit tests | pass |

@@ -27,7 +27,7 @@ backend/frontend architecture docs; this document is about how code is written.
 
 | Topic | Standard |
 | ----- | -------- |
-| Formatting | `gofmt`/`goimports`; `golangci-lint` with `govet`, `staticcheck`, `errcheck`, `gosec`, `revive`, `depguard`, `exhaustive`, `gocritic` |
+| Formatting | `gofmt`/`goimports`; `golangci-lint` with `govet`, `staticcheck`, `errcheck`, `gosec`, `revive` (CI from step 2.5); boundaries via `internal/archtest`, `exhaustive`, `gocritic` |
 | Packages | Short, lower-case, singular (`ledger`, `domain`, `money`); no `util`/`common`/`helpers` |
 | Errors | Return `error`; wrap with `fmt.Errorf("record transaction: %w", err)`; business errors are `apperr` values with codes; never `panic` for control flow |
 | Context | `ctx context.Context` first parameter of any I/O or use-case function; never stored in structs |
@@ -40,22 +40,20 @@ backend/frontend architecture docs; this document is about how code is written.
 | Logging | `slog` via injected logger; structured keys; no PII/tokens |
 | Tests | Table-driven, `t.Parallel()` where safe, names `Test<Unit>_<Scenario>`; test helpers call `t.Helper()` |
 
-Boundary lint (`depguard`, illustrative):
+Boundary enforcement: Go's `internal/` visibility plus the architecture test
+`services/api/internal/archtest`, which runs in `go test ./...` and `make check`. Its
+rules (see `rules.go`):
 
-```yaml
-depguard:
-  rules:
-    domain-purity:
-      files: ["**/internal/modules/*/internal/domain/**"]
-      deny:
-        - pkg: "net/http"
-        - pkg: "github.com/jackc/pgx"
-        - pkg: "<module>/internal/platform"
-    no-module-internals:
-      files: ["**/internal/modules/**"]
-      deny:
-        - pkg: "<module>/internal/modules/*/internal"   # Go internal already enforces; belt & braces
-```
+| Package | May not import |
+| ------- | -------------- |
+| `kernel/*` | anything except the standard library, `kernel/*`, and `github.com/google/uuid` |
+| `platform/*` | `modules/*`, `bootstrap` |
+| any module | another module's `internal/...`; `bootstrap` (only `cmd/` may) |
+| `modules/<m>/internal/domain` | anything except the standard library (without `net/http` or `database/sql`), `kernel/*`, and its own domain |
+| `modules/<m>/internal/app` | adapters, `net/http`, pgx, chi |
+
+`golangci-lint` (with `staticcheck`, `errcheck`, `gosec`, `revive`) is added to CI in
+step 2.5; `gofmt` and `go vet` run in `make check` today.
 
 ## 3. TypeScript / React
 

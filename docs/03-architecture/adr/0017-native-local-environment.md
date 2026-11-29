@@ -18,8 +18,8 @@ It already runs PostgreSQL 18 natively (Homebrew), and the project must stay Rp0
 - **Local database:** a native PostgreSQL (≥ 16) on the developer machine. Databases
   are `lumbung_dev` and `lumbung_test`; the setup is in `services/api/README.md`.
 - **Integration tests:** they read `TEST_DATABASE_URL`.
-  - Each test package creates a uniquely named schema set, runs migrations, and drops
-    it afterwards, so tests never share state.
+  - Each integration test gets a uniquely named database (`dbtest.New`). The helper runs
+    all migrations on it and drops it afterwards, so tests never share state.
   - If `TEST_DATABASE_URL` is unset, the tests are **skipped** with a message, so
     `go test ./...` still passes on machines without PostgreSQL.
   - CI provides PostgreSQL as a GitHub Actions service container.

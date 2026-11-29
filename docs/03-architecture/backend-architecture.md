@@ -117,7 +117,7 @@ flowchart LR
 | `adapters/subscribers` | `app`, other modules' `events.go` | other modules' internals | Event handlers calling use cases |
 | root (`module.go`, `contract.go`, `events.go`) | everything in the module, `platform` | other modules' internals | Wiring + public API |
 
-Enforcement: Go `internal` visibility + `depguard`/`go-arch-lint` rules in CI
+Enforcement: Go `internal` visibility + the architecture test `internal/archtest` (runs in `go test ./...`)
 (see engineering standards).
 
 ### 2.2 Module charter (`README.md`)

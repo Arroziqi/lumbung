@@ -30,6 +30,7 @@ type Config struct {
 	TrustedProxyHops int
 	ShutdownTimeout  time.Duration
 	RequestTimeout   time.Duration
+	MigrateOnStart   bool
 }
 
 // Load reads configuration from the environment.
@@ -63,6 +64,9 @@ func load(get func(string) string) (Config, error) {
 	}
 	if c.ShutdownTimeout, err = time.ParseDuration(or(get("SHUTDOWN_TIMEOUT"), "10s")); err != nil {
 		errs = append(errs, fmt.Errorf("SHUTDOWN_TIMEOUT: %w", err))
+	}
+	if c.MigrateOnStart, err = strconv.ParseBool(or(get("MIGRATE_ON_START"), "true")); err != nil {
+		errs = append(errs, errors.New("MIGRATE_ON_START must be true or false"))
 	}
 	if c.RequestTimeout, err = time.ParseDuration(or(get("REQUEST_TIMEOUT"), "15s")); err != nil {
 		errs = append(errs, fmt.Errorf("REQUEST_TIMEOUT: %w", err))

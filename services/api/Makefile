@@ -2,10 +2,20 @@
 -include .env
 export
 
-.PHONY: run build test test-integration vet fmt tidy check
+.PHONY: run migrate build test test-integration vet fmt tidy check module
 
-run: ## Run the API (reads .env)
+run: ## Run the API (reads .env; applies pending migrations first)
 	go run ./cmd/api
+
+migrate: ## Apply pending migrations and exit
+	go run ./cmd/api migrate
+
+module: ## Scaffold a module from the template: make module name=household
+	@test -n "$(name)" || (echo "usage: make module name=<module>" && exit 1)
+	@test ! -e internal/modules/$(name) || (echo "internal/modules/$(name) already exists" && exit 1)
+	cp -R internal/modules/_template internal/modules/$(name)
+	grep -rl __module__ internal/modules/$(name) | xargs perl -pi -e 's/__module__/$(name)/g'
+	@echo "Created internal/modules/$(name). Next: register it in internal/bootstrap/modules.go and fill README.md."
 
 build: ## Build the binary into bin/api
 	go build -o bin/api ./cmd/api

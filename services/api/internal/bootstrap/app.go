@@ -11,7 +11,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lumbung/services/api/internal/platform/clock"
@@ -24,32 +23,35 @@ import (
 
 // App holds process-wide dependencies.
 type App struct {
-	Cfg    config.Config
-	Log    *slog.Logger
-	Pool   *pgxpool.Pool
-	UoW    *database.UnitOfWork
-	Bus    *events.Bus
-	Clock  clock.Clock
-	server *http.Server
+	Cfg     config.Config
+	Log     *slog.Logger
+	Pool    *pgxpool.Pool
+	UoW     *database.UnitOfWork
+	Bus     *events.Bus
+	Clock   clock.Clock
+	modules []module
+	server  *http.Server
 }
 
 // New connects to the database and builds the HTTP server.
 func New(ctx context.Context, cfg config.Config) (*App, error) {
 	log := logging.New(os.Stdout, cfg.LogLevel).With("service", "api", "env", string(cfg.Env))
 	slog.SetDefault(log)
+	if cfg.MigrateOnStart {
+		if err := database.Migrate(ctx, cfg.DatabaseURL, MigrationSets(), log); err != nil {
+			return nil, err
+		}
+	}
 	pool, err := database.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return nil, err
 	}
 	a := &App{Cfg: cfg, Log: log, Pool: pool, UoW: database.NewUnitOfWork(pool), Bus: events.NewBus(), Clock: clock.System{}}
+	a.buildModules()
 	handler := httpserver.NewRouter(log, cfg.RequestTimeout, pool, a.mountModules)
 	a.server = &http.Server{Addr: cfg.HTTPAddr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	return a, nil
 }
-
-// mountModules registers module routes. Modules are added here as they are built
-// (identity in step 2.6, then M1–M4).
-func (a *App) mountModules(api chi.Router) {}
 
 // Run serves until ctx is cancelled, then shuts down gracefully.
 func (a *App) Run(ctx context.Context) error {

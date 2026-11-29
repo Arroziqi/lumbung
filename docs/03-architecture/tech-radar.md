@@ -32,7 +32,9 @@ don't use yet) · **Hold** (do not use).
 | `google/uuid` (v7) | Adopt | IDs | — |
 | `getkin/kin-openapi` | Adopt | Contract validation in tests | ADR-0008 |
 | `testcontainers-go` | Hold | Needs Docker; replaced by `TEST_DATABASE_URL` on native PostgreSQL | ADR-0017 |
-| `golangci-lint` + `depguard` | Adopt | Lint + import boundaries | ADR-0002 |
+| `golangci-lint` | Adopt | Lint in CI (from step 2.5) | ADR-0002 |
+| Architecture test (`internal/archtest`, plain Go test) | Adopt | Import boundaries, replaces `depguard` | ADR-0002 |
+| `depguard` / `go-arch-lint` | Hold | Superseded by the architecture test (no extra tool) | ADR-0002 |
 | `oapi-codegen` | Assess | Server stubs from OpenAPI | ADR-0008 |
 | ORMs (GORM, ent) | Hold | — | Hide SQL; conflict with sqlc per-module approach |
 | Message broker (NATS, Kafka, RabbitMQ) | Assess | Events across services | Only at stage S2 |

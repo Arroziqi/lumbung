@@ -18,7 +18,9 @@ cp .env.example .env
 | `make run` | Run the API on `:8080` (`/healthz`, `/readyz`, `/api/v1`) |
 | `make test` | Unit tests only |
 | `make test-integration` | All tests, including database tests against `TEST_DATABASE_URL` |
-| `make check` | Format check + vet + tests (what CI runs) |
+| `make migrate` | Apply pending migrations (also done on start when `MIGRATE_ON_START=true`) |
+| `make module name=<m>` | Scaffold a new module from `internal/modules/_template` |
+| `make check` | Format check + vet + tests, including the architecture boundary test (what CI runs) |
 
 ## Layout
 
@@ -27,5 +29,6 @@ cmd/api/              process entry
 internal/bootstrap/   composition root (wires platform + modules)
 internal/kernel/      pure primitives: money, quantity, calendar, ids, actor, apperr
 internal/platform/    config, logging, clock, database (UnitOfWork), events, httpserver
-internal/modules/     bounded contexts (identity, household, ledger, budgeting, reporting, notification)
+internal/modules/     bounded contexts; _template/ is the module skeleton (ignored by the Go tool)
+internal/archtest/    import-boundary rules enforced as a test
 ```
