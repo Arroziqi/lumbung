@@ -1,23 +1,36 @@
+'use client';
+
 import { useTranslations } from 'next-intl';
+import { SessionGate, useLogout } from '@/features/identity';
 import { BRAND } from '@/shared/config';
 import { ApiStatus } from '@/shared/ui/api-status';
+import { Button } from '@/shared/ui/button';
 import { LogoMark } from '@/shared/ui/logo';
 
-// Phase 2 placeholder home: proves tokens, i18n, React Query and the API proxy work.
-// Replaced by the auth flow (step 2.6) and the app shell (M1).
+// Signed-in home for Phase 2. Replaced by onboarding / household overview in M1
+// (AC-001-1, AC-002-1 land here until households exist).
 export default function HomePage() {
   const t = useTranslations('app');
+  const logout = useLogout();
   return (
-    <main className="grid min-h-dvh place-items-center bg-bg p-6">
-      <section className="grid w-full max-w-sm gap-5 rounded-md border border-border bg-surface p-6 shadow-1">
-        <div className="flex items-center gap-3">
-          <LogoMark size={40} />
-          <h1 className="text-title text-text">{BRAND}</h1>
-        </div>
-        <p className="text-body text-text-muted">{t('tagline')}</p>
-        <ApiStatus />
-        <p className="text-caption text-text-muted">{t('foundation')}</p>
-      </section>
-    </main>
+    <SessionGate>
+      {(user) => (
+        <main className="grid min-h-dvh place-items-center bg-bg p-6">
+          <section className="grid w-full max-w-sm gap-5 rounded-md border border-border bg-surface p-6 shadow-1">
+            <div className="flex items-center gap-3">
+              <LogoMark size={40} />
+              <span className="text-title text-text">{BRAND}</span>
+            </div>
+            <div className="grid gap-1">
+              <h1 className="text-heading text-text">{t('hello', { name: user.full_name })}</h1>
+              <p className="text-body text-text-muted">{t('signedInAs', { email: user.email })}</p>
+            </div>
+            <p className="text-body-sm text-text-muted">{t('nextMilestone')}</p>
+            <ApiStatus />
+            <Button variant="secondary" onClick={() => logout.mutate()} disabled={logout.isPending}>{t('logout')}</Button>
+          </section>
+        </main>
+      )}
+    </SessionGate>
   );
 }
