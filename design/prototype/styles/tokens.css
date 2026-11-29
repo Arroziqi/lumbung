@@ -321,8 +321,7 @@
   --money-tracking: var(--font-tracking-tight);
 }
 
-/* Responsive text styles: desktop sizes from 1024 px (container query on the app frame in the prototype;
-   a media query (min-width: 1024px) in the product). */
+/* Responsive text styles: desktop sizes from 1024 px. */
 @container app (min-width: 1024px) {
   .app, .auth {
     --type-display-size: var(--type-display-size-desktop);

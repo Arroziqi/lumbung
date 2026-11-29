@@ -1,0 +1,11 @@
+{
+  "app": {
+    "tagline": "Catat dan pantau pengeluaran rumah tangga.",
+    "foundation": "Fondasi teknis siap. Fitur menyusul di milestone berikutnya."
+  },
+  "system": {
+    "checking": "Memeriksa server…",
+    "apiReady": "Server siap",
+    "apiDown": "Server belum terhubung"
+  }
+}

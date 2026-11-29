@@ -124,4 +124,5 @@ Do not start work of a later phase unless the user explicitly says so.
 
 - API (`services/api`, see its README): `make run` · `make test` · `make test-integration`
   (needs `TEST_DATABASE_URL`, local PostgreSQL per ADR-0017) · `make check` (format + vet + tests).
-- Web (`apps/web`): added in Phase 2 step 2.4.
+- Web (`apps/web`, see its README): `pnpm dev` · `pnpm check` (typecheck + lint incl. feature
+  boundaries + tests) · `pnpm build` · `pnpm gen:api` (types from the contract) · `pnpm gen:tokens`.

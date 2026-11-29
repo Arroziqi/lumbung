@@ -1,0 +1,4 @@
+# Native build scripts of optional dependencies are not needed (Next ships its own SWC binary).
+allowBuilds:
+  '@parcel/watcher': false
+  '@swc/core': false

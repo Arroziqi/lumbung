@@ -46,9 +46,9 @@ don't use yet) · **Hold** (do not use).
 
 | Technology | Ring | Purpose | Decision |
 | ---------- | ---- | ------- | -------- |
-| Next.js App Router (latest stable) | Adopt | Web framework | ADR-0010 |
-| TypeScript (strict) | Adopt | Language | ADR-0010 |
-| Tailwind CSS | Adopt | Styling | ADR-0010 |
+| Next.js App Router (16.x at foundation) | Adopt | Web framework | ADR-0010 |
+| TypeScript 5.x (strict) | Adopt | Language. TypeScript 7 is on hold until typescript-eslint and openapi-typescript support it | ADR-0010 |
+| Tailwind CSS 4 | Adopt | Styling; theme generated from `tokens.json` (`@theme`, semantic tokens only) | ADR-0010, ADR-0014 |
 | shadcn/ui (Radix primitives) | Adopt | Accessible components | ADR-0010 |
 | TanStack Query | Adopt | Server state | ADR-0010 |
 | React Hook Form + Zod | Adopt | Forms + validation | ADR-0010 |
@@ -57,6 +57,8 @@ don't use yet) · **Hold** (do not use).
 | `next-intl` | Adopt | i18n | — |
 | Vitest, Testing Library, MSW | Adopt | Unit/component tests | — |
 | Playwright | Adopt | E2E | — |
+| ESLint 9 + `eslint-config-next` + `eslint-plugin-boundaries` 7 | Adopt | Lint; feature import policies. ESLint 10 is on hold until Next's lint plugins support it | ADR-0010 |
+| pnpm 11 | Adopt | Package manager; optional native build scripts disabled in `pnpm-workspace.yaml` | ADR-0010 |
 | Global state libs (Redux, Zustand) | Hold | — | Not needed in MVP 1 |
 | PWA / offline | Assess | Faster mobile recording | After MVP 1 |
 

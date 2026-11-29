@@ -31,3 +31,6 @@ tmp/
 
 # Local preview config (machine-specific paths)
 .claude/launch.json
+
+# Next.js generated
+next-env.d.ts

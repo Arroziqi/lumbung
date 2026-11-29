@@ -21,9 +21,12 @@ description: Create or modify a Next.js feature (identity, household, ledger, bu
    to fields; show server values after save (server is authoritative).
 6. Money/quantity: `shared/lib/money` (`formatIDR`, `parseIDR`), integer-only; quantity as
    string; previews follow BR-002 rounding.
-7. Every screen: loading skeleton, empty state, error state, over-target state when
+7. Styling: Tailwind utilities on semantic tokens only (`bg-surface`, `text-text-muted`,
+   `text-body`, `rounded-sm`, `shadow-1`); no default-palette classes, no inline hex.
+   Missing token → add to `design/tokens/tokens.json`, run `pnpm gen:tokens`.
+8. Every screen: loading skeleton, empty state, error state, over-target state when
    relevant; i18n keys (id-ID); a11y (labels, focus, contrast, not color-only).
-8. Tests: unit for `lib`/`model`, component tests for states and forms, MSW handlers
+9. Tests: unit for `lib`/`model`, component tests for states and forms, MSW handlers
    typed from the contract; E2E if the journey is in the E2E list.
 
 ## Never

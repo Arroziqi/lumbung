@@ -14,7 +14,7 @@ How Lumbung's UI is built so every screen looks and behaves the same. The design
 system is code-first (ADR-0014):
 
 - **Token source:** [`design/tokens/tokens.json`](../../design/tokens/tokens.json)
-- **Generated CSS:** `design/prototype/styles/tokens.css`, built with `node design/tokens/build.mjs`
+- **Generated CSS:** `design/prototype/styles/tokens.css` (prototype) and `apps/web/src/shared/ui/tokens.css` (web: `--lb-` prefix + Tailwind `@theme`), both built with `node design/tokens/build.mjs`
 - **Component CSS:** `design/prototype/styles/*.css`, one file per atomic layer
 - **Living style guide:** prototype route `#/design-system`, run with `node design/serve.mjs`
 

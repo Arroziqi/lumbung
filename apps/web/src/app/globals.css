@@ -1,0 +1,15 @@
+@import 'tailwindcss';
+@import '../shared/ui/tokens.css';
+
+/* Base (design system §1): body text style, tabular money figures, visible focus. */
+@layer base {
+  html { background: var(--lb-color-bg); color: var(--lb-color-text); }
+  body {
+    font-family: var(--lb-font-family-sans);
+    font-size: var(--lb-type-body-size);
+    line-height: var(--lb-type-body-line-height);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, strong { font-weight: var(--lb-font-weight-semibold); }
+  :focus-visible { outline: var(--lb-border-focus) solid var(--lb-color-focus-ring); outline-offset: 2px; }
+}
