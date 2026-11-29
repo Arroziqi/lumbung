@@ -18,7 +18,7 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | ---- | -- | -------- | ------ | ------- |
 | 1 | GOV-CONSTITUTION | [Constitution](00-governance/constitution.md) | Accepted | 1.0.1 |
 | — | GOV-DOC-STANDARDS | [Documentation standards](00-governance/documentation-standards.md) | Accepted | 1.1.0 |
-| — | GOV-OPEN-QUESTIONS | [Open questions](00-governance/open-questions.md) | Accepted | 1.2.0 |
+| — | GOV-OPEN-QUESTIONS | [Open questions](00-governance/open-questions.md) | Accepted | 1.3.0 |
 | 2 | ADR-INDEX | [Architecture decisions](03-architecture/adr/README.md) | Accepted | 1.3.0 |
 | 3 | PRODUCT-VISION | [Vision and roadmap](01-product/vision-and-roadmap.md) | Accepted | 1.1.0 |
 | 3 | PRD-MVP1 | [PRD — MVP 1](01-product/prd-mvp1.md) | Accepted | 1.4.0 |
@@ -41,7 +41,7 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 7 | TEST-STRATEGY | [Testing strategy](08-quality/testing-strategy.md) | Accepted | 1.1.1 |
 | 7 | ENG-STANDARDS | [Engineering standards](09-engineering/engineering-standards.md) | Accepted | 1.0.1 |
 | 7 | DELIVERY-PLAN | [Delivery plan](09-engineering/delivery-plan.md) | Accepted | 1.2.0 |
-| 7 | DEPLOYMENT | [Deployment runbook](09-engineering/deployment.md) | Living | 1.2.0 |
+| 7 | DEPLOYMENT | [Deployment runbook](09-engineering/deployment.md) | Living | 1.3.0 |
 
 Agent operating manual: [`AGENTS.md`](../AGENTS.md). Skills: [`.agents/skills/`](../.agents/skills/README.md).
 
