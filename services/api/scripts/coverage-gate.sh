@@ -3,14 +3,14 @@
 # cover profile produced with -coverpkg=./... :
 #   domain + kernel (internal/kernel/**, internal/modules/*/internal/domain/**) >= 90%
 #   overall backend                                                             >= 75%
-# Excluded from both: cmd/ (process entry) and test helpers (*/dbtest/).
+# Excluded from both: cmd/ (process entry) and test helpers (*/dbtest/, */contracttest/).
 set -euo pipefail
 profile="${1:?usage: coverage-gate.sh <cover.out>}"
 awk -v core_min=90 -v all_min=75 '
   NR == 1 { next }                                  # "mode: ..." header
   {
     split($1, a, ":"); file = a[1]
-    if (file ~ /\/cmd\// || file ~ /\/dbtest\//) next
+    if (file ~ /\/cmd\// || file ~ /\/dbtest\// || file ~ /\/contracttest\//) next
     key = $1; stmts[key] = $2
     if (!(key in hit) || $3 > 0) hit[key] = ($3 > 0)  # dedupe blocks across packages
     core[key] = (file ~ /\/internal\/kernel\// || file ~ /\/internal\/modules\/[^\/]+\/internal\/domain\//)
