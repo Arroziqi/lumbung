@@ -1,10 +1,10 @@
 ---
 id: UX-SPEC
 title: UX Specification — MVP 1
-status: Draft
-version: 0.13.0
+status: Accepted
+version: 1.0.0
 owner: Product Designer
-last_updated: 2026-11-27
+last_updated: 2026-11-29
 related: [PRD-MVP1, US-MVP1, ARCH-FRONTEND]
 ---
 
@@ -255,5 +255,6 @@ Summary. The normative source is the [design system](design-system.md) (tokens i
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.0.0 | 2026-11-29 | Accepted by the Product Owner; Phase 1 closed. |
 | 0.13.0 | 2026-11-27 | Profile photo (S-16, avatar everywhere); design system extracted to design-system.md; Design System page in prototype. |
 | 0.12.0 | 2026-11-27 | Phase 1 review: pace insight chart on S-05; S-07 withdrawn and merged into S-06 (one form, optional sections, suggestions, category dropdown, date picker); S-08 custom date range and month grouping; table and header styling; Lumbung logo. |

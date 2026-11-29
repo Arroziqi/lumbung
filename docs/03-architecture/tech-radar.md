@@ -31,7 +31,7 @@ don't use yet) · **Hold** (do not use).
 | `golang.org/x/crypto/argon2` | Adopt | Password hashing | ADR-0009 |
 | `google/uuid` (v7) | Adopt | IDs | — |
 | `getkin/kin-openapi` | Adopt | Contract validation in tests | ADR-0008 |
-| `testcontainers-go` | Adopt | Integration tests with real PostgreSQL | — |
+| `testcontainers-go` | Hold | Needs Docker; replaced by `TEST_DATABASE_URL` on native PostgreSQL | ADR-0017 |
 | `golangci-lint` + `depguard` | Adopt | Lint + import boundaries | ADR-0002 |
 | `oapi-codegen` | Assess | Server stubs from OpenAPI | ADR-0008 |
 | ORMs (GORM, ent) | Hold | — | Hide SQL; conflict with sqlc per-module approach |
@@ -71,8 +71,9 @@ don't use yet) · **Hold** (do not use).
 | Technology | Ring | Purpose |
 | ---------- | ---- | ------- |
 | PostgreSQL (latest stable major) | Adopt | Primary database; extensions `pgcrypto`, `pg_trgm` |
-| Docker + Docker Compose | Adopt | Local env (API, DB, Mailpit) |
-| Mailpit | Adopt | Local email capture |
+| Native PostgreSQL (Homebrew/apt) | Adopt | Local dev and integration-test database (ADR-0017) |
+| Docker + Docker Compose | Trial | Optional local env for contributors who prefer it (ADR-0017) |
+| Mailpit (native binary) | Adopt | Local email capture for E2E email tests, from M1 (ADR-0017) |
 | GitHub Actions | Adopt | CI/CD within free minutes (ADR-0013) |
 | Vercel Hobby | Adopt | Web hosting + `/api` rewrite proxy, personal non-commercial use (ADR-0013) |
 | Render Free web service | Adopt | API container, Git-driven Docker deploy, no card (ADR-0013) |

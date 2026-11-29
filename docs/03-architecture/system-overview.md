@@ -157,7 +157,7 @@ flowchart LR
   1 minute to wake after 15 minutes idle.
 - Neon still suspends when idle. The first query after idle pays a short resume
   (about a second at most).
-- Local development: Docker Compose with PostgreSQL and Mailpit; Next.js dev server
+- Local development: native PostgreSQL and (from M1) Mailpit, no Docker needed (ADR-0017); Next.js dev server
   with the same rewrite to `localhost:8080`.
 - Upgrade path (paid, when needed): custom domain, always-on instance, paid database
   tier — ADR-0013 "Revisit when".

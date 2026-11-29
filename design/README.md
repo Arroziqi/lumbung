@@ -1,7 +1,7 @@
 # Design (Phase 1) — design as code
 
-Source of truth for the MVP 1 visual design (ADR-0014). The status is **Draft** until
-the Product Owner accepts it at the end of Phase 1.
+Source of truth for the MVP 1 visual design (ADR-0014). **Accepted** by the Product
+Owner on 2026-11-29 (end of Phase 1). Changes go through the `ui-design` skill.
 
 | Path | What |
 | ---- | ---- |

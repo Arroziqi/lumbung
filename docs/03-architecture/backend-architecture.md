@@ -268,8 +268,8 @@ contract interfaces, events.
 | ----- | -------- | ------- |
 | Domain unit | `internal/domain/*_test.go` | Go `testing`, table-driven, no mocks |
 | Use case | `internal/app/*_test.go` | In-memory fakes of ports, fake clock |
-| Repository | `internal/adapters/postgres/*_test.go` | Testcontainers PostgreSQL, migrations applied |
+| Repository | `internal/adapters/postgres/*_test.go` | Real PostgreSQL via `TEST_DATABASE_URL`, isolated schemas, migrations applied (ADR-0017) |
 | HTTP | `internal/adapters/http/*_test.go` | `httptest`, contract validation (kin-openapi) |
-| Cross-module | `services/api/test/` | Full bootstrap against Testcontainers |
+| Cross-module | `services/api/test/` | Full bootstrap against `TEST_DATABASE_URL` |
 
 Details: [testing strategy](../08-quality/testing-strategy.md).

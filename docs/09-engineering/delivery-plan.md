@@ -26,13 +26,13 @@ start of each phase.
 | Database schema | `docs/05-data/` | Living |
 | API contract | `contracts/openapi/` | Living |
 | API guidelines | `docs/06-api/` | Accepted |
-| UX baseline | `docs/07-design/` | Draft (finalized in Phase 1) |
+| UX baseline | `docs/07-design/` | Finalized in Phase 1 |
 | Testing strategy, engineering standards, delivery plan | `docs/08-quality/`, `docs/09-engineering/` | Accepted |
 
 **Exit (met 2026-11-25):** Product Owner approved the high-level documents; low-level
 contracts are `Living` and evolve during development; all open questions resolved.
 
-## Phase 1 — UI/UX design (in progress)
+## Phase 1 — UI/UX design (done 2026-11-29)
 
 Design is done as code (ADR-0014): tokens and a clickable prototype in `design/`,
 followed by a usability check (UX spec §8).
@@ -43,16 +43,17 @@ followed by a usability check (UX spec §8).
 | 1.2 | Clickable prototype S-01..S-18, all states, both themes and roles | Done (2026-11-25), awaiting review |
 | 1.3 | Brand name (OQ-05) | Done: Lumbung (2026-11-25) |
 | 1.4 | Product Owner review → revisions | Round 1 done (2026-11-27): pace chart, single-form entry with suggestions, date-range filter, tables, header and logo. Awaiting next review. |
-| 1.5 | Usability check: record 5 real receipts; single item ≤ 10 s | Pending |
+| 1.5 | Usability check: record 5 real receipts; single item ≤ 10 s | Moved to Phase 4 pilot (run on the real app, not the prototype) |
 
-**Exit:** UX spec 1.0.0 Accepted and design tokens accepted.
+**Exit (met 2026-11-29):** UX spec 1.0.0, design system, and tokens accepted by the Product Owner.
 
-## Phase 2 — Technical foundation
+## Phase 2 — Technical foundation (in progress, started 2026-11-29)
 
 | # | Work | Done when |
 | - | ---- | --------- |
-| 2.1 | Monorepo scaffolding per ADR-0011; `.env.example`; Docker Compose (Postgres, Mailpit) | `docker compose up` gives API + DB + Mailpit |
+| 2.1 | Monorepo scaffolding per ADR-0011; `.env.example`; native local PostgreSQL setup (ADR-0017) | `make -C services/api run` serves health endpoints against local PostgreSQL |
 | 2.2 | `services/api` skeleton: bootstrap, platform (config, db, httpserver, events, clock, logging), kernel (money, quantity, calendar, ids, apperr) with tests (TV-C*) | health endpoints; kernel tests green |
+| | **Progress 2026-11-29:** 2.1 and 2.2 done. Go module `lumbung/services/api`; kernel (money, quantity, calendar, ids, actor, apperr) with BR-002 and TV-C1..C6 tests; platform (config, logging, clock, database UnitOfWork + after-commit, events bus, httpserver with problem+json, `/healthz`, `/readyz`); `make check` green; DB integration test green on local PostgreSQL 18. Next: 2.3. | |
 | 2.3 | Module template (empty `ledger` with README, migrations, layers) + boundary lint | CI fails on a forbidden import |
 | 2.4 | `apps/web` skeleton: App Router, Tailwind, shadcn/ui, i18n, TanStack Query, generated API types, boundaries lint | typecheck/lint/test green |
 | 2.5 | CI pipeline (path filters, gates of testing strategy §8) + zero-cost, no-card deployment per ADR-0013 (Vercel, Render Free + uptime keep-alive, Neon, Gmail SMTP, Sentry, daily `pg_dump`) | green on `main`; a commit to `main` deploys; health check reachable through the web origin |

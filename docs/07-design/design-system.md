@@ -1,7 +1,7 @@
 ---
 id: DESIGN-SYSTEM
 title: Lumbung Design System
-status: Draft
+status: Accepted
 version: 1.1.0
 owner: Product Designer
 last_updated: 2026-11-29

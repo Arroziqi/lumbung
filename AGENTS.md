@@ -13,11 +13,11 @@ Copilot, or any other) working in this repository. Humans are welcome to read it
 Lumbung (product name; formerly "Personal Finance Assistant") is a household expense tracker with adaptive
 weekly budgeting, built to grow into a conversational personal life assistant.
 MVP 1 is a web app: a Next.js frontend (`apps/web`) and a Go modular-monolith API
-(`services/api`) on PostgreSQL. **Phase 0 (foundation documents)
-is complete (2026-11-25). Phase 1 (UI/UX design) is in progress**, done as code in `design/`
-(ADR-0014).
-No application code exists yet; do not scaffold code unless the user explicitly starts
-Phase 2. Database schema, API contract, and domain model are `Living`: refine them
+(`services/api`) on PostgreSQL. Phase 0 (foundation documents)
+was completed 2026-11-25 and Phase 1 (UI/UX design, as code in `design/`, ADR-0014) on
+2026-11-29. **Phase 2 (technical foundation) is in progress**: follow
+`docs/09-engineering/delivery-plan.md` §Phase 2 step by step. Local environment is native
+(no Docker, ADR-0017). Database schema, API contract, and domain model are `Living`: refine them
 alongside the code when development reveals problems (documentation standards §1).
 
 ## 2. Read before acting
@@ -110,7 +110,7 @@ Never reach into another module's `internal/` folder or tables. Use its public c
 | Phase | Name | Exit criteria |
 | ----- | ---- | ------------- |
 | 0 | Foundation documents | All docs in `docs/README.md` reach `Accepted` or `Living` (UX spec excepted); blocking open questions resolved. **Done 2026-11-25.** |
-| 1 | UI/UX design | Wireframes and design tokens agreed, UX spec `Accepted`. |
+| 1 | UI/UX design | Wireframes and design tokens agreed, UX spec `Accepted`. **Done 2026-11-29.** |
 | 2 | Technical foundation | Repos scaffolded per architecture docs, CI green, auth working. |
 | 3 | Feature implementation | Milestones in `docs/09-engineering/delivery-plan.md`. |
 | 4 | Validation and release | Release criteria in SRS §8 met. |
@@ -122,5 +122,6 @@ Do not start work of a later phase unless the user explicitly says so.
 - Design prototype: `node design/serve.mjs` → http://127.0.0.1:4173 (no install needed); style guide at `#/design-system`.
 - Design tokens → CSS: `node design/tokens/build.mjs` (run after every change to `design/tokens/tokens.json`).
 
-When application code exists, this section also lists the exact build, test, lint,
-and run commands for `services/api` and `apps/web`.
+- API (`services/api`, see its README): `make run` · `make test` · `make test-integration`
+  (needs `TEST_DATABASE_URL`, local PostgreSQL per ADR-0017) · `make check` (format + vet + tests).
+- Web (`apps/web`): added in Phase 2 step 2.4.

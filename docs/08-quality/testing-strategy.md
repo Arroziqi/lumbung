@@ -23,7 +23,7 @@ related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
 | ----- | ----- | ------- | -------- | ---- |
 | Unit (pure) | most | `kernel`, module `domain` | `shared/lib`, feature `lib`/`model` | every commit |
 | Use case | many | module `app` with fakes + fake clock | — | every commit |
-| Integration | some | repositories + cross-module flows on Testcontainers PostgreSQL | components with MSW | every PR |
+| Integration | some | repositories + cross-module flows on real PostgreSQL via `TEST_DATABASE_URL` (ADR-0017) | components with MSW | every PR |
 | Contract | per endpoint | HTTP responses validated against OpenAPI | MSW handlers typed from contract | every PR |
 | Authorization | per endpoint | matrix tests (owner/member/non-member/anonymous) | — | every PR |
 | E2E | few, critical | real API + DB | Playwright | every PR (smoke), nightly (full) |
