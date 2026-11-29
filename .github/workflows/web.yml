@@ -1,0 +1,45 @@
+# Web quality gates (docs/08-quality/testing-strategy.md §8, ADR-0018).
+# Deploys run through the Vercel Git integration (ADR-0013).
+name: web
+on:
+  push:
+    branches: [main]
+    paths: ['apps/web/**', 'contracts/**', 'design/tokens/**', '.github/workflows/web.yml']
+  pull_request:
+    paths: ['apps/web/**', 'contracts/**', 'design/tokens/**', '.github/workflows/web.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Generated files match their sources (contract types, design tokens)
+        run: |
+          pnpm gen:api
+          pnpm gen:tokens
+          git diff --exit-code -- src/shared/api/schema.d.ts src/shared/ui/tokens.css ../../design/prototype/styles/tokens.css \
+            || (echo "Generated files are stale: run pnpm gen:api && pnpm gen:tokens and commit" && exit 1)
+      - name: Typecheck, lint (feature boundaries, jsx-a11y), unit tests
+        run: pnpm check
+      - name: Build
+        run: pnpm build
+      - name: Dependency audit (no high/critical)
+        run: pnpm audit --audit-level high

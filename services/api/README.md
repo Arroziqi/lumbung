@@ -20,7 +20,13 @@ cp .env.example .env
 | `make test-integration` | All tests, including database tests against `TEST_DATABASE_URL` |
 | `make migrate` | Apply pending migrations (also done on start when `MIGRATE_ON_START=true`) |
 | `make module name=<m>` | Scaffold a new module from `internal/modules/_template` |
-| `make check` | Format check + vet + tests, including the architecture boundary test (what CI runs) |
+| `make check` | Format check + vet + tests, including the architecture boundary test |
+| `make lint` | `golangci-lint` with `.golangci.yml` |
+| `make cover` | All tests with `-coverpkg=./...` + coverage gates (domain+kernel ≥ 90%, overall ≥ 75%) |
+| `make vuln` | `govulncheck` (same pinned version as CI) |
+
+CI (`.github/workflows/api.yml`, ADR-0018) runs `check`, `lint`, `cover` (with `-race`) and
+`vuln`. The production image is built from `Dockerfile` by Render (`render.yaml`).
 
 ## Layout
 

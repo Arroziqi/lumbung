@@ -1,0 +1,22 @@
+# OpenAPI lint: pass with no warnings (docs/08-quality/testing-strategy.md §8, ADR-0018).
+name: contract
+on:
+  push:
+    branches: [main]
+    paths: ['contracts/**', 'redocly.yaml', '.github/workflows/contract.yml']
+  pull_request:
+    paths: ['contracts/**', 'redocly.yaml', '.github/workflows/contract.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Redocly lint (recommended-strict, warnings fail)
+        run: npx --yes @redocly/cli@2 lint contracts/openapi/openapi.yaml
