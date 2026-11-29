@@ -47,3 +47,10 @@ func TestString(t *testing.T) {
 		}
 	}
 }
+
+func TestQ_MilliUnits(t *testing.T) {
+	t.Parallel()
+	if got := Q(1500).MilliUnits(); got != 1500 {
+		t.Fatalf("MilliUnits = %d; want 1500", got)
+	}
+}
