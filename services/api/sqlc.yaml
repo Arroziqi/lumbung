@@ -1,0 +1,28 @@
+# sqlc: one entry per module (ADR-0005). Generate with `make sqlc`; output is committed.
+version: "2"
+sql:
+  - engine: postgresql
+    schema: [sqlc.schemas.sql, internal/modules/identity/migrations]
+    queries: internal/modules/identity/internal/adapters/postgres/queries
+    gen:
+      go:
+        package: sqlc
+        out: internal/modules/identity/internal/adapters/postgres/sqlc
+        sql_package: pgx/v5
+        emit_interface: false
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
+          - db_type: inet
+            go_type: net/netip.Addr
+            nullable: true
+          - column: identity.sessions.ip
+            go_type:
+              import: net/netip
+              type: Addr
+              pointer: true
+          - column: identity.password_resets.requested_ip
+            go_type:
+              import: net/netip
+              type: Addr
+              pointer: true

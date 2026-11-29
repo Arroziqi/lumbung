@@ -1,0 +1,254 @@
+package identity_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"lumbung/services/api/internal/modules/identity"
+	"lumbung/services/api/internal/platform/auth"
+	"lumbung/services/api/internal/platform/clock"
+	"lumbung/services/api/internal/platform/contracttest"
+	"lumbung/services/api/internal/platform/database"
+	"lumbung/services/api/internal/platform/database/dbtest"
+	"lumbung/services/api/internal/platform/events"
+	"lumbung/services/api/internal/platform/httpserver"
+	"lumbung/services/api/internal/platform/ratelimit"
+)
+
+type env struct {
+	t      *testing.T
+	h      http.Handler
+	pool   *pgxpool.Pool
+	mu     sync.Mutex
+	tokens []string // reset tokens captured from PasswordResetRequested
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	pool := dbtest.New(t, identity.Migrations())
+	keys, err := auth.NewKeyring(auth.GenerateKey(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	clk := clock.System{}
+	tokens := auth.NewTokens(keys, clk)
+	bus := events.NewBus()
+	e := &env{t: t, pool: pool}
+	bus.Subscribe(identity.PasswordResetRequested{}.EventName(), "test.capture", events.AfterCommit, func(_ context.Context, ev events.Event) error {
+		e.mu.Lock()
+		e.tokens = append(e.tokens, ev.(identity.PasswordResetRequested).Token)
+		e.mu.Unlock()
+		return nil
+	})
+	m := identity.New(identity.Deps{UoW: database.NewUnitOfWork(pool), Bus: bus, Clock: clk, Tokens: tokens, Limiter: ratelimit.New(clk), CookieSecure: true})
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	e.h = httpserver.NewRouter(log, 10*time.Second, pool, m.Routes)
+	return e
+}
+
+type call struct {
+	method, path string
+	body         any
+	cookie       string
+	bearer       string
+	csrf         bool
+	ip           string
+}
+
+func (e *env) do(c call) *httptest.ResponseRecorder {
+	e.t.Helper()
+	var raw []byte
+	if c.body != nil {
+		raw, _ = json.Marshal(c.body)
+	}
+	req := httptest.NewRequest(c.method, "/api/v1"+c.path, bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	if c.cookie != "" {
+		req.AddCookie(&http.Cookie{Name: "pfa_refresh", Value: c.cookie})
+	}
+	if c.bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+c.bearer)
+	}
+	if c.csrf {
+		req.Header.Set("X-Requested-With", "pfa-web")
+	}
+	req.RemoteAddr = "192.0.2.1:1234"
+	if c.ip != "" {
+		req.RemoteAddr = c.ip + ":1234"
+	}
+	rec := httptest.NewRecorder()
+	e.h.ServeHTTP(rec, req)
+	contracttest.Check(e.t, req, raw, rec)
+	return rec
+}
+
+func status(t *testing.T, rec *httptest.ResponseRecorder, want int, code string) {
+	t.Helper()
+	if rec.Code != want {
+		t.Fatalf("status = %d; want %d; body %s", rec.Code, want, rec.Body.String())
+	}
+	if code != "" && !strings.Contains(rec.Body.String(), `"code":"`+code+`"`) {
+		t.Fatalf("body %s; want code %s", rec.Body.String(), code)
+	}
+}
+
+func refreshCookie(t *testing.T, rec *httptest.ResponseRecorder) *http.Cookie {
+	t.Helper()
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == "pfa_refresh" {
+			return c
+		}
+	}
+	t.Fatal("no pfa_refresh cookie")
+	return nil
+}
+
+type authBody struct {
+	User struct {
+		ID, Email, FullName string
+	} `json:"user"`
+	AccessToken string `json:"access_token"`
+	ExpiresIn   int    `json:"expires_in"`
+}
+
+func decode(t *testing.T, rec *httptest.ResponseRecorder) authBody {
+	t.Helper()
+	var b authBody
+	if err := json.Unmarshal(rec.Body.Bytes(), &b); err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// US-001, US-002 end to end through HTTP and PostgreSQL.
+func TestIdentity_RegisterLoginRefreshLogout(t *testing.T) {
+	e := newEnv(t)
+	reg := e.do(call{method: "POST", path: "/auth/register", body: map[string]string{"email": "Ani@Mail.com", "password": "rahasia123", "full_name": "Ani Lestari"}})
+	status(t, reg, 201, "")
+	c := refreshCookie(t, reg)
+	if !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteLaxMode || c.Path != "/api/v1/auth" || c.MaxAge < 2591000 {
+		t.Fatalf("cookie attributes = %+v", c)
+	}
+	body := decode(t, reg)
+	if body.ExpiresIn != 900 || body.AccessToken == "" {
+		t.Fatalf("auth body = %+v", body)
+	}
+
+	// AC-001-4: Argon2id at rest.
+	var hash string
+	if err := e.pool.QueryRow(t.Context(), `SELECT password_hash FROM identity.users`).Scan(&hash); err != nil || !strings.HasPrefix(hash, "$argon2id$") {
+		t.Fatalf("hash = %q, %v", hash, err)
+	}
+	// SRS-AUTH-005: refresh token stored only as a hash.
+	var stored string
+	if err := e.pool.QueryRow(t.Context(), `SELECT refresh_token_hash FROM identity.sessions`).Scan(&stored); err != nil || stored == c.Value || len(stored) != 64 {
+		t.Fatalf("stored token = %q, %v", stored, err)
+	}
+
+	status(t, e.do(call{method: "POST", path: "/auth/register", body: map[string]string{"email": "ani@mail.com", "password": "rahasia123", "full_name": "Ani"}}), 409, "email_taken")
+	status(t, e.do(call{method: "POST", path: "/auth/register", body: map[string]string{"email": "x", "password": "123", "full_name": "A"}}), 422, "validation_failed")
+
+	me := e.do(call{method: "GET", path: "/me", bearer: body.AccessToken})
+	status(t, me, 200, "")
+	status(t, e.do(call{method: "GET", path: "/me"}), 401, "unauthenticated")
+	status(t, e.do(call{method: "GET", path: "/me", bearer: "garbage"}), 401, "unauthenticated")
+
+	login := e.do(call{method: "POST", path: "/auth/login", body: map[string]string{"email": "ani@mail.com", "password": "rahasia123"}})
+	status(t, login, 200, "")
+	wrong := e.do(call{method: "POST", path: "/auth/login", body: map[string]string{"email": "ani@mail.com", "password": "salah12345"}})
+	unknown := e.do(call{method: "POST", path: "/auth/login", body: map[string]string{"email": "x@mail.com", "password": "salah12345"}})
+	status(t, wrong, 401, "invalid_credentials")
+	status(t, unknown, 401, "invalid_credentials")
+
+	// AC-002-3 refresh; CSRF guard.
+	status(t, e.do(call{method: "POST", path: "/auth/refresh", cookie: c.Value}), 403, "forbidden")
+	ref := e.do(call{method: "POST", path: "/auth/refresh", cookie: c.Value, csrf: true})
+	status(t, ref, 200, "")
+	c2 := refreshCookie(t, ref)
+	// AC-002-5 reuse of the rotated token revokes the family.
+	status(t, e.do(call{method: "POST", path: "/auth/refresh", cookie: c.Value, csrf: true}), 401, "session_expired")
+	status(t, e.do(call{method: "POST", path: "/auth/refresh", cookie: c2.Value, csrf: true}), 401, "session_expired")
+
+	// AC-002-4 logout of the login session; refresh then fails.
+	lc := refreshCookie(t, login)
+	status(t, e.do(call{method: "POST", path: "/auth/logout", cookie: lc.Value}), 403, "forbidden")
+	out := e.do(call{method: "POST", path: "/auth/logout", cookie: lc.Value, csrf: true})
+	status(t, out, 204, "")
+	if cleared := refreshCookie(t, out); cleared.MaxAge >= 0 {
+		t.Fatalf("logout must clear the cookie: %+v", cleared)
+	}
+	status(t, e.do(call{method: "POST", path: "/auth/refresh", cookie: lc.Value, csrf: true}), 401, "session_expired")
+	status(t, e.do(call{method: "POST", path: "/auth/logout", csrf: true}), 204, "")
+}
+
+// SRS-AUTH-007: 6th login within a minute from the same email+IP → 429 with Retry-After.
+func TestIdentity_LoginRateLimit(t *testing.T) {
+	e := newEnv(t)
+	for i := 0; i < 5; i++ {
+		e.do(call{method: "POST", path: "/auth/login", body: map[string]string{"email": "a@mail.com", "password": "x"}, ip: "198.51.100.7"})
+	}
+	rec := e.do(call{method: "POST", path: "/auth/login", body: map[string]string{"email": "a@mail.com", "password": "x"}, ip: "198.51.100.7"})
+	status(t, rec, 429, "rate_limited")
+	if rec.Header().Get("Retry-After") == "" {
+		t.Fatal("Retry-After missing")
+	}
+}
+
+// US-022 end to end: forgot → reset → old password fails, sessions revoked, single use.
+func TestIdentity_PasswordReset(t *testing.T) {
+	e := newEnv(t)
+	reg := e.do(call{method: "POST", path: "/auth/register", body: map[string]string{"email": "ani@mail.com", "password": "rahasia123", "full_name": "Ani Lestari"}})
+	status(t, reg, 201, "")
+	device := refreshCookie(t, reg)
+
+	status(t, e.do(call{method: "POST", path: "/auth/password/forgot", body: map[string]string{"email": "x@mail.com"}}), 202, "")
+	status(t, e.do(call{method: "POST", path: "/auth/password/forgot", body: map[string]string{"email": "ani@mail.com"}}), 202, "")
+	status(t, e.do(call{method: "POST", path: "/auth/password/forgot", body: map[string]string{"email": "nope"}}), 422, "validation_failed")
+	e.mu.Lock()
+	if len(e.tokens) != 1 {
+		t.Fatalf("captured %d reset events; want 1", len(e.tokens))
+	}
+	token := e.tokens[0]
+	e.mu.Unlock()
+	var n int
+	_ = e.pool.QueryRow(t.Context(), `SELECT count(*) FROM identity.password_resets WHERE token_hash = $1`, token).Scan(&n)
+	if n != 0 {
+		t.Fatal("plaintext reset token must not be stored")
+	}
+
+	status(t, e.do(call{method: "POST", path: "/auth/password/reset", body: map[string]string{"token": token, "new_password": "pendek"}}), 422, "validation_failed")
+	status(t, e.do(call{method: "POST", path: "/auth/password/reset", body: map[string]string{"token": token, "new_password": "barubaru123"}}), 204, "")
+	status(t, e.do(call{method: "POST", path: "/auth/password/reset", body: map[string]string{"token": token, "new_password": "lagilagi123"}}), 400, "password_reset_invalid")
+
+	status(t, e.do(call{method: "POST", path: "/auth/login", body: map[string]string{"email": "ani@mail.com", "password": "rahasia123"}}), 401, "invalid_credentials")
+	status(t, e.do(call{method: "POST", path: "/auth/login", body: map[string]string{"email": "ani@mail.com", "password": "barubaru123"}}), 200, "")
+	status(t, e.do(call{method: "POST", path: "/auth/refresh", cookie: device.Value, csrf: true}), 401, "session_expired") // AC-022-4
+
+	// AC-022-6: 4th request for the same email in an hour.
+	for i := 0; i < 2; i++ {
+		e.do(call{method: "POST", path: "/auth/password/forgot", body: map[string]string{"email": "ani@mail.com"}})
+	}
+	status(t, e.do(call{method: "POST", path: "/auth/password/forgot", body: map[string]string{"email": "ani@mail.com"}}), 429, "rate_limited")
+}
+
+// Testing strategy §8: every implemented identity operation is contract-checked.
+func TestIdentity_ContractCoverage(t *testing.T) {
+	t.Run("register-login", TestIdentity_RegisterLoginRefreshLogout)
+	t.Run("reset", TestIdentity_PasswordReset)
+	for _, op := range []string{"register", "login", "refreshSession", "logout", "requestPasswordReset", "resetPassword", "getMe"} {
+		if !contracttest.Covered(op) {
+			t.Errorf("operation %s has no contract-checked response", op)
+		}
+	}
+}
