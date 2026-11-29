@@ -2,3 +2,7 @@
 # recommended ruleset into an error, so "no warnings" is enforced by the exit code.
 extends:
   - recommended-strict
+rules:
+  # Private product with no published licence: there is nothing true to declare in
+  # info.license. Re-enable if the API or the code is ever licensed.
+  info-license: off

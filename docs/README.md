@@ -27,7 +27,7 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 4 | US-MVP1 | [User stories — MVP 1](02-requirements/user-stories-mvp1.md) | Accepted | 1.4.0 |
 | 5 | DOMAIN-MODEL | [Domain model](04-domain/domain-model.md) | Living | 1.1.0 |
 | 5 | BUDGET-ENGINE | [Budget engine](04-domain/budget-engine.md) | Accepted | 1.0.0 |
-| 6 | API-CONTRACT | [OpenAPI contract](../contracts/openapi/openapi.yaml) | Living | 1.3.0 |
+| 6 | API-CONTRACT | [OpenAPI contract](../contracts/openapi/openapi.yaml) | Living | 1.3.1 |
 | 6 | DB-SCHEMA | [Database schema](05-data/database-schema.md) | Living | 1.3.0 |
 | 7 | ARCH-OVERVIEW | [System overview](03-architecture/system-overview.md) | Accepted | 1.1.0 |
 | 7 | ARCH-BACKEND | [Backend architecture](03-architecture/backend-architecture.md) | Accepted | 1.0.0 |

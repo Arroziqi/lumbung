@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.3.0
+  version: 1.3.1
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -265,6 +265,7 @@ paths:
     get:
       tags: [household]
       operationId: getHousehold
+      summary: Household details (members only)
       responses:
         '200':
           description: Household.
@@ -299,6 +300,7 @@ paths:
     get:
       tags: [household]
       operationId: listMembers
+      summary: Active members of the household with their roles
       responses:
         '200':
           description: Active members.
@@ -476,6 +478,7 @@ paths:
     get:
       tags: [ledger]
       operationId: listCategories
+      summary: Categories of the household, optionally including archived ones
       parameters:
         - name: include_archived
           in: query
@@ -585,6 +588,7 @@ paths:
     get:
       tags: [ledger]
       operationId: listTransactions
+      summary: Transaction history with date, category and text filters
       parameters:
         - { name: from, in: query, schema: { type: string, format: date } }
         - { name: to, in: query, schema: { type: string, format: date } }
@@ -648,6 +652,7 @@ paths:
     get:
       tags: [ledger]
       operationId: getTransaction
+      summary: One transaction with its items
       responses:
         '200':
           description: Transaction.
@@ -759,6 +764,7 @@ paths:
     get:
       tags: [budgeting]
       operationId: listBudgetRevisions
+      summary: Revision history of the monthly budget, newest first
       responses:
         '200':
           description: Revisions, newest first.
@@ -780,6 +786,7 @@ paths:
     get:
       tags: [reporting]
       operationId: getDashboard
+      summary: Dashboard figures as of a date (default today in the household timezone)
       parameters:
         - name: date
           in: query
@@ -800,6 +807,7 @@ paths:
     get:
       tags: [reporting]
       operationId: getWeeklyReport
+      summary: Weekly report for the Monday-start weeks covering a date range
       parameters:
         - name: from
           in: query
@@ -826,6 +834,7 @@ paths:
     get:
       tags: [reporting]
       operationId: getMonthlyReport
+      summary: Monthly report for a period
       parameters:
         - name: period
           in: query
