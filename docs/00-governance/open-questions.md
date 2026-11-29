@@ -2,9 +2,9 @@
 id: GOV-OPEN-QUESTIONS
 title: Open Questions
 status: Accepted
-version: 1.2.0
+version: 1.3.0
 owner: Product Owner
-last_updated: 2026-11-25
+last_updated: 2026-11-29
 ---
 
 # Open Questions
@@ -25,6 +25,7 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-06 | Members manage categories? | Resolved 2026-11-25 | Owner-only |
 | OQ-07 | Multi-household UI | Resolved 2026-11-25 | No switcher in MVP 1 |
 | OQ-08 | Current target reacts to current spending? | Resolved 2026-11-25 | No (snapshot); UI shows remaining target |
+| OQ-09 | Production host for the Go API | Open (deferred 2026-11-29) | — API runs locally until decided |
 
 ---
 
@@ -102,3 +103,25 @@ resolved before the named phase. Resolved questions stay here as a record.
 - Raised: 2026-11-24 · Blocking: No · Affects: BR-007, BR-008
 - **Resolution (2026-11-25): no.** The current target is a snapshot taken at week
   start; the UI shows "sisa target" (target − actual), which updates in real time.
+
+### OQ-09 — Production host for the Go API
+- Raised: 2026-11-29 · Blocking: Phase 4 (release); not blocking Phase 2–3 · Affects:
+  ADR-0013, ADR-0019, delivery plan 2.5, deployment runbook §4–§6
+- Finding (2026-11-29): Render asks for a payment card even for a Free web service
+  (verification hold of USD 1, cancelled at once). With a card on file, outbound
+  bandwidth above 5 GB/month is billed (USD 0.15/GB) instead of suspending the service.
+  ADR-0013 forbids a card on any provider.
+- Options:
+  (a) Render Free with a card for verification only: spend limit set, low-limit virtual
+      card; no code change (Dockerfile and runbook §4 ready).
+  (b) Vercel Go runtime (Beta) as a second Vercel project: no card; needs a serverless
+      entrypoint; after-commit events (ADR-0006) run inline; in-memory rate limits stop
+      being valid.
+  (c) A free VPS or container host with no card (the Product Owner is looking): plain
+      container, architecture unchanged if it is long-running.
+- Recommendation: (c) if a long-running no-card host is found; otherwise (a).
+- **Interim decision (2026-11-29, Product Owner):** deferred. Development continues with
+  the API on the local machine (ADR-0017). The web app on Vercel
+  (`lumbung-web.vercel.app`) has no `API_ORIGIN` yet, so its API calls fail in production
+  until this is resolved. Neon (project `lumbung`) is created but not yet used.
+  When resolved: record the choice in an ADR, then redo runbook §4–§7.
