@@ -2,13 +2,17 @@
 id: DEPLOYMENT
 title: Deployment Runbook — personal phase
 status: Living
-version: 1.2.0
+version: 1.3.0
 owner: Tech Lead
 last_updated: 2026-11-29
 related: [ADR-0013, ADR-0018, ADR-0019, DELIVERY-PLAN]
 ---
 
 # Deployment Runbook — personal phase
+
+> **Status 2026-11-29:** API hosting is on hold (OQ-09): Render asks for a card even
+> for a Free web service. GitHub, Vercel (`lumbung-web`) and Neon (`lumbung`) exist; §4,
+> §6, §7 and §9 wait for the OQ-09 decision. Until then the API runs locally.
 
 Production names: repository `wawanyente-ai/lumbung` (private), Neon project `lumbung`,
 Render service `lumbung-api`, Vercel project `lumbung-web` at
