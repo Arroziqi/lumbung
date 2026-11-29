@@ -61,6 +61,7 @@ followed by a usability check (UX spec §8).
 | 2.4 | `apps/web` skeleton: App Router, Tailwind, shadcn/ui, i18n, TanStack Query, generated API types, boundaries lint | typecheck/lint/test green |
 | 2.5 | CI pipeline (path filters, gates of testing strategy §8) + zero-cost, no-card deployment per ADR-0013 (Vercel, Render Free + uptime keep-alive, Neon, Gmail SMTP, Sentry, daily `pg_dump`) | green on `main`; a commit to `main` deploys; health check reachable through the web origin |
 | 2.6 | identity module (register/login/refresh/logout/forgot/reset) + web auth pages | US-001, US-002, US-022 pass |
+| | **Progress 2026-11-29 (6):** 2.6 implemented (branch `feat/identity-auth`). API: `platform/auth` (EdDSA JWT, kid rotation, `Require`), `platform/ratelimit`, identity use cases + sqlc repos + migration 0002, notification module (SMTP, async reset email). Web: `/login`, `/register`, `/forgot-password`, `/reset-password`, session refresh in `shared/api/session.ts`, signed-in placeholder home. Tests: domain/app units, HTTP + PostgreSQL integration with every identity response validated against the contract (7/7 operations), web units; coverage domain+kernel 99.4% / overall 91.0%. Manual scenarios: `docs/08-quality/manual-test-scenarios.md` §1. Not done: Playwright E2E smoke gate (E2E-01, 02, 03, 06) → next step before M1; Sentry SDKs; API hosting (OQ-09). | |
 
 ## Phase 3 — Feature implementation (milestones)
 

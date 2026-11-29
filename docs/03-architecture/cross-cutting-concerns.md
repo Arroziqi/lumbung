@@ -2,9 +2,9 @@
 id: ARCH-CROSS-CUTTING
 title: Cross-Cutting Concerns
 status: Accepted
-version: 1.1.0
+version: 1.1.1
 owner: Tech Lead
-last_updated: 2026-11-25
+last_updated: 2026-11-29
 related: [ADR-0009, SRS-MVP1]
 ---
 
@@ -73,7 +73,9 @@ filtering + tests); may be added later as defense in depth (tech radar: Assess).
 - Twelve-factor: all config via environment variables, validated at startup
   (fail fast). Example names: `APP_ENV`, `HTTP_ADDR`, `DATABASE_URL`,
   `JWT_SIGNING_KEY_CURRENT`, `JWT_SIGNING_KEY_PREVIOUS`, `WEB_BASE_URL`,
-  `SMTP_URL`, `MAIL_FROM`, `TRUSTED_PROXY_HOPS`, `SENTRY_DSN` (API); `API_ORIGIN`,
+  `SMTP_URL` (`smtp://[user:pass@]host:port`), `MAIL_FROM`, `TRUSTED_PROXY_HOPS`,
+  `COOKIE_SECURE` (default `true`; `false` allowed only with `APP_ENV=dev`),
+  `SENTRY_DSN` (API); `API_ORIGIN`,
   `NEXT_PUBLIC_SENTRY_DSN` (web).
 - `.env.example` committed; real `.env` never committed.
 - Secrets come from the hosting platform's secret store in deployed environments.
