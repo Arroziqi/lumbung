@@ -2,7 +2,7 @@
 -include .env
 export
 
-.PHONY: run migrate build test test-integration vet fmt tidy check module
+.PHONY: run migrate build test test-integration vet fmt tidy check lint cover vuln module
 
 run: ## Run the API (reads .env; applies pending migrations first)
 	go run ./cmd/api
@@ -36,7 +36,18 @@ fmt:
 tidy:
 	go mod tidy
 
-check: ## What CI runs: format check, vet, tests
+lint: ## golangci-lint (config: .golangci.yml)
+	golangci-lint run ./...
+
+cover: ## Tests with coverage + gates of testing strategy §8 (needs TEST_DATABASE_URL)
+	@test -n "$(TEST_DATABASE_URL)" || (echo "TEST_DATABASE_URL is not set" && exit 1)
+	go test -count=1 -coverpkg=./... -coverprofile=cover.out ./...
+	./scripts/coverage-gate.sh cover.out
+
+vuln: ## Known-vulnerability scan (same pinned version as CI)
+	go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+
+check: ## Quick local check: format, vet, tests (CI also runs lint, cover, vuln)
 	@test -z "$$(gofmt -l .)" || (gofmt -l . && echo "run make fmt" && exit 1)
 	go vet ./...
 	go test ./...

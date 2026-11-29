@@ -205,6 +205,7 @@ export interface paths {
             };
             cookie?: never;
         };
+        /** Household details (members only) */
         get: operations["getHousehold"];
         put?: never;
         post?: never;
@@ -224,6 +225,7 @@ export interface paths {
             };
             cookie?: never;
         };
+        /** Active members of the household with their roles */
         get: operations["listMembers"];
         put?: never;
         post?: never;
@@ -357,6 +359,7 @@ export interface paths {
             };
             cookie?: never;
         };
+        /** Categories of the household, optionally including archived ones */
         get: operations["listCategories"];
         put?: never;
         /** Create a category (owner) */
@@ -416,6 +419,7 @@ export interface paths {
             };
             cookie?: never;
         };
+        /** Transaction history with date, category and text filters */
         get: operations["listTransactions"];
         put?: never;
         /** Record an expense (quick entry = one item, detailed entry = many items) */
@@ -436,6 +440,7 @@ export interface paths {
             };
             cookie?: never;
         };
+        /** One transaction with its items */
         get: operations["getTransaction"];
         put?: never;
         post?: never;
@@ -501,6 +506,7 @@ export interface paths {
             };
             cookie?: never;
         };
+        /** Revision history of the monthly budget, newest first */
         get: operations["listBudgetRevisions"];
         put?: never;
         post?: never;
@@ -519,6 +525,7 @@ export interface paths {
             };
             cookie?: never;
         };
+        /** Dashboard figures as of a date (default today in the household timezone) */
         get: operations["getDashboard"];
         put?: never;
         post?: never;
@@ -537,6 +544,7 @@ export interface paths {
             };
             cookie?: never;
         };
+        /** Weekly report for the Monday-start weeks covering a date range */
         get: operations["getWeeklyReport"];
         put?: never;
         post?: never;
@@ -555,6 +563,7 @@ export interface paths {
             };
             cookie?: never;
         };
+        /** Monthly report for a period */
         get: operations["getMonthlyReport"];
         put?: never;
         post?: never;
@@ -1013,6 +1022,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description `forbidden`: header `X-Requested-With: pfa-web` is missing or wrong. */
+        CsrfHeaderMissing: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description `forbidden` or `invitation_email_mismatch`. */
         Forbidden: {
             headers: {
@@ -1158,6 +1176,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["CsrfHeaderMissing"];
         };
     };
     logout: {
@@ -1178,6 +1197,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["CsrfHeaderMissing"];
         };
     };
     requestPasswordReset: {
@@ -1196,7 +1216,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Accepted. If the email is registered */
+            /** @description Accepted. If the email is registered, a link valid 60 minutes is sent. */
             202: {
                 headers: {
                     [name: string]: unknown;

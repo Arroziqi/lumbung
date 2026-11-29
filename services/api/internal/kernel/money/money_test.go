@@ -60,3 +60,14 @@ func TestSum(t *testing.T) {
 		t.Fatalf("Sum = %d; want 80000", got)
 	}
 }
+
+func TestIDR_Int64AndString(t *testing.T) {
+	t.Parallel()
+	a := IDR(24000)
+	if a.Int64() != 24000 || a.String() != "24000" {
+		t.Fatalf("Int64/String = %d/%q", a.Int64(), a.String())
+	}
+	if IDR(0).String() != "0" {
+		t.Fatal("zero must format as 0")
+	}
+}
