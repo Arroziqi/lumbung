@@ -26,7 +26,7 @@ cp .env.example .env
 | `make vuln` | `govulncheck` (same pinned version as CI) |
 
 CI (`.github/workflows/api.yml`, ADR-0018) runs `check`, `lint`, `cover` (with `-race`) and
-`vuln`. The production image is built from `Dockerfile` by Render (`render.yaml`).
+`vuln`. The production image is built from `Dockerfile` by Render; service settings: `docs/09-engineering/deployment.md` §4 (ADR-0019).
 
 ## Layout
 

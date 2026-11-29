@@ -2,10 +2,10 @@
 id: DEPLOYMENT
 title: Deployment Runbook — personal phase
 status: Living
-version: 1.1.0
+version: 1.2.0
 owner: Tech Lead
 last_updated: 2026-11-29
-related: [ADR-0013, ADR-0018, DELIVERY-PLAN]
+related: [ADR-0013, ADR-0018, ADR-0019, DELIVERY-PLAN]
 ---
 
 # Deployment Runbook — personal phase
@@ -43,7 +43,8 @@ flowchart LR
 
 1. Create a project (Free plan) in the region closest to the Render region (Singapore
    → `aws-ap-southeast-1`).
-2. Create database `lumbung`. Keep the default owner role for the app.
+2. Use the default database `neondb` and its owner role `neondb_owner` for the app
+   (a separate `lumbung` database is optional; the project is already named `lumbung`).
    Do not run Neon's "set up this app" agent prompt (`neon init`, `neon deploy`): it
    writes Neon-specific config and local env files, while this app only needs plain
    PostgreSQL connection strings entered in Render (ADR-0013 portability).
@@ -62,35 +63,49 @@ flowchart LR
 
 ## 4. Render (API)
 
-1. Merge the PR that adds `render.yaml` first: Render reads the Blueprint from the
-   default branch. Then New → **Blueprint** → select the repository. Render reads
-   `render.yaml` (service `lumbung-api`, plan Free, region Singapore, Docker, health
-   check `/healthz`).
-2. Enter the `sync: false` values:
-   - `DATABASE_URL` = Neon pooled string;
-   - `WEB_BASE_URL` = `https://lumbung-web.vercel.app`.
+Render Blueprints ask for a card, so the service is created in the dashboard
+(ADR-0019). The table below is the source of truth for its settings: keep it and the
+dashboard the same.
+
+1. Merge the PR that adds `services/api/Dockerfile` to `main` first.
+2. New → **Web Service** → repository `lumbung` → fill the form with the table below.
 3. Deploy. Migrations run on start (`MIGRATE_ON_START=true`).
+
+| Field | Value |
+| ----- | ----- |
+| Name | `lumbung-api` |
+| Language | **Docker** (not Go: the Go runtime ignores the Dockerfile) |
+| Branch | `main` |
+| Region | Singapore |
+| Root Directory | `services/api` |
+| Dockerfile Path | `./Dockerfile` (Render shows it under the root directory, i.e. `services/api/./Dockerfile`) |
+| Docker Build Context | `.` (the root directory) |
+| Build / Start Command | none (Docker uses the Dockerfile `ENTRYPOINT`) |
+| Instance type | Free |
+| Health Check Path | `/healthz` |
+| Pre-Deploy Command | empty (migrations run on start; pre-deploy needs a paid plan) |
+| Auto-Deploy | On Commit |
+| Build Filters → Included Paths | `services/api/**` |
+
+Environment variables:
+
+| Key | Value |
+| --- | ----- |
+| `APP_ENV` | `prod` |
+| `HTTP_ADDR` | `:8080` |
+| `PORT` | `8080` |
+| `LOG_LEVEL` | `info` |
+| `MIGRATE_ON_START` | `true` |
+| `TRUSTED_PROXY_HOPS` | `0` (not read yet; measured in step 2.6, §8) |
+| `DATABASE_URL` | Neon **pooled** connection string (secret; `sslmode=require`, `channel_binding=require` is supported by pgx) |
+| `WEB_BASE_URL` | `https://lumbung-web.vercel.app` |
+
 4. Check `https://lumbung-api.onrender.com/healthz` → `{"status":"ok"}` and
    `/readyz` → `{"status":"ready"}`. Render shows the real URL on the service page; it
    gets a suffix if the name is taken. Use that URL wherever this runbook says
    `lumbung-api.onrender.com`.
 
 Keep exactly one free web service in the Render workspace (ADR-0013).
-
-Without a Blueprint (New → Web Service), the form MUST match `render.yaml`:
-
-| Field | Value |
-| ----- | ----- |
-| Language | **Docker** (not Go: the Go runtime ignores the Dockerfile) |
-| Branch | `main` |
-| Region | Singapore |
-| Root Directory | `services/api` |
-| Dockerfile Path / Docker Build Context | `./Dockerfile` / `.` (relative to the root directory) |
-| Instance type | Free |
-| Environment variables | `APP_ENV=prod`, `HTTP_ADDR=:8080`, `PORT=8080`, `LOG_LEVEL=info`, `MIGRATE_ON_START=true`, `TRUSTED_PROXY_HOPS=0`, `DATABASE_URL`, `WEB_BASE_URL` |
-| Health Check Path | `/healthz` |
-| Pre-Deploy Command | empty (migrations run on start; pre-deploy needs a paid plan) |
-| Auto-Deploy | On Commit |
 
 ## 5. Vercel (web)
 
