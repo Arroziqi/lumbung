@@ -1,0 +1,2 @@
+-- For sqlc only: schemas are created by the migration runner (ADR-0005), not by migrations.
+CREATE SCHEMA identity;

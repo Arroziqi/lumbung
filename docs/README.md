@@ -32,13 +32,14 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 7 | ARCH-OVERVIEW | [System overview](03-architecture/system-overview.md) | Accepted | 1.1.0 |
 | 7 | ARCH-BACKEND | [Backend architecture](03-architecture/backend-architecture.md) | Accepted | 1.0.0 |
 | 7 | ARCH-FRONTEND | [Frontend architecture](03-architecture/frontend-architecture.md) | Accepted | 1.2.0 |
-| 7 | ARCH-CROSS-CUTTING | [Cross-cutting concerns](03-architecture/cross-cutting-concerns.md) | Accepted | 1.1.0 |
+| 7 | ARCH-CROSS-CUTTING | [Cross-cutting concerns](03-architecture/cross-cutting-concerns.md) | Accepted | 1.1.1 |
 | 7 | TECH-RADAR | [Tech radar](03-architecture/tech-radar.md) | Accepted | 1.2.0 |
 | 7 | API-GUIDELINES | [API guidelines](06-api/api-guidelines.md) | Accepted | 1.2.0 |
 | 7 | UX-SPEC | [UX specification](07-design/ux-specification.md) | Accepted | 1.0.0 |
 | 7 | DESIGN-SYSTEM | [Design system](07-design/design-system.md) | Accepted | 1.1.0 |
 | 7 | DESIGN | [Design tokens + prototype](../design/README.md) | Accepted | 2.1.0 |
 | 7 | TEST-STRATEGY | [Testing strategy](08-quality/testing-strategy.md) | Accepted | 1.1.1 |
+| 7 | MANUAL-TESTS | [Manual test scenarios](08-quality/manual-test-scenarios.md) | Living | 1.0.0 |
 | 7 | ENG-STANDARDS | [Engineering standards](09-engineering/engineering-standards.md) | Accepted | 1.0.1 |
 | 7 | DELIVERY-PLAN | [Delivery plan](09-engineering/delivery-plan.md) | Accepted | 1.2.0 |
 | 7 | DEPLOYMENT | [Deployment runbook](09-engineering/deployment.md) | Living | 1.3.0 |

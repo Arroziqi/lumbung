@@ -5,6 +5,7 @@ package apperr
 import (
 	"errors"
 	"fmt"
+	"time"
 )
 
 // Kind classifies an error for transport mapping.
@@ -35,6 +36,8 @@ type Error struct {
 	Message string
 	Fields  []FieldError
 	Err     error // wrapped cause (never shown to clients)
+	// RetryAfter, when > 0, is sent as the Retry-After header (rate limits).
+	RetryAfter time.Duration
 }
 
 func (e *Error) Error() string {
@@ -73,6 +76,13 @@ func Unauthenticated(code string) *Error {
 func Conflict(code, msg string) *Error   { return newErr(KindConflict, code, msg) }
 func BadRequest(code, msg string) *Error { return newErr(KindBadRequest, code, msg) }
 func RateLimited() *Error                { return newErr(KindRateLimited, "rate_limited", "too many requests") }
+
+// RateLimitedFor returns rate_limited with a Retry-After hint.
+func RateLimitedFor(d time.Duration) *Error {
+	e := RateLimited()
+	e.RetryAfter = d
+	return e
+}
 
 // Internal wraps an unexpected error; details are logged, never returned to clients.
 func Internal(err error) *Error {

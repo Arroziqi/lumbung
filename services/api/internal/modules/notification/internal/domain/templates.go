@@ -1,0 +1,46 @@
+// Package domain builds notification messages. Templates are Bahasa Indonesia and hold
+// no secret other than the action link (SRS-NTF-002).
+package domain
+
+import (
+	"fmt"
+	"strings"
+	"time"
+)
+
+// Message is one email.
+type Message struct {
+	To      string
+	Subject string
+	Body    string // text/plain; charset=utf-8
+}
+
+// ResetLink returns {web}/reset-password#t=<token>: the token travels in the fragment so
+// it never reaches server logs or Referer headers (SRS-AUTH-012).
+func ResetLink(webBaseURL, token string) string {
+	return strings.TrimRight(webBaseURL, "/") + "/reset-password#t=" + token
+}
+
+// PasswordReset is the reset email (US-022). expires is shown in loc (WIB by default).
+func PasswordReset(to, fullName, link string, expires time.Time, loc *time.Location) Message {
+	name := strings.TrimSpace(fullName)
+	if name == "" {
+		name = "kamu"
+	}
+	body := fmt.Sprintf(`Halo %s,
+
+Kami menerima permintaan untuk mengatur ulang kata sandi akun Lumbung kamu.
+Buka tautan berikut untuk membuat kata sandi baru:
+
+%s
+
+Tautan berlaku 60 menit (sampai %s) dan hanya bisa dipakai sekali.
+Setelah kata sandi diganti, semua perangkat akan keluar otomatis.
+
+Jika kamu tidak meminta ini, abaikan email ini. Kata sandi kamu tidak berubah.
+
+Salam,
+Lumbung
+`, name, link, expires.In(loc).Format("02/01/2006 15:04 MST"))
+	return Message{To: to, Subject: "Atur ulang kata sandi Lumbung", Body: body}
+}

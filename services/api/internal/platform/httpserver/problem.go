@@ -2,7 +2,9 @@ package httpserver
 
 import (
 	"encoding/json"
+	"math"
 	"net/http"
+	"strconv"
 
 	"lumbung/services/api/internal/kernel/apperr"
 	"lumbung/services/api/internal/platform/logging"
@@ -51,6 +53,9 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	if status < 500 {
 		p.Detail = e.Message
+	}
+	if e.RetryAfter > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(e.RetryAfter.Seconds()))))
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)

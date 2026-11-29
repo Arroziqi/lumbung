@@ -19,6 +19,21 @@ func TestLoadDefaults(t *testing.T) {
 	}
 }
 
+func TestLoadProdRequiresKeyAndSecureCookie(t *testing.T) {
+	t.Parallel()
+	_, err := load(env(map[string]string{"APP_ENV": "prod", "DATABASE_URL": "postgres://x", "COOKIE_SECURE": "false"}))
+	if err == nil || !strings.Contains(err.Error(), "JWT_SIGNING_KEY_CURRENT") || !strings.Contains(err.Error(), "COOKIE_SECURE") {
+		t.Fatalf("err = %v", err)
+	}
+	c, err := load(env(map[string]string{"DATABASE_URL": "postgres://x", "COOKIE_SECURE": "false", "SMTP_URL": " smtp://localhost:1025 "}))
+	if err != nil || c.CookieSecure || c.SMTPURL != "smtp://localhost:1025" {
+		t.Fatalf("dev config = %+v, %v", c, err)
+	}
+	if _, err := load(env(map[string]string{"DATABASE_URL": "postgres://x", "COOKIE_SECURE": "maybe"})); err == nil {
+		t.Fatal("invalid COOKIE_SECURE must fail")
+	}
+}
+
 func TestLoadCollectsAllErrors(t *testing.T) {
 	t.Parallel()
 	_, err := load(env(map[string]string{"APP_ENV": "staging", "LOG_LEVEL": "loud", "TRUSTED_PROXY_HOPS": "-1"}))

@@ -1,11 +1,94 @@
 {
   "app": {
     "tagline": "Catat dan pantau pengeluaran rumah tangga.",
-    "foundation": "Fondasi teknis siap. Fitur menyusul di milestone berikutnya."
+    "hello": "Halo, {name} 👋",
+    "signedInAs": "Masuk sebagai {email}",
+    "nextMilestone": "Akun kamu sudah siap. Pembuatan rumah tangga dan pencatatan pengeluaran menyusul di milestone berikutnya.",
+    "logout": "Keluar"
   },
   "system": {
     "checking": "Memeriksa server…",
     "apiReady": "Server siap",
     "apiDown": "Server belum terhubung"
+  },
+  "auth": {
+    "checkingSession": "Memeriksa sesi…",
+    "backToLogin": "Kembali ke Masuk",
+    "fields": {
+      "email": "Email",
+      "password": "Kata sandi",
+      "fullName": "Nama lengkap",
+      "newPassword": "Kata sandi baru",
+      "confirmPassword": "Ulangi kata sandi",
+      "passwordHelp": "Minimal 8 karakter."
+    },
+    "fieldErrors": {
+      "required": "Wajib diisi.",
+      "too_short": "Terlalu pendek.",
+      "too_long": "Terlalu panjang.",
+      "invalid_format": "Formatnya tidak valid.",
+      "invalid": "Periksa lagi isian ini.",
+      "email": {
+        "invalid_format": "Format email tidak valid, contoh: nama@email.com.",
+        "taken": "Email sudah terdaftar.",
+        "too_long": "Email maksimal 254 karakter."
+      },
+      "password": {
+        "too_short": "Minimal 8 karakter.",
+        "too_long": "Maksimal 128 karakter."
+      },
+      "new_password": {
+        "too_short": "Minimal 8 karakter.",
+        "too_long": "Maksimal 128 karakter."
+      },
+      "full_name": {
+        "too_short": "Minimal 2 karakter.",
+        "too_long": "Maksimal 150 karakter."
+      },
+      "confirm": {
+        "mismatch": "Kata sandi tidak sama."
+      }
+    },
+    "login": {
+      "title": "Masuk",
+      "lead": "Catat dan pantau pengeluaran rumah tangga.",
+      "forgot": "Lupa kata sandi?",
+      "submit": "Masuk",
+      "submitting": "Memproses…",
+      "noAccount": "Belum punya akun?"
+    },
+    "register": {
+      "title": "Buat akun",
+      "lead": "Gratis. Setelah daftar, buat rumah tangga atau gabung lewat undangan.",
+      "submit": "Daftar",
+      "submitting": "Mendaftarkan…",
+      "haveAccount": "Sudah punya akun?"
+    },
+    "forgot": {
+      "title": "Lupa kata sandi",
+      "lead": "Masukkan email akunmu. Kami kirim tautan untuk membuat kata sandi baru.",
+      "submit": "Kirim tautan",
+      "sentTitle": "Cek email kamu",
+      "sentLead": "Jika email terdaftar, tautan sudah dikirim. Tautan berlaku 60 menit."
+    },
+    "reset": {
+      "title": "Buat kata sandi baru",
+      "lead": "Setelah ini, semua perangkat akan keluar otomatis.",
+      "submit": "Simpan kata sandi",
+      "invalidTitle": "Tautan tidak berlaku",
+      "invalidLead": "Tautan sudah dipakai, kedaluwarsa, atau ada permintaan yang lebih baru.",
+      "requestAgain": "Kirim ulang tautan",
+      "doneTitle": "Kata sandi diganti",
+      "doneLead": "Silakan masuk dengan kata sandi baru."
+    }
+  },
+  "errors": {
+    "invalid_credentials": "Email atau kata sandi salah.",
+    "rate_limited": "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.",
+    "email_taken": "Email sudah terdaftar.",
+    "password_reset_invalid": "Tautan tidak berlaku.",
+    "internal_error": "Terjadi kesalahan di server. Coba lagi.",
+    "network_error": "Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.",
+    "unknown": "Terjadi kesalahan. Coba lagi."
   }
 }

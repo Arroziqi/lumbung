@@ -31,6 +31,14 @@ type Config struct {
 	ShutdownTimeout  time.Duration
 	RequestTimeout   time.Duration
 	MigrateOnStart   bool
+	// JWTKeyCurrent / JWTKeyPrevious: base64 Ed25519 seeds (`api keygen`). Required in
+	// prod; in dev/test an empty current key means an ephemeral key per process.
+	JWTKeyCurrent  string
+	JWTKeyPrevious string
+	SMTPURL        string
+	MailFrom       string
+	// CookieSecure sets Secure on the refresh cookie; may be false only in dev.
+	CookieSecure bool
 }
 
 // Load reads configuration from the environment.
@@ -39,11 +47,15 @@ func Load() (Config, error) { return load(os.Getenv) }
 func load(get func(string) string) (Config, error) {
 	var errs []error
 	c := Config{
-		Env:         Env(or(get("APP_ENV"), string(EnvDev))),
-		HTTPAddr:    or(get("HTTP_ADDR"), ":8080"),
-		DatabaseURL: get("DATABASE_URL"),
-		LogLevel:    strings.ToLower(or(get("LOG_LEVEL"), "info")),
-		WebBaseURL:  or(get("WEB_BASE_URL"), "http://localhost:3000"),
+		Env:            Env(or(get("APP_ENV"), string(EnvDev))),
+		HTTPAddr:       or(get("HTTP_ADDR"), ":8080"),
+		DatabaseURL:    get("DATABASE_URL"),
+		LogLevel:       strings.ToLower(or(get("LOG_LEVEL"), "info")),
+		WebBaseURL:     or(get("WEB_BASE_URL"), "http://localhost:3000"),
+		JWTKeyCurrent:  strings.TrimSpace(get("JWT_SIGNING_KEY_CURRENT")),
+		JWTKeyPrevious: strings.TrimSpace(get("JWT_SIGNING_KEY_PREVIOUS")),
+		SMTPURL:        strings.TrimSpace(get("SMTP_URL")),
+		MailFrom:       strings.TrimSpace(get("MAIL_FROM")),
 	}
 	switch c.Env {
 	case EnvDev, EnvTest, EnvProd:
@@ -70,6 +82,17 @@ func load(get func(string) string) (Config, error) {
 	}
 	if c.RequestTimeout, err = time.ParseDuration(or(get("REQUEST_TIMEOUT"), "15s")); err != nil {
 		errs = append(errs, fmt.Errorf("REQUEST_TIMEOUT: %w", err))
+	}
+	if c.CookieSecure, err = strconv.ParseBool(or(get("COOKIE_SECURE"), "true")); err != nil {
+		errs = append(errs, errors.New("COOKIE_SECURE must be true or false"))
+	}
+	if c.Env == EnvProd {
+		if c.JWTKeyCurrent == "" {
+			errs = append(errs, errors.New("JWT_SIGNING_KEY_CURRENT is required in prod (generate with `api keygen`)"))
+		}
+		if !c.CookieSecure {
+			errs = append(errs, errors.New("COOKIE_SECURE must be true in prod"))
+		}
 	}
 	return c, errors.Join(errs...)
 }

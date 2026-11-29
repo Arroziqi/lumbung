@@ -13,12 +13,14 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"lumbung/services/api/internal/platform/auth"
 	"lumbung/services/api/internal/platform/clock"
 	"lumbung/services/api/internal/platform/config"
 	"lumbung/services/api/internal/platform/database"
 	"lumbung/services/api/internal/platform/events"
 	"lumbung/services/api/internal/platform/httpserver"
 	"lumbung/services/api/internal/platform/logging"
+	"lumbung/services/api/internal/platform/ratelimit"
 )
 
 // App holds process-wide dependencies.
@@ -29,6 +31,8 @@ type App struct {
 	UoW     *database.UnitOfWork
 	Bus     *events.Bus
 	Clock   clock.Clock
+	Tokens  *auth.Tokens
+	Limiter *ratelimit.Limiter
 	modules []module
 	server  *http.Server
 }
@@ -47,7 +51,22 @@ func New(ctx context.Context, cfg config.Config) (*App, error) {
 		return nil, err
 	}
 	a := &App{Cfg: cfg, Log: log, Pool: pool, UoW: database.NewUnitOfWork(pool), Bus: events.NewBus(), Clock: clock.System{}}
-	a.buildModules()
+	key := cfg.JWTKeyCurrent
+	if key == "" { // dev/test only (config enforces prod)
+		log.Warn("JWT_SIGNING_KEY_CURRENT not set: using an ephemeral key; access tokens die with the process")
+		key = auth.GenerateKey()
+	}
+	keys, err := auth.NewKeyring(key, cfg.JWTKeyPrevious)
+	if err != nil {
+		pool.Close()
+		return nil, err
+	}
+	a.Tokens = auth.NewTokens(keys, a.Clock)
+	a.Limiter = ratelimit.New(a.Clock)
+	if err := a.buildModules(); err != nil {
+		pool.Close()
+		return nil, err
+	}
 	handler := httpserver.NewRouter(log, cfg.RequestTimeout, pool, a.mountModules)
 	a.server = &http.Server{Addr: cfg.HTTPAddr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	return a, nil
