@@ -32,7 +32,7 @@ ADRs (process: ADR-0001, template: `0000-template.md`, skill: `architecture-deci
 | [0016](0016-profile-photo-storage.md) | Profile photos stored as small images in PostgreSQL | Accepted |
 | [0017](0017-native-local-environment.md) | Native local environment; integration tests on real PostgreSQL without Docker | Accepted |
 | [0018](0018-ci-pipeline-and-release-artifacts.md) | CI pipeline, quality tooling, and the API container image | Accepted (rule 7 amended by ADR-0019) |
-| [0019](0019-render-service-configured-manually.md) | Amend ADR-0018 — Render service configured in the dashboard, not by Blueprint | Proposed |
+| [0019](0019-render-service-configured-manually.md) | Amend ADR-0018 — Render service configured in the dashboard, not by Blueprint | Accepted |
 
-ADR-0001..0013 were accepted by the Product Owner on 2026-11-25; ADR-0014 on the same day (choice of design approach); ADR-0017 and ADR-0018 on 2026-11-29. New ADRs start as `Proposed`. An Accepted ADR can be superseded
+ADR-0001..0013 were accepted by the Product Owner on 2026-11-25; ADR-0014 on the same day (choice of design approach); ADR-0017, ADR-0018 and ADR-0019 on 2026-11-29. New ADRs start as `Proposed`. An Accepted ADR can be superseded
 by a new ADR, never edited in meaning.

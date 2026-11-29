@@ -1,7 +1,7 @@
 ---
 id: ADR-0019
 title: Amend ADR-0018 — Render service configured in the dashboard, not by Blueprint
-status: Proposed
+status: Accepted
 date: 2026-11-29
 deciders: [Product Owner, Tech Lead]
 ---
