@@ -2,13 +2,17 @@
 id: DEPLOYMENT
 title: Deployment Runbook — personal phase
 status: Living
-version: 1.0.0
+version: 1.1.0
 owner: Tech Lead
 last_updated: 2026-11-29
 related: [ADR-0013, ADR-0018, DELIVERY-PLAN]
 ---
 
 # Deployment Runbook — personal phase
+
+Production names: repository `wawanyente-ai/lumbung` (private), Neon project `lumbung`,
+Render service `lumbung-api`, Vercel project `lumbung-web` at
+`https://lumbung-web.vercel.app`.
 
 How to set up and run production at Rp0 with no card on any provider. Decisions:
 ADR-0013 (hosts) and ADR-0018 (CI, image, backup). Free tiers change: re-check the facts
@@ -32,7 +36,7 @@ flowchart LR
 
 ## 2. GitHub
 
-1. Create a **private** repository and push `main`.
+1. Create a **private** repository (`lumbung`) and push `main`.
 2. Check that the `api`, `web`, and `contract` workflows run and pass (Actions tab).
 
 ## 3. Neon (database)
@@ -40,6 +44,9 @@ flowchart LR
 1. Create a project (Free plan) in the region closest to the Render region (Singapore
    → `aws-ap-southeast-1`).
 2. Create database `lumbung`. Keep the default owner role for the app.
+   Do not run Neon's "set up this app" agent prompt (`neon init`, `neon deploy`): it
+   writes Neon-specific config and local env files, while this app only needs plain
+   PostgreSQL connection strings entered in Render (ADR-0013 portability).
 3. Copy two connection strings, both with `sslmode=require`:
    - **pooled** (host contains `-pooler`) → Render `DATABASE_URL`;
    - **direct** → used for backups (§7).
@@ -55,30 +62,51 @@ flowchart LR
 
 ## 4. Render (API)
 
-1. New → **Blueprint** → select the repository. Render reads `render.yaml`
-   (service `lumbung-api`, plan Free, region Singapore, Docker, health check `/healthz`).
+1. Merge the PR that adds `render.yaml` first: Render reads the Blueprint from the
+   default branch. Then New → **Blueprint** → select the repository. Render reads
+   `render.yaml` (service `lumbung-api`, plan Free, region Singapore, Docker, health
+   check `/healthz`).
 2. Enter the `sync: false` values:
    - `DATABASE_URL` = Neon pooled string;
-   - `WEB_BASE_URL` = `https://<project>.vercel.app` (known after §5; update it then).
+   - `WEB_BASE_URL` = `https://lumbung-web.vercel.app`.
 3. Deploy. Migrations run on start (`MIGRATE_ON_START=true`).
-4. Check `https://<service>.onrender.com/healthz` → `{"status":"ok"}` and
-   `/readyz` → `{"status":"ready"}`.
+4. Check `https://lumbung-api.onrender.com/healthz` → `{"status":"ok"}` and
+   `/readyz` → `{"status":"ready"}`. Render shows the real URL on the service page; it
+   gets a suffix if the name is taken. Use that URL wherever this runbook says
+   `lumbung-api.onrender.com`.
 
 Keep exactly one free web service in the Render workspace (ADR-0013).
 
+Without a Blueprint (New → Web Service), the form MUST match `render.yaml`:
+
+| Field | Value |
+| ----- | ----- |
+| Language | **Docker** (not Go: the Go runtime ignores the Dockerfile) |
+| Branch | `main` |
+| Region | Singapore |
+| Root Directory | `services/api` |
+| Dockerfile Path / Docker Build Context | `./Dockerfile` / `.` (relative to the root directory) |
+| Instance type | Free |
+| Environment variables | `APP_ENV=prod`, `HTTP_ADDR=:8080`, `PORT=8080`, `LOG_LEVEL=info`, `MIGRATE_ON_START=true`, `TRUSTED_PROXY_HOPS=0`, `DATABASE_URL`, `WEB_BASE_URL` |
+| Health Check Path | `/healthz` |
+| Pre-Deploy Command | empty (migrations run on start; pre-deploy needs a paid plan) |
+| Auto-Deploy | On Commit |
+
 ## 5. Vercel (web)
 
-1. Add New → Project → import the repository.
+1. Add New → Project → import the repository (project `lumbung-web`).
 2. **Root Directory** = `apps/web`. Framework and install command come from
    `apps/web/vercel.json`. Enable "Include files outside the root directory" (the
    ignore step reads `contracts/` and `design/tokens/`).
-3. Environment variable (Production): `API_ORIGIN` = `https://<service>.onrender.com`.
-4. Deploy. Put the resulting `https://<project>.vercel.app` into Render `WEB_BASE_URL`.
+3. Environment variable (Production): `API_ORIGIN` = `https://lumbung-api.onrender.com`
+   (no trailing slash). Next.js reads rewrites at build time, so **redeploy** after
+   setting or changing it.
+4. Check `https://lumbung-web.vercel.app/api/health` → `{"status":"ready"}`.
 
 ## 6. Keep-alive and uptime (UptimeRobot)
 
 Free plan, no card. One HTTP(s) monitor:
-`GET https://<service>.onrender.com/healthz`, interval 10 minutes, email alerts on.
+`GET https://lumbung-api.onrender.com/healthz`, interval 10 minutes, email alerts on.
 `/healthz` never touches the database, so Neon can still suspend.
 
 ## 7. Daily backup
@@ -108,6 +136,6 @@ pg_restore --no-owner --no-privileges --dbname "$TARGET_DATABASE_URL" lumbung-<t
 - [ ] `api`, `web`, `contract` workflows green on `main`.
 - [ ] A commit to `main` that touches `services/api/**` redeploys Render; one that
       touches `apps/web/**` redeploys Vercel.
-- [ ] `https://<project>.vercel.app/api/health` returns `{"status":"ready"}`
+- [ ] `https://lumbung-web.vercel.app/api/health` returns `{"status":"ready"}`
       (web origin → rewrite → API `/readyz` → database).
 - [ ] UptimeRobot monitor is up; one `backup` artifact exists.
