@@ -2,9 +2,9 @@
 id: ENG-STANDARDS
 title: Engineering Standards
 status: Accepted
-version: 1.0.0
+version: 1.0.1
 owner: Tech Lead
-last_updated: 2026-11-25
+last_updated: 2026-11-29
 related: [ARCH-BACKEND, ARCH-FRONTEND, TEST-STRATEGY]
 ---
 
@@ -27,7 +27,7 @@ backend/frontend architecture docs; this document is about how code is written.
 
 | Topic | Standard |
 | ----- | -------- |
-| Formatting | `gofmt`/`goimports`; `golangci-lint` with `govet`, `staticcheck`, `errcheck`, `gosec`, `revive` (CI from step 2.5); boundaries via `internal/archtest`, `exhaustive`, `gocritic` |
+| Formatting | `gofmt`/`goimports`; `golangci-lint` with `govet`, `staticcheck`, `errcheck`, `gosec`, `revive` (CI, ADR-0018); boundaries via `internal/archtest`, `exhaustive`, `gocritic` |
 | Packages | Short, lower-case, singular (`ledger`, `domain`, `money`); no `util`/`common`/`helpers` |
 | Errors | Return `error`; wrap with `fmt.Errorf("record transaction: %w", err)`; business errors are `apperr` values with codes; never `panic` for control flow |
 | Context | `ctx context.Context` first parameter of any I/O or use-case function; never stored in structs |
@@ -52,8 +52,9 @@ rules (see `rules.go`):
 | `modules/<m>/internal/domain` | anything except the standard library (without `net/http` or `database/sql`), `kernel/*`, and its own domain |
 | `modules/<m>/internal/app` | adapters, `net/http`, pgx, chi |
 
-`golangci-lint` (with `staticcheck`, `errcheck`, `gosec`, `revive`) is added to CI in
-step 2.5; `gofmt` and `go vet` run in `make check` today.
+`golangci-lint` (with `staticcheck`, `errcheck`, `gosec`, `revive`, `exhaustive`,
+`gocritic`; config `services/api/.golangci.yml`) runs in CI and `make lint`; `gofmt` and
+`go vet` also run in `make check` (ADR-0018).
 
 ## 3. TypeScript / React
 

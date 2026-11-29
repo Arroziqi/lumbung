@@ -2,9 +2,9 @@
 id: TECH-RADAR
 title: Technology Radar
 status: Accepted
-version: 1.1.0
+version: 1.2.0
 owner: Tech Lead
-last_updated: 2026-11-25
+last_updated: 2026-11-29
 ---
 
 # Technology Radar
@@ -32,7 +32,8 @@ don't use yet) · **Hold** (do not use).
 | `google/uuid` (v7) | Adopt | IDs | — |
 | `getkin/kin-openapi` | Adopt | Contract validation in tests | ADR-0008 |
 | `testcontainers-go` | Hold | Needs Docker; replaced by `TEST_DATABASE_URL` on native PostgreSQL | ADR-0017 |
-| `golangci-lint` | Adopt | Lint in CI (from step 2.5) | ADR-0002 |
+| `golangci-lint` v2 | Adopt | Lint in CI and `make lint` (config `services/api/.golangci.yml`) | ADR-0002, ADR-0018 |
+| `govulncheck` | Adopt | Known-vulnerability scan in CI and `make vuln` | ADR-0018 |
 | Architecture test (`internal/archtest`, plain Go test) | Adopt | Import boundaries, replaces `depguard` | ADR-0002 |
 | `depguard` / `go-arch-lint` | Hold | Superseded by the architecture test (no extra tool) | ADR-0002 |
 | `oapi-codegen` | Assess | Server stubs from OpenAPI | ADR-0008 |
@@ -78,7 +79,9 @@ don't use yet) · **Hold** (do not use).
 | Native PostgreSQL (Homebrew/apt) | Adopt | Local dev and integration-test database (ADR-0017) |
 | Docker + Docker Compose | Trial | Optional local env for contributors who prefer it (ADR-0017) |
 | Mailpit (native binary) | Adopt | Local email capture for E2E email tests, from M1 (ADR-0017) |
-| GitHub Actions | Adopt | CI/CD within free minutes (ADR-0013) |
+| GitHub Actions | Adopt | CI within free minutes; path-filtered workflows + daily backup job (ADR-0013, ADR-0018) |
+| Redocly CLI 2 (`npx`, CI only) | Adopt | OpenAPI lint, `recommended-strict` (ADR-0018) |
+| Distroless static image (`gcr.io/distroless/static-debian12:nonroot`) | Adopt | API container runtime on Render (ADR-0018) |
 | Vercel Hobby | Adopt | Web hosting + `/api` rewrite proxy, personal non-commercial use (ADR-0013) |
 | Render Free web service | Adopt | API container, Git-driven Docker deploy, no card (ADR-0013) |
 | UptimeRobot free (or equivalent) | Adopt | Keep-alive ping + uptime alerts for the API (ADR-0013) |

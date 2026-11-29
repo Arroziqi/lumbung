@@ -4,7 +4,7 @@ title: Documentation Map
 status: Accepted
 version: 1.0.0
 owner: Product Owner
-last_updated: 2026-11-27
+last_updated: 2026-11-29
 ---
 
 # Documentation Map
@@ -19,7 +19,7 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 1 | GOV-CONSTITUTION | [Constitution](00-governance/constitution.md) | Accepted | 1.0.1 |
 | — | GOV-DOC-STANDARDS | [Documentation standards](00-governance/documentation-standards.md) | Accepted | 1.1.0 |
 | — | GOV-OPEN-QUESTIONS | [Open questions](00-governance/open-questions.md) | Accepted | 1.2.0 |
-| 2 | ADR-INDEX | [Architecture decisions](03-architecture/adr/README.md) | Accepted | 1.2.0 |
+| 2 | ADR-INDEX | [Architecture decisions](03-architecture/adr/README.md) | Accepted | 1.3.0 |
 | 3 | PRODUCT-VISION | [Vision and roadmap](01-product/vision-and-roadmap.md) | Accepted | 1.1.0 |
 | 3 | PRD-MVP1 | [PRD — MVP 1](01-product/prd-mvp1.md) | Accepted | 1.4.0 |
 | 3 | GLOSSARY | [Glossary](01-product/glossary.md) | Accepted | 1.3.0 |
@@ -33,14 +33,15 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 7 | ARCH-BACKEND | [Backend architecture](03-architecture/backend-architecture.md) | Accepted | 1.0.0 |
 | 7 | ARCH-FRONTEND | [Frontend architecture](03-architecture/frontend-architecture.md) | Accepted | 1.2.0 |
 | 7 | ARCH-CROSS-CUTTING | [Cross-cutting concerns](03-architecture/cross-cutting-concerns.md) | Accepted | 1.1.0 |
-| 7 | TECH-RADAR | [Tech radar](03-architecture/tech-radar.md) | Accepted | 1.1.0 |
+| 7 | TECH-RADAR | [Tech radar](03-architecture/tech-radar.md) | Accepted | 1.2.0 |
 | 7 | API-GUIDELINES | [API guidelines](06-api/api-guidelines.md) | Accepted | 1.1.0 |
 | 7 | UX-SPEC | [UX specification](07-design/ux-specification.md) | Accepted | 1.0.0 |
 | 7 | DESIGN-SYSTEM | [Design system](07-design/design-system.md) | Accepted | 1.1.0 |
 | 7 | DESIGN | [Design tokens + prototype](../design/README.md) | Accepted | 2.1.0 |
 | 7 | TEST-STRATEGY | [Testing strategy](08-quality/testing-strategy.md) | Accepted | 1.1.1 |
-| 7 | ENG-STANDARDS | [Engineering standards](09-engineering/engineering-standards.md) | Accepted | 1.0.0 |
-| 7 | DELIVERY-PLAN | [Delivery plan](09-engineering/delivery-plan.md) | Accepted | 1.1.0 |
+| 7 | ENG-STANDARDS | [Engineering standards](09-engineering/engineering-standards.md) | Accepted | 1.0.1 |
+| 7 | DELIVERY-PLAN | [Delivery plan](09-engineering/delivery-plan.md) | Accepted | 1.2.0 |
+| 7 | DEPLOYMENT | [Deployment runbook](09-engineering/deployment.md) | Living | 1.0.0 |
 
 Agent operating manual: [`AGENTS.md`](../AGENTS.md). Skills: [`.agents/skills/`](../.agents/skills/README.md).
 
@@ -75,7 +76,7 @@ docs/
 ├── 06-api/            API guidelines   (contract itself: /contracts/openapi)
 ├── 07-design/         UX specification
 ├── 08-quality/        testing strategy
-└── 09-engineering/    engineering standards, delivery plan
+└── 09-engineering/    engineering standards, delivery plan, deployment runbook
 ```
 
 When MVP 2 starts, its PRD/SRS/stories are added as `prd-mvp2.md`, `srs-mvp2.md`,
