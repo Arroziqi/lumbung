@@ -2,9 +2,9 @@
 id: API-GUIDELINES
 title: API Design Guidelines
 status: Accepted
-version: 1.1.0
+version: 1.2.0
 owner: Tech Lead
-last_updated: 2026-11-25
+last_updated: 2026-11-29
 related: [ADR-0008, API-CONTRACT]
 ---
 
@@ -87,7 +87,7 @@ module. When a module is extracted, its tagged paths move with it.
 | `unauthenticated` | 401 | Missing/invalid/expired access token |
 | `invalid_credentials` | 401 | Login failed (generic) |
 | `session_expired` | 401 | Refresh token invalid/expired/reused |
-| `forbidden` | 403 | Role or ownership rule denies the action |
+| `forbidden` | 403 | Role or ownership rule denies the action; or `X-Requested-With: pfa-web` missing/wrong on `/auth/refresh` and `/auth/logout` |
 | `not_found` | 404 | Resource missing or caller not a member |
 | `email_taken` | 409 | Registration with existing email |
 | `already_member` | 409 | Accepting an invitation to a household you're in |
@@ -140,7 +140,7 @@ Field-level codes (in `errors[].code`): `required`, `too_short`, `too_long`,
 
 - `Authorization: Bearer <access_token>` on protected endpoints.
 - `/auth/refresh` and `/auth/logout` use the cookie and require
-  `X-Requested-With: pfa-web`.
+  `X-Requested-With: pfa-web`; without it they answer 403 `forbidden` (CSRF guard).
 - The browser reaches the API on the web origin (`/api/v1/*` rewritten to the API
   service, ADR-0013), so no CORS is needed in production. Local development uses the
   same rewrite.

@@ -27,14 +27,14 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 4 | US-MVP1 | [User stories — MVP 1](02-requirements/user-stories-mvp1.md) | Accepted | 1.4.0 |
 | 5 | DOMAIN-MODEL | [Domain model](04-domain/domain-model.md) | Living | 1.1.0 |
 | 5 | BUDGET-ENGINE | [Budget engine](04-domain/budget-engine.md) | Accepted | 1.0.0 |
-| 6 | API-CONTRACT | [OpenAPI contract](../contracts/openapi/openapi.yaml) | Living | 1.3.1 |
+| 6 | API-CONTRACT | [OpenAPI contract](../contracts/openapi/openapi.yaml) | Living | 1.4.0 |
 | 6 | DB-SCHEMA | [Database schema](05-data/database-schema.md) | Living | 1.3.0 |
 | 7 | ARCH-OVERVIEW | [System overview](03-architecture/system-overview.md) | Accepted | 1.1.0 |
 | 7 | ARCH-BACKEND | [Backend architecture](03-architecture/backend-architecture.md) | Accepted | 1.0.0 |
 | 7 | ARCH-FRONTEND | [Frontend architecture](03-architecture/frontend-architecture.md) | Accepted | 1.2.0 |
 | 7 | ARCH-CROSS-CUTTING | [Cross-cutting concerns](03-architecture/cross-cutting-concerns.md) | Accepted | 1.1.0 |
 | 7 | TECH-RADAR | [Tech radar](03-architecture/tech-radar.md) | Accepted | 1.2.0 |
-| 7 | API-GUIDELINES | [API guidelines](06-api/api-guidelines.md) | Accepted | 1.1.0 |
+| 7 | API-GUIDELINES | [API guidelines](06-api/api-guidelines.md) | Accepted | 1.2.0 |
 | 7 | UX-SPEC | [UX specification](07-design/ux-specification.md) | Accepted | 1.0.0 |
 | 7 | DESIGN-SYSTEM | [Design system](07-design/design-system.md) | Accepted | 1.1.0 |
 | 7 | DESIGN | [Design tokens + prototype](../design/README.md) | Accepted | 2.1.0 |

@@ -1022,6 +1022,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description `forbidden`: header `X-Requested-With: pfa-web` is missing or wrong. */
+        CsrfHeaderMissing: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description `forbidden` or `invitation_email_mismatch`. */
         Forbidden: {
             headers: {
@@ -1167,6 +1176,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["CsrfHeaderMissing"];
         };
     };
     logout: {
@@ -1187,6 +1197,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["CsrfHeaderMissing"];
         };
     };
     requestPasswordReset: {
@@ -1205,7 +1216,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Accepted. If the email is registered */
+            /** @description Accepted. If the email is registered, a link valid 60 minutes is sent. */
             202: {
                 headers: {
                     [name: string]: unknown;
