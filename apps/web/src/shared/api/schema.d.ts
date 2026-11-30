@@ -391,7 +391,10 @@ export interface paths {
         /** Categories of the household, optionally including archived ones */
         get: operations["listCategories"];
         put?: never;
-        /** Create a category (owner) */
+        /**
+         * Create a category (owner)
+         * @description Without `sort_order` the category goes after the existing ones. Active names are unique per household, ignoring case (409 `category_name_taken`).
+         */
         post: operations["createCategory"];
         delete?: never;
         options?: never;
@@ -412,7 +415,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Archive a category (owner). Never deletes. */
+        /**
+         * Archive a category (owner). Never deletes.
+         * @description Archiving an archived category is a no-op (204). Its name can be used again by a new category.
+         */
         delete: operations["archiveCategory"];
         options?: never;
         head?: never;
@@ -1796,7 +1802,9 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     createCategory: {
@@ -1823,6 +1831,7 @@ export interface operations {
                     "application/json": components["schemas"]["Category"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
@@ -1848,6 +1857,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
@@ -1877,6 +1887,7 @@ export interface operations {
                     "application/json": components["schemas"]["Category"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];

@@ -94,7 +94,8 @@
     "already_member": "Kamu sudah menjadi anggota rumah tangga ini.",
     "invitation_not_pending": "Undangan ini sudah tidak tertunda.",
     "invitation_email_mismatch": "Undangan ini untuk alamat email lain. Masuk dengan akun yang emailnya diundang.",
-    "invitation_limit": "Sudah ada 20 undangan tertunda. Cabut yang tidak dipakai dulu."
+    "invitation_limit": "Sudah ada 20 undangan tertunda. Cabut yang tidak dipakai dulu.",
+    "category_name_taken": "Nama kategori sudah dipakai kategori aktif."
   },
   "household": {
     "loading": "Memuat rumah tangga…",
@@ -160,7 +161,8 @@
       "timezoneHelp": "Menentukan kapan hari dan minggu berganti. Target yang sudah lewat tidak dihitung ulang.",
       "save": "Simpan",
       "saving": "Menyimpan…",
-      "saved": "Pengaturan disimpan."
+      "saved": "Pengaturan disimpan.",
+      "categories": "Kategori"
     },
     "leave": {
       "title": "Keluar dari rumah tangga",
@@ -252,6 +254,40 @@
       "resendFor": "Kirim ulang undangan untuk {who}",
       "sentAt": "terkirim {date}",
       "notSent": "email belum terkirim"
+    }
+  },
+  "ledger": {
+    "categories": {
+      "title": "Kategori",
+      "loading": "Memuat kategori…",
+      "retry": "Coba lagi",
+      "ownerOnly": "Hanya pemilik rumah tangga yang bisa mengubah kategori.",
+      "activeTitle": "Kategori aktif ({count})",
+      "archivedTitle": "Diarsipkan",
+      "noneArchived": "Tidak ada.",
+      "newLabel": "Kategori baru",
+      "newPlaceholder": "mis. Jajan Anak",
+      "add": "Tambah",
+      "metaDefault": "Bawaan",
+      "metaCustom": "Buatan sendiri",
+      "metaArchived": "Diarsipkan · tetap tampil di transaksi lama",
+      "rename": "Ubah",
+      "renameFor": "Ubah nama {name}",
+      "renameLabel": "Nama baru untuk {name}",
+      "save": "Simpan",
+      "cancel": "Batal",
+      "archive": "Arsipkan",
+      "archiveFor": "Arsipkan {name}",
+      "confirmTitle": "Arsipkan {name}?",
+      "confirmText": "Kategori tidak bisa dipilih untuk transaksi baru, tapi tetap tampil di transaksi lama.",
+      "added": "Kategori {name} ditambahkan.",
+      "renamed": "Nama kategori diubah.",
+      "archived": "Kategori {name} diarsipkan.",
+      "fieldErrors": {
+        "required": "Wajib diisi.",
+        "too_long": "Maksimal 100 karakter.",
+        "invalid": "Periksa lagi isian ini."
+      }
     }
   }
 }

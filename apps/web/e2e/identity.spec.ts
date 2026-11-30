@@ -1,5 +1,6 @@
 import { expect, newDevice, test } from './support/test';
 import { createHousehold, expectOverview, renameHousehold } from './support/household';
+import { expectDefaultCategories, openCategories } from './support/ledger';
 import { expectOnboarding, expectOnLogin, formReady, login, newUser, openForm, register } from './support/identity';
 import { latestEmailTo, resetLinkFrom } from './support/mailpit';
 
@@ -7,8 +8,7 @@ import { latestEmailTo, resetLinkFrom } from './support/mailpit';
 // Scenario IDs (MT-ID-*, MT-HH-*) refer to docs/08-quality/manual-test-scenarios.md §1–§2.
 
 test.describe('identity', () => {
-  test('E2E-01 (identity + household part): register → create household → overview; reload; log out; log in', async ({ page }, info) => {
-    // E2E-01 ends with "default categories visible" once ledger (M2) seeds them.
+  test('E2E-01: register → create household → default categories visible; reload; log out; log in', async ({ page }, info) => {
     const user = newUser(info, 'reg');
 
     await page.goto('/');
@@ -23,6 +23,10 @@ test.describe('identity', () => {
 
     const householdId = await createHousehold(page, 'Keluarga Ani'); // MT-HH-02, AC-003-1
     await expect(page.getByRole('banner').getByText(`${user.fullName} · Pemilik`)).toBeVisible(); // SRS-HH-002
+    await openCategories(page); // MT-LG-01, AC-003-2: default categories visible
+    await expectDefaultCategories(page);
+    await page.getByRole('banner').getByRole('link', { name: 'Ringkasan', exact: true }).click();
+    await expect(page).toHaveURL(`/h/${householdId}/overview`);
 
     await page.reload(); // MT-ID-10, AC-002-3: the refresh cookie restores the session
     await expectOverview(page, 'Keluarga Ani');
