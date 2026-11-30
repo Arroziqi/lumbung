@@ -89,7 +89,10 @@
     "unknown": "Terjadi kesalahan. Coba lagi.",
     "last_owner": "Kamu satu-satunya pemilik. Jadikan anggota lain pemilik dulu.",
     "forbidden": "Hanya pemilik yang bisa melakukan ini.",
-    "not_found": "Data tidak ditemukan. Mungkin sudah diubah orang lain."
+    "not_found": "Data tidak ditemukan. Mungkin sudah diubah orang lain.",
+    "invitation_invalid": "Undangan tidak berlaku.",
+    "already_member": "Kamu sudah menjadi anggota rumah tangga ini.",
+    "invitation_not_pending": "Undangan ini sudah tidak tertunda."
   },
   "household": {
     "loading": "Memuat rumah tangga…",
@@ -129,7 +132,11 @@
       "lead": "Mulai dengan membuat rumah tangga untuk mencatat pengeluaran bersama.",
       "createTitle": "Buat rumah tangga",
       "submit": "Buat rumah tangga",
-      "submitting": "Membuat…"
+      "submitting": "Membuat…",
+      "inviteTitle": "Punya undangan?",
+      "inviteLabel": "Tempel tautan undangan",
+      "inviteOpen": "Buka undangan",
+      "inviteInvalid": "Tautan undangan tidak valid. Salin lagi seluruh tautan dari pesan undangan."
     },
     "overview": {
       "title": "Ringkasan",
@@ -191,6 +198,42 @@
           "action": "Keluarkan"
         }
       }
+    },
+    "invite": {
+      "title": "Undangan",
+      "loading": "Memeriksa undangan…",
+      "retry": "Coba lagi",
+      "invalidTitle": "Undangan tidak berlaku",
+      "invalidLead": "Tautan sudah dipakai, dicabut, atau kedaluwarsa. Minta tautan baru ke pemilik rumah tangga.",
+      "home": "Ke beranda",
+      "lead": "{inviter} mengundangmu bergabung ke rumah tangga ini.",
+      "meta": "Berlaku sampai {date} · Peran: Anggota",
+      "join": "Gabung sebagai {name}",
+      "joining": "Bergabung…",
+      "notYou": "Bukan {name}?",
+      "otherAccount": "Masuk dengan akun lain",
+      "signedOut": "Daftar atau masuk dulu, lalu kamu kembali ke sini untuk bergabung.",
+      "register": "Daftar",
+      "haveAccount": "Sudah punya akun?",
+      "login": "Masuk"
+    },
+    "invitations": {
+      "title": "Undang anggota",
+      "create": "Buat tautan undangan",
+      "creating": "Membuat…",
+      "createdTitle": "Tautan undangan dibuat",
+      "createdLead": "Hanya ditampilkan sekali dan berlaku 72 jam. Bagikan lewat WhatsApp atau chat lain.",
+      "linkLabel": "Tautan undangan",
+      "copy": "Salin tautan",
+      "copied": "Tautan disalin. Bagikan lewat WhatsApp atau chat lain.",
+      "copyFailed": "Tidak bisa menyalin otomatis. Pilih tautan lalu salin manual.",
+      "pendingTitle": "Undangan tertunda",
+      "none": "Tidak ada undangan tertunda.",
+      "linkKind": "Tautan undangan",
+      "validUntil": "Berlaku sampai {date}",
+      "revoke": "Cabut",
+      "revokeFor": "Cabut undangan yang berlaku sampai {date}",
+      "revoked": "Undangan dicabut."
     }
   }
 }

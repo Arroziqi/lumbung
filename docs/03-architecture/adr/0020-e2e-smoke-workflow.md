@@ -53,7 +53,8 @@ SRS-AUTH-007), and every E2E request reaches the API from the same address.
    | E2E-01 | partly | register → onboarding → create household → overview; reload keeps the session; log out; wrong then right password → back to the household | M2 (default categories) |
    | E2E-02 | no | — | M2 (quick entry), M4 (overview week card) |
    | E2E-03 | no | — | M2 (entry form with items) |
-   | E2E-06 | no | — | M1 (invite by link) |
+   | E2E-06 | yes | owner creates a link → second user opens it logged out, registers, joins as member; link is single use | — |
+   | E2E-08 | yes | member sees no owner actions on Anggota and Rumah tangga; `PATCH /households/{id}` as member → 403 | — |
    | E2E-09 | yes | full journey, including "old session signed out" | — |
 
    E2E-09 is not in the §8 smoke list; it runs per PR because it is the only end-to-end

@@ -12,6 +12,22 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const acceptInvitation = `-- name: AcceptInvitation :exec
+UPDATE household.invitations SET status = 'accepted', accepted_by = $1, accepted_at = $2
+WHERE id = $3 AND status = 'pending'
+`
+
+type AcceptInvitationParams struct {
+	AcceptedBy pgtype.UUID
+	AcceptedAt pgtype.Timestamptz
+	ID         uuid.UUID
+}
+
+func (q *Queries) AcceptInvitation(ctx context.Context, arg AcceptInvitationParams) error {
+	_, err := q.db.Exec(ctx, acceptInvitation, arg.AcceptedBy, arg.AcceptedAt, arg.ID)
+	return err
+}
+
 const addMember = `-- name: AddMember :exec
 INSERT INTO household.members (id, household_id, user_id, role, joined_at)
 VALUES ($1, $2, $3, $4, $5)
@@ -60,6 +76,38 @@ func (q *Queries) CreateHousehold(ctx context.Context, arg CreateHouseholdParams
 	return err
 }
 
+const createInvitation = `-- name: CreateInvitation :exec
+INSERT INTO household.invitations (id, household_id, kind, email, role, token_hash, status, invited_by, expires_at, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9)
+`
+
+type CreateInvitationParams struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+	Kind        string
+	Email       pgtype.Text
+	Role        string
+	TokenHash   string
+	InvitedBy   uuid.UUID
+	ExpiresAt   pgtype.Timestamptz
+	CreatedAt   pgtype.Timestamptz
+}
+
+func (q *Queries) CreateInvitation(ctx context.Context, arg CreateInvitationParams) error {
+	_, err := q.db.Exec(ctx, createInvitation,
+		arg.ID,
+		arg.HouseholdID,
+		arg.Kind,
+		arg.Email,
+		arg.Role,
+		arg.TokenHash,
+		arg.InvitedBy,
+		arg.ExpiresAt,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const getHouseholdForMember = `-- name: GetHouseholdForMember :one
 SELECT h.id, h.name, h.timezone, h.currency, h.created_at, m.role
 FROM household.households h
@@ -91,6 +139,127 @@ func (q *Queries) GetHouseholdForMember(ctx context.Context, arg GetHouseholdFor
 		&i.Currency,
 		&i.CreatedAt,
 		&i.Role,
+	)
+	return i, err
+}
+
+const getInvitationByTokenHash = `-- name: GetInvitationByTokenHash :one
+SELECT i.id, i.household_id, i.kind, i.email, i.role, i.status, i.invited_by, i.expires_at, i.last_sent_at, i.created_at, h.name AS household_name
+FROM household.invitations i
+JOIN household.households h ON h.id = i.household_id
+WHERE i.token_hash = $1
+`
+
+type GetInvitationByTokenHashRow struct {
+	ID            uuid.UUID
+	HouseholdID   uuid.UUID
+	Kind          string
+	Email         pgtype.Text
+	Role          string
+	Status        string
+	InvitedBy     uuid.UUID
+	ExpiresAt     pgtype.Timestamptz
+	LastSentAt    pgtype.Timestamptz
+	CreatedAt     pgtype.Timestamptz
+	HouseholdName string
+}
+
+func (q *Queries) GetInvitationByTokenHash(ctx context.Context, tokenHash string) (GetInvitationByTokenHashRow, error) {
+	row := q.db.QueryRow(ctx, getInvitationByTokenHash, tokenHash)
+	var i GetInvitationByTokenHashRow
+	err := row.Scan(
+		&i.ID,
+		&i.HouseholdID,
+		&i.Kind,
+		&i.Email,
+		&i.Role,
+		&i.Status,
+		&i.InvitedBy,
+		&i.ExpiresAt,
+		&i.LastSentAt,
+		&i.CreatedAt,
+		&i.HouseholdName,
+	)
+	return i, err
+}
+
+const getInvitationByTokenHashForUpdate = `-- name: GetInvitationByTokenHashForUpdate :one
+SELECT id, household_id, kind, email, role, status, invited_by, expires_at, last_sent_at, created_at
+FROM household.invitations
+WHERE token_hash = $1
+FOR UPDATE
+`
+
+type GetInvitationByTokenHashForUpdateRow struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+	Kind        string
+	Email       pgtype.Text
+	Role        string
+	Status      string
+	InvitedBy   uuid.UUID
+	ExpiresAt   pgtype.Timestamptz
+	LastSentAt  pgtype.Timestamptz
+	CreatedAt   pgtype.Timestamptz
+}
+
+func (q *Queries) GetInvitationByTokenHashForUpdate(ctx context.Context, tokenHash string) (GetInvitationByTokenHashForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getInvitationByTokenHashForUpdate, tokenHash)
+	var i GetInvitationByTokenHashForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.HouseholdID,
+		&i.Kind,
+		&i.Email,
+		&i.Role,
+		&i.Status,
+		&i.InvitedBy,
+		&i.ExpiresAt,
+		&i.LastSentAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getInvitationForUpdate = `-- name: GetInvitationForUpdate :one
+SELECT id, household_id, kind, email, role, status, invited_by, expires_at, last_sent_at, created_at
+FROM household.invitations
+WHERE id = $1 AND household_id = $2
+FOR UPDATE
+`
+
+type GetInvitationForUpdateParams struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+}
+
+type GetInvitationForUpdateRow struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+	Kind        string
+	Email       pgtype.Text
+	Role        string
+	Status      string
+	InvitedBy   uuid.UUID
+	ExpiresAt   pgtype.Timestamptz
+	LastSentAt  pgtype.Timestamptz
+	CreatedAt   pgtype.Timestamptz
+}
+
+func (q *Queries) GetInvitationForUpdate(ctx context.Context, arg GetInvitationForUpdateParams) (GetInvitationForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getInvitationForUpdate, arg.ID, arg.HouseholdID)
+	var i GetInvitationForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.HouseholdID,
+		&i.Kind,
+		&i.Email,
+		&i.Role,
+		&i.Status,
+		&i.InvitedBy,
+		&i.ExpiresAt,
+		&i.LastSentAt,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -127,6 +296,24 @@ func (q *Queries) GetMemberForUpdate(ctx context.Context, arg GetMemberForUpdate
 	return i, err
 }
 
+const isActiveMember = `-- name: IsActiveMember :one
+SELECT EXISTS (
+    SELECT 1 FROM household.members WHERE household_id = $1 AND user_id = $2 AND removed_at IS NULL
+)
+`
+
+type IsActiveMemberParams struct {
+	HouseholdID uuid.UUID
+	UserID      uuid.UUID
+}
+
+func (q *Queries) IsActiveMember(ctx context.Context, arg IsActiveMemberParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isActiveMember, arg.HouseholdID, arg.UserID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listHouseholdsForUser = `-- name: ListHouseholdsForUser :many
 SELECT h.id, h.name, h.timezone, h.currency, h.created_at, m.role
 FROM household.members m
@@ -160,6 +347,57 @@ func (q *Queries) ListHouseholdsForUser(ctx context.Context, userID uuid.UUID) (
 			&i.Currency,
 			&i.CreatedAt,
 			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listInvitations = `-- name: ListInvitations :many
+SELECT id, household_id, kind, email, role, status, invited_by, expires_at, last_sent_at, created_at
+FROM household.invitations
+WHERE household_id = $1
+ORDER BY created_at DESC, id DESC
+`
+
+type ListInvitationsRow struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+	Kind        string
+	Email       pgtype.Text
+	Role        string
+	Status      string
+	InvitedBy   uuid.UUID
+	ExpiresAt   pgtype.Timestamptz
+	LastSentAt  pgtype.Timestamptz
+	CreatedAt   pgtype.Timestamptz
+}
+
+func (q *Queries) ListInvitations(ctx context.Context, householdID uuid.UUID) ([]ListInvitationsRow, error) {
+	rows, err := q.db.Query(ctx, listInvitations, householdID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListInvitationsRow
+	for rows.Next() {
+		var i ListInvitationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.HouseholdID,
+			&i.Kind,
+			&i.Email,
+			&i.Role,
+			&i.Status,
+			&i.InvitedBy,
+			&i.ExpiresAt,
+			&i.LastSentAt,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -263,6 +501,22 @@ func (q *Queries) RemoveMember(ctx context.Context, arg RemoveMemberParams) erro
 		arg.ID,
 		arg.HouseholdID,
 	)
+	return err
+}
+
+const revokeInvitation = `-- name: RevokeInvitation :exec
+UPDATE household.invitations SET status = 'revoked', revoked_at = $1
+WHERE id = $2 AND household_id = $3 AND status = 'pending'
+`
+
+type RevokeInvitationParams struct {
+	RevokedAt   pgtype.Timestamptz
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+}
+
+func (q *Queries) RevokeInvitation(ctx context.Context, arg RevokeInvitationParams) error {
+	_, err := q.db.Exec(ctx, revokeInvitation, arg.RevokedAt, arg.ID, arg.HouseholdID)
 	return err
 }
 

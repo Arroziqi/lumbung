@@ -30,8 +30,8 @@ export const updateHouseholdSchema = z.object({
 
 export type UpdateHouseholdInput = z.input<typeof updateHouseholdSchema>;
 
-/** Join date in the household's timezone, e.g. "27 Nov 2026" (UX spec §6, id-ID). */
-export function formatJoined(iso: string, timeZone: string): string {
+/** Date of an instant, e.g. "27 Nov 2026" (UX spec §6, id-ID); household timezone when known, else the browser's. */
+export function formatJoined(iso: string, timeZone?: string): string {
   return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone }).format(new Date(iso));
 }
 

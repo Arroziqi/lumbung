@@ -1,0 +1,77 @@
+import { createHousehold } from './support/household';
+import { formReady, newUser, register } from './support/identity';
+import { expect, newDevice, test } from './support/test';
+
+// Household journeys of the E2E smoke run (testing strategy §6, §8; ADR-0020).
+// Scenario IDs (MT-HH-*) refer to docs/08-quality/manual-test-scenarios.md §2.
+
+test.describe('household', () => {
+  test('E2E-06 + E2E-08: invite by link → second user registers via the link → joins as member; member sees no owner actions, API says 403', async ({ page, browser }, info) => {
+    const ani = newUser(info, 'owner');
+    const budi = { ...newUser(info, 'member'), fullName: 'Budi Santoso' };
+
+    await register(page, ani);
+    const householdId = await createHousehold(page, 'Keluarga Ani');
+    await page.getByRole('banner').getByRole('link', { name: 'Pengaturan' }).click();
+    await page.getByRole('link', { name: 'Anggota & undangan' }).click();
+    await page.getByRole('button', { name: 'Buat tautan undangan' }).click(); // MT-HH-22, AC-004-1
+    const link = (await page.getByRole('status', { name: 'Tautan undangan' }).textContent()) ?? '';
+    expect(link).toMatch(/\/invite#t=[A-Za-z0-9_-]{43}$/);
+    await expect(page.getByText(/Berlaku sampai/)).toBeVisible();
+
+    const other = await newDevice(browser, info);
+    try {
+      const device = await other.newPage();
+      await device.goto(link); // MT-HH-24, AC-006-1: preview while logged out
+      await expect(device).toHaveURL('/invite'); // the token leaves the address bar
+      await expect(device.getByRole('heading', { name: 'Keluarga Ani' })).toBeVisible();
+      await expect(device.getByText('Ani Lestari mengundangmu bergabung ke rumah tangga ini.')).toBeVisible();
+      await device.getByRole('link', { name: 'Daftar' }).click();
+
+      await expect(device).toHaveURL('/register'); // S-02 continues the pending invitation
+      await formReady(device);
+      await device.getByLabel('Nama lengkap').fill(budi.fullName);
+      await device.getByLabel('Email', { exact: true }).fill(budi.email);
+      await device.getByLabel('Kata sandi', { exact: true }).fill(budi.password);
+      await device.getByRole('button', { name: 'Daftar' }).click();
+      await expect(device).toHaveURL('/invite');
+      await device.getByRole('button', { name: 'Gabung sebagai Budi Santoso' }).click(); // AC-006-2
+      await expect(device).toHaveURL(`/h/${householdId}/overview`);
+      await expect(device.getByRole('banner').getByText('Budi Santoso · Anggota')).toBeVisible();
+
+      // E2E-08: no owner actions for a member (SRS §4, MT-HH-13, MT-HH-19).
+      await device.getByRole('banner').getByRole('link', { name: 'Pengaturan' }).click();
+      await device.getByRole('link', { name: 'Anggota & undangan' }).click();
+      await expect(device.getByText('Ani Lestari')).toBeVisible();
+      await expect(device.getByRole('button', { name: /Keluarkan|Jadikan/ })).toHaveCount(0);
+      await expect(device.getByRole('heading', { name: 'Undang anggota' })).toHaveCount(0);
+      await device.getByRole('link', { name: '← Pengaturan' }).click();
+      await device.getByRole('link', { name: 'Rumah tangga' }).click();
+      await expect(device.getByText('Hanya pemilik yang bisa mengubah pengaturan ini.')).toBeVisible();
+      await expect(device.getByLabel('Nama rumah tangga')).toBeDisabled();
+      await expect(device.getByRole('button', { name: 'Simpan' })).toHaveCount(0);
+
+      // E2E-08: a direct API call as the member is refused (AC-008-3).
+      const status = await device.evaluate(async (id) => {
+        const r = await fetch('/api/v1/auth/refresh', { method: 'POST', headers: { 'X-Requested-With': 'pfa-web' } });
+        const { access_token } = (await r.json()) as { access_token: string };
+        const res = await fetch(`/api/v1/households/${id}`, {
+          method: 'PATCH',
+          headers: { Authorization: `Bearer ${access_token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'Punya Budi' }),
+        });
+        return res.status;
+      }, householdId);
+      expect(status).toBe(403);
+
+      await device.goto(link); // MT-HH-25, AC-004-3: single use
+      await expect(device.getByRole('heading', { name: 'Undangan tidak berlaku' })).toBeVisible();
+    } finally {
+      await other.close();
+    }
+
+    await page.reload(); // the owner sees the new member; the link is no longer pending
+    await expect(page.getByText('Budi Santoso')).toBeVisible();
+    await expect(page.getByText('Tidak ada undangan tertunda.')).toBeVisible();
+  });
+});

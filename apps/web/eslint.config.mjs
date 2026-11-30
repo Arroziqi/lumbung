@@ -7,7 +7,7 @@ import boundaries from 'eslint-plugin-boundaries';
 const config = [
   ...nextVitals,
   ...nextTs,
-  { ignores: ['.next/**', 'node_modules/**', 'src/shared/api/schema.d.ts', 'next-env.d.ts'] },
+  { ignores: ['.next/**', 'node_modules/**', 'playwright-report/**', 'test-results/**', 'src/shared/api/schema.d.ts', 'next-env.d.ts'] },
   {
     files: ['src/**/*.{ts,tsx}'],
     plugins: { boundaries },

@@ -339,7 +339,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Show household and inviter for a token without joining */
+        /**
+         * Show household and inviter for a token without joining
+         * @description Unknown, used, revoked and expired tokens all answer 400 `invitation_invalid` (BR-012). Rate limit 10/hour per IP.
+         */
         post: operations["previewInvitation"];
         delete?: never;
         options?: never;
@@ -356,7 +359,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Join the household of the invitation */
+        /**
+         * Join the household of the invitation
+         * @description Single use; the caller becomes `member`. `already_member` leaves the invitation usable. Rate limit 10/hour per IP.
+         */
         post: operations["acceptInvitation"];
         delete?: never;
         options?: never;
@@ -1609,8 +1615,10 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     createInvitation: {
@@ -1637,6 +1645,7 @@ export interface operations {
                     "application/json": components["schemas"]["InvitationCreated"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
@@ -1662,6 +1671,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];

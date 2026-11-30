@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useForm, type Path } from 'react-hook-form';
 import { ApiError } from '@/shared/api/problem';
 import { AuthCard } from '@/shared/ui/auth-card';
@@ -10,12 +10,13 @@ import { Button } from '@/shared/ui/button';
 import { Field, Input, Select } from '@/shared/ui/field';
 import { Notice } from '@/shared/ui/notice';
 import { useCreateHousehold, useMyHouseholds } from '../api/households';
+import { savePendingInvite, tokenFromLink } from '../lib/pending-invite';
 import { createHouseholdSchema, DEFAULT_TIMEZONE, householdHome, TIMEZONES, type CreateHouseholdInput } from '../model/schemas';
 
 /**
- * S-04 Onboarding (US-003): create a household. Shown only to a user without a
- * household; others go to their first household (OQ-11). The "Punya undangan?" card
- * arrives with link invitations.
+ * S-04 Onboarding (US-003): create a household, or open a pasted invitation link
+ * (US-006). Shown only to a user without a household; others go to their first
+ * household (OQ-11).
  */
 export function Onboarding({ fullName }: { fullName: string }) {
   const t = useTranslations('household');
@@ -24,6 +25,16 @@ export function Onboarding({ fullName }: { fullName: string }) {
   const mine = useMyHouseholds();
   const create = useCreateHousehold();
   const [formError, setFormError] = useState<string | null>(null);
+  const [inviteLink, setInviteLink] = useState('');
+  const [inviteError, setInviteError] = useState<string | null>(null);
+
+  const openInvite = (e: FormEvent) => {
+    e.preventDefault();
+    const token = tokenFromLink(inviteLink);
+    if (!token) return setInviteError(t('onboarding.inviteInvalid'));
+    savePendingInvite(token);
+    router.push('/invite');
+  };
   const { register, handleSubmit, setError, formState } = useForm<CreateHouseholdInput>({
     defaultValues: { name: '', timezone: DEFAULT_TIMEZONE },
   });
@@ -81,6 +92,13 @@ export function Onboarding({ fullName }: { fullName: string }) {
         <Button type="submit" disabled={formState.isSubmitting}>
           {formState.isSubmitting ? t('onboarding.submitting') : t('onboarding.submit')}
         </Button>
+      </form>
+      <form className="grid gap-4 border-t border-border pt-5" onSubmit={openInvite} noValidate aria-labelledby="have-invite-title">
+        <h2 id="have-invite-title" className="text-lead font-semibold text-text">{t('onboarding.inviteTitle')}</h2>
+        <Field id="invite-link" label={t('onboarding.inviteLabel')} error={inviteError ?? undefined}>
+          {(aria) => <Input {...aria} type="url" inputMode="url" autoComplete="off" placeholder="https://…/invite#t=…" value={inviteLink} onChange={(e) => { setInviteLink(e.target.value); setInviteError(null); }} />}
+        </Field>
+        <Button type="submit" variant="secondary">{t('onboarding.inviteOpen')}</Button>
       </form>
     </AuthCard>
   );

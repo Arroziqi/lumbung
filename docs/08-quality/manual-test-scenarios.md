@@ -103,10 +103,8 @@ Start from §0 and a logged-in account without a household, e.g. a fresh registr
 
 ### 2.2 Members and roles (US-007)
 
-Needs a second member. Until invitations exist (later M1 PR), add one by hand: register
-`budi@mail.test` / `rahasia123` (name `Budi Santoso`) in a private window, then with
-`psql lumbung_dev`:
-`INSERT INTO household.members (id, household_id, user_id, role) SELECT gen_random_uuid(), h.id, u.id, 'member' FROM household.households h, identity.users u WHERE h.name = 'Keluarga Ani' AND u.email = 'budi@mail.test';`
+Needs a second member: invite Budi with a link as in §2.4 (MT-HH-22..26), registering
+`budi@mail.test` / `rahasia123` (name `Budi Santoso`) in a private window.
 
 | ID | Steps | Expected |
 | -- | ----- | -------- |
@@ -124,11 +122,27 @@ Needs a second member. Until invitations exist (later M1 PR), add one by hand: r
 | MT-HH-16 | As Ani: **Pengaturan** → **Rumah tangga**. Change the name to `Rumah Ani`, zone to "Asia/Makassar (WITA)", **Simpan**. | "Pengaturan disimpan."; header shows "Rumah Ani"; after reload both values stay (AC-008-1). |
 | MT-HH-17 | Clear the name and press **Simpan**; then try `A`. | "Wajib diisi.", then "Minimal 2 karakter." Nothing changes. |
 | MT-HH-18 | As the only owner, look at **Keluar dari rumah tangga**. | "Kamu satu-satunya pemilik. Jadikan anggota lain pemilik dulu." and the button is disabled (BR-013). |
-| MT-HH-19 | Add Budi back (SQL above) as member. As Budi open **Rumah tangga**. | Fields are read-only with "Hanya pemilik yang bisa mengubah pengaturan ini." and no Simpan button (AC-008-3). |
+| MT-HH-19 | Invite Budi back with a new link (§2.4). As Budi open **Rumah tangga**. | Fields are read-only with "Hanya pemilik yang bisa mengubah pengaturan ini." and no Simpan button (AC-008-3). |
 | MT-HH-20 | As Budi press **Keluar dari Rumah Ani**, confirm. | Budi lands on Onboarding; Ani's member list shows only Ani (AC-008-2). |
-| MT-HH-21 | Make Budi owner again (SQL above, role `owner`, or MT-HH-11 after re-adding). As Ani leave. | Allowed now: there is another owner. Ani lands on Onboarding. |
+| MT-HH-21 | Invite Budi back (§2.4) and make him owner (MT-HH-11). As Ani leave. | Allowed now: there is another owner. Ani lands on Onboarding. |
 
-Not yet: default categories (AC-003-2, from M2); invitations (later M1 PRs).
+### 2.4 Invite by link and join (US-004, US-006)
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-HH-22 | As Ani: **Pengaturan** → **Anggota & undangan** → **Buat tautan undangan**. | Box "Tautan undangan dibuat" with the link (`…/invite#t=…`), "Hanya ditampilkan sekali dan berlaku 72 jam", and **Salin tautan**; under **Undangan tertunda**: "Tautan undangan · Berlaku sampai <today + 3 days>" (AC-004-1). |
+| MT-HH-23 | Press **Salin tautan**, paste it somewhere. Reload the page. | Pasted text equals the link. After reload the link is no longer shown, only the pending row (shown once). |
+| MT-HH-24 | In a private window (logged out) open the link. | Address bar shows `/invite` (token removed). Card: "Keluarga Ani", "Ani Lestari mengundangmu bergabung ke rumah tangga ini.", "Berlaku sampai … · Peran: Anggota", **Daftar** and **Masuk** (AC-006-1, SRS-HH-012). |
+| MT-HH-25 | Press **Daftar**, register Budi. | After **Daftar** you are back on the invitation with **Gabung sebagai Budi Santoso**. Press it: **Ringkasan** of Keluarga Ani, header "Budi Santoso · Anggota" (AC-006-2). |
+| MT-HH-26 | Open the same link again (any window). | "Undangan tidak berlaku" (AC-004-3, single use). Ani's **Undangan tertunda** shows "Tidak ada undangan tertunda." |
+| MT-HH-27 | As Ani create a new link and press **Cabut** on it. Open the link. | "Undangan dicabut."; the link shows "Undangan tidak berlaku" (AC-004-2). |
+| MT-HH-28 | As Ani create a new link. As Budi (already a member, logged in) open it and press **Gabung**. | "Kamu sudah menjadi anggota rumah tangga ini." No second membership (AC-006-4). |
+| MT-HH-29 | A logged-in user without a household: on **Onboarding**, paste a valid link under **Punya undangan?** → **Buka undangan**. Then try `abc`. | The invitation card opens; with `abc`: "Tautan undangan tidak valid…" (S-04). |
+| MT-HH-30 | Logged out, open a valid link, press **Masuk** and log in with an existing account that has no household. | Back on the invitation with **Gabung sebagai <name>** (pending invitation continues). |
+| MT-HH-31 | Optional, with `psql lumbung_dev`: `SELECT token_hash, status FROM household.invitations ORDER BY created_at DESC LIMIT 3;` | 64 hex characters, not the token from the link (SRS-HH-007); statuses match what you did. |
+| MT-HH-32 | Optional: make a link expire with `UPDATE household.invitations SET expires_at = now() - interval '1 minute' WHERE status = 'pending';` then open it. | "Undangan tidak berlaku" (AC-006-3); in **Undangan tertunda** it is gone. |
+
+Not yet: default categories (AC-003-2, from M2); email invitations (US-005, next M1 PR).
 
 ### Run log
 

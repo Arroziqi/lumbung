@@ -19,6 +19,23 @@ type HouseholdHousehold struct {
 	UpdatedAt pgtype.Timestamptz
 }
 
+type HouseholdInvitation struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+	Kind        string
+	Email       pgtype.Text
+	Role        string
+	TokenHash   string
+	Status      string
+	InvitedBy   uuid.UUID
+	AcceptedBy  pgtype.UUID
+	ExpiresAt   pgtype.Timestamptz
+	AcceptedAt  pgtype.Timestamptz
+	RevokedAt   pgtype.Timestamptz
+	LastSentAt  pgtype.Timestamptz
+	CreatedAt   pgtype.Timestamptz
+}
+
 type HouseholdMember struct {
 	ID          uuid.UUID
 	HouseholdID uuid.UUID

@@ -2,7 +2,7 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.4.1
+version: 1.5.0
 owner: Tech Lead
 last_updated: 2026-11-30
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
@@ -139,7 +139,7 @@ CREATE INDEX ix_members_user ON household.members (user_id) WHERE removed_at IS 
 
 CREATE TABLE household.invitations (
     id            UUID PRIMARY KEY,
-    household_id  UUID         NOT NULL REFERENCES household.households(id),
+    household_id  UUID         NOT NULL,
     kind          VARCHAR(10)  NOT NULL,
     email         VARCHAR(254),
     role          VARCHAR(10)  NOT NULL DEFAULT 'member',
@@ -152,6 +152,7 @@ CREATE TABLE household.invitations (
     revoked_at    TIMESTAMPTZ,
     last_sent_at  TIMESTAMPTZ,
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    CONSTRAINT fk_invitations_household FOREIGN KEY (household_id) REFERENCES household.households(id),
     CONSTRAINT uq_invitations_token UNIQUE (token_hash),
     CONSTRAINT ck_invitations_kind CHECK (kind IN ('link', 'email')),
     CONSTRAINT ck_invitations_email CHECK ((kind = 'email') = (email IS NOT NULL)),
@@ -161,8 +162,13 @@ CREATE TABLE household.invitations (
 CREATE INDEX ix_invitations_household ON household.invitations (household_id, status, created_at DESC);
 ```
 
-Migrations: `0002_create_households_members.sql` (households, members — M1);
-`invitations` arrives with the invitations migration of M1.
+Migrations: `0002_create_households_members.sql` (households, members — M1),
+`0003_create_invitations.sql` (invitations — M1).
+
+Accepting an invitation locks its row (`SELECT … FOR UPDATE` by `token_hash`), adds the
+member and marks it `accepted` in one transaction, so a link is used once even when two
+people accept at the same time. Pending rows past `expires_at` stay `pending` in storage
+and are reported as `expired` (BR-012, lazy).
 
 Last-owner rule (BR-013): in one transaction, `SELECT id FROM household.members
 WHERE household_id = $1 AND role = 'owner' AND removed_at IS NULL FOR UPDATE`, then
@@ -392,12 +398,15 @@ them. (A later hardening step MAY revoke those privileges from the app role.)
 | Resolve membership / get household for member | household | `uq_members_active` |
 | Households of a user (oldest membership first) | household | `ix_members_user` |
 | Members of a household; lock its owner rows (BR-013) | household | `uq_members_active` (`household_id` prefix) |
+| Invitation by token (preview, accept) | household | `uq_invitations_token` |
+| Invitations of a household, newest first | household | `ix_invitations_household` |
 
 ## 8. Change log
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
 | 1.0.0 | 2026-11-24 | Initial schema from brainstorming. |
+| 1.5.0 | 2026-11-30 | household migration 0003 (invitations); named FK `fk_invitations_household`; query catalog rows for invitations. |
 | 1.4.1 | 2026-11-30 | Query catalog: member list and owner lock (no DDL change). |
 | 1.4.0 | 2026-11-30 | household migration 0002 (households, members); named FK `fk_members_household`; query catalog rows for membership reads. |
 | 1.3.0 | 2026-11-27 | `identity.user_avatars` (ADR-0016). |

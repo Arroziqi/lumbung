@@ -26,3 +26,14 @@ type MemberRemoved struct {
 
 // EventName implements events.Event.
 func (MemberRemoved) EventName() string { return "household.MemberRemoved.v1" }
+
+// MemberJoined is published after commit when someone accepts an invitation (domain
+// model §3). No consumer in MVP 1.
+type MemberJoined struct {
+	HouseholdID ids.ID
+	UserID      ids.ID
+	Role        string
+}
+
+// EventName implements events.Event.
+func (MemberJoined) EventName() string { return "household.MemberJoined.v1" }

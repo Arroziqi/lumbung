@@ -50,3 +50,44 @@ SET name = coalesce(sqlc.narg('name'), name),
     timezone = coalesce(sqlc.narg('timezone'), timezone),
     updated_at = @updated_at
 WHERE id = @id;
+
+-- name: CreateInvitation :exec
+INSERT INTO household.invitations (id, household_id, kind, email, role, token_hash, status, invited_by, expires_at, created_at)
+VALUES (@id, @household_id, @kind, @email, @role, @token_hash, 'pending', @invited_by, @expires_at, @created_at);
+
+-- name: ListInvitations :many
+SELECT id, household_id, kind, email, role, status, invited_by, expires_at, last_sent_at, created_at
+FROM household.invitations
+WHERE household_id = @household_id
+ORDER BY created_at DESC, id DESC;
+
+-- name: GetInvitationForUpdate :one
+SELECT id, household_id, kind, email, role, status, invited_by, expires_at, last_sent_at, created_at
+FROM household.invitations
+WHERE id = @id AND household_id = @household_id
+FOR UPDATE;
+
+-- name: GetInvitationByTokenHash :one
+SELECT i.id, i.household_id, i.kind, i.email, i.role, i.status, i.invited_by, i.expires_at, i.last_sent_at, i.created_at, h.name AS household_name
+FROM household.invitations i
+JOIN household.households h ON h.id = i.household_id
+WHERE i.token_hash = @token_hash;
+
+-- name: GetInvitationByTokenHashForUpdate :one
+SELECT id, household_id, kind, email, role, status, invited_by, expires_at, last_sent_at, created_at
+FROM household.invitations
+WHERE token_hash = @token_hash
+FOR UPDATE;
+
+-- name: RevokeInvitation :exec
+UPDATE household.invitations SET status = 'revoked', revoked_at = @revoked_at
+WHERE id = @id AND household_id = @household_id AND status = 'pending';
+
+-- name: AcceptInvitation :exec
+UPDATE household.invitations SET status = 'accepted', accepted_by = @accepted_by, accepted_at = @accepted_at
+WHERE id = @id AND status = 'pending';
+
+-- name: IsActiveMember :one
+SELECT EXISTS (
+    SELECT 1 FROM household.members WHERE household_id = @household_id AND user_id = @user_id AND removed_at IS NULL
+);

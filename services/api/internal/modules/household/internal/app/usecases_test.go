@@ -135,7 +135,13 @@ func (r *repo) ListForUser(_ context.Context, uid ids.ID) ([]domain.Membership, 
 type publisher struct {
 	created []Created
 	removed []ids.ID
+	joined  []ids.ID
 	err     error
+}
+
+func (p *publisher) MemberJoined(_ context.Context, _, uid ids.ID, _ actor.Role) error {
+	p.joined = append(p.joined, uid)
+	return nil
 }
 
 func (p *publisher) MemberRemoved(_ context.Context, _, uid ids.ID) error {

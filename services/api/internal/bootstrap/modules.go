@@ -39,7 +39,10 @@ func (a *App) buildModules() error {
 	})
 	a.modules = []module{
 		ident,
-		household.New(household.Deps{UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Users: ident.Directory()}),
+		household.New(household.Deps{
+			UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Users: ident.Directory(), Limiter: a.Limiter,
+			WebBaseURL: a.Cfg.WebBaseURL, TrustedProxyHops: a.Cfg.TrustedProxyHops,
+		}),
 		notif,
 	}
 	for _, m := range a.modules {
