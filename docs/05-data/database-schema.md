@@ -2,7 +2,7 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.6.3
+version: 1.7.0
 owner: Tech Lead
 last_updated: 2026-11-30
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
@@ -396,6 +396,12 @@ CREATE TABLE budgeting.weekly_allocation_revisions (
 Revision tables are append-only: the application never issues `UPDATE`/`DELETE` on
 them. (A later hardening step MAY revoke those privileges from the app role.)
 
+Migrations: `0002_create_budgets.sql` (all four tables — M3). Every operation locks
+`monthly_budgets` `FOR UPDATE`, reconciles, then writes one allocation revision per
+changed target (rollovers with `triggered_by` NULL) and updates the allocation rows whose
+target, status or revision moved. A concurrent first `PUT` hits
+`uq_monthly_budgets_period` and is retried as a change.
+
 ## 7. Query catalog (main reads)
 
 | Query | Module | Index used |
@@ -410,6 +416,9 @@ them. (A later hardening step MAY revoke those privileges from the app role.)
 | Entry suggestions: items of the last 180 days (ranked in the application, SRS-TRX-014) | ledger | `ix_transactions_household_date` + `ix_items_transaction` |
 | Segments intersecting range | budgeting | `ix_allocations_household_range` |
 | Resolve membership / get household for member | household | `uq_members_active` |
+| Budget of a period (locked), budgets of a year | budgeting | `uq_monthly_budgets_period` |
+| Allocations of a budget | budgeting | `uq_allocations_segment` |
+| Spending per day of a period (SpendingReader) | ledger | `ix_transactions_household_date` |
 | Households of a user (oldest membership first) | household | `ix_members_user` |
 | Members of a household; lock its owner rows (BR-013) | household | `uq_members_active` (`household_id` prefix) |
 | Invitation by token (preview, accept) | household | `uq_invitations_token` |
@@ -419,6 +428,7 @@ them. (A later hardening step MAY revoke those privileges from the app role.)
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.7.0 | 2026-11-30 | budgeting migration 0002 (budgets, revisions, allocations); locking and revision notes; query catalog rows. |
 | 1.0.0 | 2026-11-24 | Initial schema from brainstorming. |
 | 1.6.3 | 2026-11-30 | Query catalog: entry suggestions (no DDL change). |
 | 1.6.2 | 2026-11-30 | Query catalog: history, totals, items of a page (no DDL change). Updates rewrite items (delete + insert) and bump `version`. |

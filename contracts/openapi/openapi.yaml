@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.6.1
+  version: 1.7.0
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -759,6 +759,7 @@ paths:
       tags: [budgeting]
       operationId: listBudgets
       summary: Monthly budgets of a year
+      description: Any member. Each budget is reconciled before it is returned (ADR-0007).
       parameters:
         - name: year
           in: query
@@ -776,7 +777,9 @@ paths:
                   data:
                     type: array
                     items: { $ref: '#/components/schemas/MonthlyBudget' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
 
   /households/{householdId}/budgets/{period}:
     parameters:
@@ -786,20 +789,27 @@ paths:
       tags: [budgeting]
       operationId: getBudget
       summary: Budget of a period with reconciled segments
+      description: |
+        Any member. Pending rollovers run first, under the budget's row lock (ADR-0007,
+        budget engine §4.4). `actual_amount` is the month's spending so far;
+        `utilization_percent` = actual ÷ amount × 100, rounded half up to 1 decimal.
       responses:
         '200':
           description: Budget detail.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MonthlyBudgetDetail' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
     put:
       tags: [budgeting]
       operationId: putBudget
       summary: Create or change the budget of a period (owner)
       description: |
         Create → initial allocation (BR-006). Change → revision + future rebalance (BR-007).
-        Same amount → no revision. Period at most 12 months ahead.
+        Same amount → no revision. Period at most 12 months ahead (422 field code
+        `period_too_far`); past periods may be changed but their frozen targets stay.
       requestBody:
         required: true
         content:
@@ -816,6 +826,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MonthlyBudgetDetail' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
@@ -840,7 +851,9 @@ paths:
                   data:
                     type: array
                     items: { $ref: '#/components/schemas/BudgetRevision' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
 
   # ───────────────────────────── reporting ─────────────────────────────
   /households/{householdId}/dashboard:
