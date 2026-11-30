@@ -8,14 +8,15 @@ import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Notice } from '@/shared/ui/notice';
 import { useChangeRole, useMembers, useRemoveMember, type Household, type Member } from '../api/households';
+import { InviteSection } from './invitations';
 import { formatJoined } from '../model/schemas';
 
 type Pending = { kind: 'promote' | 'demote' | 'remove'; member: Member } | null;
 
 /**
  * S-13 Anggota (US-007): name, email, role and join date of every member (AC-007-1).
- * Owners promote, demote and remove others (AC-007-2, AC-007-4); the invitations part of
- * S-13 arrives with invitations.
+ * Owners promote, demote and remove others (AC-007-2, AC-007-4) and invite people
+ * (US-004, InviteSection).
  */
 export function MembersPage({ household, me }: { household: Household; me: User }) {
   const t = useTranslations('household.members');
@@ -107,6 +108,7 @@ export function MembersPage({ household, me }: { household: Household; me: User 
         <h2 id="members-title" className="text-heading text-text">{t('count', { count: members.data?.length ?? 0 })}</h2>
         {list}
       </section>
+      {isOwner ? <InviteSection household={household} /> : null}
       <ConfirmDialog
         open={pending !== null}
         title={pending ? t(`confirm.${pending.kind}.title`, { name: pending.member.full_name }) : ''}

@@ -91,3 +91,66 @@ export function useUpdateHousehold(householdId: string) {
     },
   });
 }
+
+export type Invitation = components['schemas']['Invitation'];
+export type InvitationCreated = components['schemas']['InvitationCreated'];
+export type InvitationPreview = components['schemas']['InvitationPreview'];
+
+export const invitationKeys = {
+  list: (householdId: string) => ['household', 'invitations', householdId] as const,
+  preview: (token: string) => ['household', 'invitation-preview', token] as const,
+};
+
+/** Pending invitations of the household (owner, S-13). */
+export function usePendingInvitations(householdId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: invitationKeys.list(householdId),
+    queryFn: async () =>
+      unwrap(await api.GET('/households/{householdId}/invitations', { params: { path: { householdId }, query: { status: 'pending' } } })).data,
+    enabled,
+  });
+}
+
+/** US-004: a link invitation; the URL is returned only once (AC-004-1). */
+export function useCreateLinkInvitation(householdId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () =>
+      unwrap(await api.POST('/households/{householdId}/invitations', { params: { path: { householdId } }, body: { expires_in_hours: 72 } })), // the default (SRS-HH-008)
+    onSettled: () => qc.invalidateQueries({ queryKey: invitationKeys.list(householdId) }),
+  });
+}
+
+/** AC-004-2: revoke a pending invitation. */
+export function useRevokeInvitation(householdId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (invitationId: string) => {
+      unwrap(await api.DELETE('/households/{householdId}/invitations/{invitationId}', { params: { path: { householdId, invitationId } } }));
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: invitationKeys.list(householdId) }),
+  });
+}
+
+/** SRS-HH-012: household and inviter for a token, without joining. */
+export function useInvitationPreview(token: string | null) {
+  return useQuery({
+    queryKey: invitationKeys.preview(token ?? ''),
+    queryFn: async () => unwrap(await api.POST('/invitations/preview', { body: { token: token ?? '' } })),
+    enabled: token !== null,
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
+/** US-006: join the household of a token as member. */
+export function useAcceptInvitation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (token: string) => unwrap(await api.POST('/invitations/accept', { body: { token } })),
+    onSuccess: (h) => {
+      qc.setQueryData(householdKeys.detail(h.id), h);
+      void qc.invalidateQueries({ queryKey: householdKeys.mine });
+    },
+  });
+}

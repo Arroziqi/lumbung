@@ -4,9 +4,9 @@ import { defineConfig, devices } from '@playwright/test';
 // production web build itself, on their own ports, so a local `next dev` on 3000 or an
 // API on 8080 is never touched. Every value can be overridden through the environment.
 //
-// Rate limits are in-process (SRS-AUTH-007): a fresh API per run starts at zero. The
-// suite registers at most 2 users per project (4 per run) to stay under "register 5/h
-// per IP"; keep that budget in mind when adding tests.
+// Rate limits are in-process (SRS-AUTH-007) and stay on. Each test is its own client IP
+// (e2e/support/test.ts sends X-Forwarded-For; the API trusts one hop here only), so the
+// per-IP budget applies per test: at most 4 registrations per test (ADR-0020 §6).
 const webPort = Number(process.env.E2E_WEB_PORT ?? 3002);
 const apiPort = Number(process.env.E2E_API_PORT ?? 8082);
 const webURL = `http://localhost:${webPort}`;
@@ -57,7 +57,7 @@ export default defineConfig({
         JWT_SIGNING_KEY_CURRENT: '',
         JWT_SIGNING_KEY_PREVIOUS: '',
         COOKIE_SECURE: 'true',
-        TRUSTED_PROXY_HOPS: '0',
+        TRUSTED_PROXY_HOPS: '1', // per-test client IP, ADR-0020 §6 (E2E only)
       },
     },
     {

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, newDevice, test } from './support/test';
 import { createHousehold, expectOverview, renameHousehold } from './support/household';
 import { expectOnboarding, expectOnLogin, formReady, login, newUser, openForm, register } from './support/identity';
 import { latestEmailTo, resetLinkFrom } from './support/mailpit';
@@ -55,7 +55,7 @@ test.describe('identity', () => {
     const user = newUser(info, 'reset');
     await register(page, user); // the "old session" (MT-ID-17)
 
-    const other = await browser.newContext();
+    const other = await newDevice(browser, info);
     try {
       const device = await other.newPage();
       await openForm(device, '/login');
