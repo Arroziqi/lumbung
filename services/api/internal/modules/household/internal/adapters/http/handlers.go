@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"time"
 
+	"lumbung/services/api/internal/kernel/actor"
+	"lumbung/services/api/internal/kernel/ids"
+
 	"github.com/go-chi/chi/v5"
 
 	"lumbung/services/api/internal/kernel/apperr"
@@ -20,6 +23,10 @@ type Handlers struct {
 	Create        app.CreateHousehold
 	ListMine      app.ListMyHouseholds
 	Get           app.GetHousehold
+	Update        app.UpdateHousehold
+	Members       app.ListMembers
+	ChangeRole    app.ChangeMemberRole
+	Remove        app.RemoveMember
 	RequireAuth   func(http.Handler) http.Handler
 	RequireMember func(http.Handler) http.Handler
 }
@@ -28,7 +35,14 @@ type Handlers struct {
 func (h *Handlers) Routes(r chi.Router) {
 	r.With(h.RequireAuth).Get("/me/households", h.listMine)
 	r.With(h.RequireAuth).Post("/households", h.create)
-	r.With(h.RequireAuth, h.RequireMember).Get("/households/{householdId}", h.get)
+	r.Route("/households/{householdId}", func(r chi.Router) {
+		r.Use(h.RequireAuth, h.RequireMember)
+		r.Get("/", h.get)
+		r.Patch("/", h.update)
+		r.Get("/members", h.members)
+		r.Patch("/members/{memberId}", h.changeRole)
+		r.Delete("/members/{memberId}", h.remove)
+	})
 }
 
 type householdDTO struct {
@@ -81,9 +95,8 @@ func (h *Handlers) create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) get(w http.ResponseWriter, r *http.Request) {
-	a, ok := auth.ActorFrom(r.Context())
+	a, ok := actorOf(w, r)
 	if !ok {
-		httpserver.WriteError(w, r, apperr.NotFound())
 		return
 	}
 	m, err := h.Get.Execute(r.Context(), a)
@@ -92,4 +105,117 @@ func (h *Handlers) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpserver.WriteJSON(w, http.StatusOK, toDTO(m))
+}
+
+func actorOf(w http.ResponseWriter, r *http.Request) (actor.Actor, bool) {
+	a, ok := auth.ActorFrom(r.Context())
+	if !ok {
+		httpserver.WriteError(w, r, apperr.NotFound())
+	}
+	return a, ok
+}
+
+// memberID parses {memberId}; a malformed ID is a member that does not exist.
+func memberID(w http.ResponseWriter, r *http.Request) (ids.ID, bool) {
+	id, err := ids.Parse(chi.URLParam(r, "memberId"))
+	if err != nil {
+		httpserver.WriteError(w, r, apperr.NotFound())
+		return ids.ID{}, false
+	}
+	return id, true
+}
+
+func (h *Handlers) update(w http.ResponseWriter, r *http.Request) {
+	a, ok := actorOf(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Name     *string `json:"name"`
+		Timezone *string `json:"timezone"`
+	}
+	if err := httpserver.DecodeJSON(r, &in); err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	m, err := h.Update.Execute(r.Context(), a, app.UpdateCmd{Name: in.Name, Timezone: in.Timezone})
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, toDTO(m))
+}
+
+type memberDTO struct {
+	ID        string  `json:"id"`
+	UserID    string  `json:"user_id"`
+	FullName  string  `json:"full_name"`
+	Email     string  `json:"email"`
+	Role      string  `json:"role"`
+	AvatarURL *string `json:"avatar_url"`
+	JoinedAt  string  `json:"joined_at"`
+}
+
+func toMember(v app.MemberView) memberDTO {
+	return memberDTO{
+		ID: v.ID.String(), UserID: v.UserID.String(), FullName: v.User.FullName, Email: v.User.Email,
+		Role: string(v.Role), AvatarURL: v.User.AvatarURL, JoinedAt: v.JoinedAt.UTC().Format(time.RFC3339),
+	}
+}
+
+func (h *Handlers) members(w http.ResponseWriter, r *http.Request) {
+	a, ok := actorOf(w, r)
+	if !ok {
+		return
+	}
+	list, err := h.Members.Execute(r.Context(), a)
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	out := make([]memberDTO, 0, len(list))
+	for _, v := range list {
+		out = append(out, toMember(v))
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"data": out})
+}
+
+func (h *Handlers) changeRole(w http.ResponseWriter, r *http.Request) {
+	a, ok := actorOf(w, r)
+	if !ok {
+		return
+	}
+	id, ok := memberID(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Role string `json:"role"`
+	}
+	if err := httpserver.DecodeJSON(r, &in); err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	v, err := h.ChangeRole.Execute(r.Context(), a, app.ChangeRoleCmd{MemberID: id, Role: in.Role})
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, toMember(v))
+}
+
+func (h *Handlers) remove(w http.ResponseWriter, r *http.Request) {
+	a, ok := actorOf(w, r)
+	if !ok {
+		return
+	}
+	id, ok := memberID(w, r)
+	if !ok {
+		return
+	}
+	if err := h.Remove.Execute(r.Context(), a, id); err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

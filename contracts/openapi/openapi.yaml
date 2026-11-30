@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.4.1
+  version: 1.4.2
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -313,6 +313,7 @@ paths:
       tags: [household]
       operationId: listMembers
       summary: Active members of the household with their roles
+      description: Oldest membership first. `id` is the membership ID used by the member operations.
       responses:
         '200':
           description: Active members.
@@ -351,15 +352,19 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Member' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
     delete:
       tags: [household]
       operationId: removeMember
       summary: Remove a member (owner) or leave (own membership). Fails with `last_owner`.
+      description: The removed user loses access at the next request (404). Their past transactions stay.
       responses:
         '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }

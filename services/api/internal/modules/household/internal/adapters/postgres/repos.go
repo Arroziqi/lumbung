@@ -74,3 +74,67 @@ func membership(id ids.ID, name, tz, cur string, created pgtype.Timestamptz, rol
 		Role:      actor.Role(role),
 	}
 }
+
+func text(s *string) pgtype.Text {
+	if s == nil {
+		return pgtype.Text{}
+	}
+	return pgtype.Text{String: *s, Valid: true}
+}
+
+// Update changes name and/or timezone.
+func (r *Households) Update(ctx context.Context, householdID ids.ID, name, timezone *string, now time.Time) error {
+	return r.q(ctx).UpdateHousehold(ctx, sqlc.UpdateHouseholdParams{ID: householdID, Name: text(name), Timezone: text(timezone), UpdatedAt: ts(now)})
+}
+
+// LockOwners locks the active owner rows (BR-013) and returns their user IDs.
+func (r *Households) LockOwners(ctx context.Context, householdID ids.ID) ([]ids.ID, error) {
+	rows, err := r.q(ctx).LockOwners(ctx, householdID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ids.ID, 0, len(rows))
+	for _, x := range rows {
+		out = append(out, x.UserID)
+	}
+	return out, nil
+}
+
+func member(id, hid, uid ids.ID, role string, joined pgtype.Timestamptz) domain.Member {
+	return domain.Member{ID: id, HouseholdID: hid, UserID: uid, Role: actor.Role(role), JoinedAt: joined.Time.UTC()}
+}
+
+// MemberForUpdate locks one active member of the household.
+func (r *Households) MemberForUpdate(ctx context.Context, householdID, memberID ids.ID) (domain.Member, error) {
+	x, err := r.q(ctx).GetMemberForUpdate(ctx, sqlc.GetMemberForUpdateParams{ID: memberID, HouseholdID: householdID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Member{}, app.ErrNotFound
+	}
+	if err != nil {
+		return domain.Member{}, err
+	}
+	return member(x.ID, x.HouseholdID, x.UserID, x.Role, x.JoinedAt), nil
+}
+
+// SetRole changes an active member's role.
+func (r *Households) SetRole(ctx context.Context, householdID, memberID ids.ID, role actor.Role) error {
+	return r.q(ctx).SetMemberRole(ctx, sqlc.SetMemberRoleParams{ID: memberID, HouseholdID: householdID, Role: string(role)})
+}
+
+// Remove soft-deletes a membership (ADR-0012: removed_at, removed_by).
+func (r *Households) Remove(ctx context.Context, householdID, memberID, by ids.ID, now time.Time) error {
+	return r.q(ctx).RemoveMember(ctx, sqlc.RemoveMemberParams{ID: memberID, HouseholdID: householdID, RemovedAt: ts(now), RemovedBy: pgtype.UUID{Bytes: by, Valid: true}})
+}
+
+// Members lists active members, oldest first.
+func (r *Households) Members(ctx context.Context, householdID ids.ID) ([]domain.Member, error) {
+	rows, err := r.q(ctx).ListMembers(ctx, householdID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Member, 0, len(rows))
+	for _, x := range rows {
+		out = append(out, member(x.ID, x.HouseholdID, x.UserID, x.Role, x.JoinedAt))
+	}
+	return out, nil
+}

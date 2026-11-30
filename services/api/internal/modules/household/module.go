@@ -9,9 +9,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"lumbung/services/api/internal/kernel/ids"
 	"lumbung/services/api/internal/modules/household/internal/adapters/http"
 	"lumbung/services/api/internal/modules/household/internal/adapters/postgres"
 	"lumbung/services/api/internal/modules/household/internal/app"
+	"lumbung/services/api/internal/modules/identity"
 	"lumbung/services/api/internal/platform/auth"
 	"lumbung/services/api/internal/platform/clock"
 	"lumbung/services/api/internal/platform/database"
@@ -28,6 +30,8 @@ type Deps struct {
 	Bus    *events.Bus
 	Clock  clock.Clock
 	Tokens *auth.Tokens
+	// Users is identity's public user lookup (names and emails of members).
+	Users identity.UserDirectory
 }
 
 // Module wires the module's use cases and adapters.
@@ -38,10 +42,12 @@ type Module struct {
 
 // New constructs the module.
 func New(d Deps) *Module {
-	core := &app.Deps{UoW: d.UoW, Households: postgres.New(d.UoW), Events: busPublisher{d.Bus}, Clock: d.Clock}
+	core := &app.Deps{UoW: d.UoW, Households: postgres.New(d.UoW), Events: busPublisher{d.Bus}, Users: users{d.Users}, Clock: d.Clock}
 	res := resolver{app.ResolveMembership{Deps: core}}
 	h := &http.Handlers{
 		Create: app.CreateHousehold{Deps: core}, ListMine: app.ListMyHouseholds{Deps: core}, Get: app.GetHousehold{Deps: core},
+		Update: app.UpdateHousehold{Deps: core}, Members: app.ListMembers{Deps: core},
+		ChangeRole: app.ChangeMemberRole{Deps: core}, Remove: app.RemoveMember{Deps: core},
 		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(res),
 	}
 	return &Module{http: h, resolver: res}
@@ -68,4 +74,23 @@ type busPublisher struct{ bus *events.Bus }
 
 func (p busPublisher) HouseholdCreated(ctx context.Context, e app.Created) error {
 	return p.bus.Publish(ctx, HouseholdCreated{HouseholdID: e.HouseholdID, CreatedBy: e.CreatedBy, Timezone: e.Timezone})
+}
+
+func (p busPublisher) MemberRemoved(ctx context.Context, householdID, userID ids.ID) error {
+	return p.bus.Publish(ctx, MemberRemoved{HouseholdID: householdID, UserID: userID})
+}
+
+// users adapts identity.UserDirectory to the app port.
+type users struct{ dir identity.UserDirectory }
+
+func (u users) Users(ctx context.Context, userIDs []ids.ID) (map[ids.ID]app.UserInfo, error) {
+	found, err := u.dir.GetUsers(ctx, userIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[ids.ID]app.UserInfo, len(found))
+	for id, s := range found {
+		out[id] = app.UserInfo{FullName: s.FullName, Email: s.Email, AvatarURL: s.AvatarURL}
+	}
+	return out, nil
 }

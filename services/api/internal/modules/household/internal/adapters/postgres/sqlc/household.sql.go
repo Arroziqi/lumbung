@@ -95,6 +95,38 @@ func (q *Queries) GetHouseholdForMember(ctx context.Context, arg GetHouseholdFor
 	return i, err
 }
 
+const getMemberForUpdate = `-- name: GetMemberForUpdate :one
+SELECT id, household_id, user_id, role, joined_at FROM household.members
+WHERE id = $1 AND household_id = $2 AND removed_at IS NULL
+FOR UPDATE
+`
+
+type GetMemberForUpdateParams struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+}
+
+type GetMemberForUpdateRow struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+	UserID      uuid.UUID
+	Role        string
+	JoinedAt    pgtype.Timestamptz
+}
+
+func (q *Queries) GetMemberForUpdate(ctx context.Context, arg GetMemberForUpdateParams) (GetMemberForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getMemberForUpdate, arg.ID, arg.HouseholdID)
+	var i GetMemberForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.HouseholdID,
+		&i.UserID,
+		&i.Role,
+		&i.JoinedAt,
+	)
+	return i, err
+}
+
 const listHouseholdsForUser = `-- name: ListHouseholdsForUser :many
 SELECT h.id, h.name, h.timezone, h.currency, h.created_at, m.role
 FROM household.members m
@@ -137,4 +169,140 @@ func (q *Queries) ListHouseholdsForUser(ctx context.Context, userID uuid.UUID) (
 		return nil, err
 	}
 	return items, nil
+}
+
+const listMembers = `-- name: ListMembers :many
+SELECT id, household_id, user_id, role, joined_at FROM household.members
+WHERE household_id = $1 AND removed_at IS NULL
+ORDER BY joined_at, id
+`
+
+type ListMembersRow struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+	UserID      uuid.UUID
+	Role        string
+	JoinedAt    pgtype.Timestamptz
+}
+
+func (q *Queries) ListMembers(ctx context.Context, householdID uuid.UUID) ([]ListMembersRow, error) {
+	rows, err := q.db.Query(ctx, listMembers, householdID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMembersRow
+	for rows.Next() {
+		var i ListMembersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.HouseholdID,
+			&i.UserID,
+			&i.Role,
+			&i.JoinedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockOwners = `-- name: LockOwners :many
+SELECT id, user_id FROM household.members
+WHERE household_id = $1 AND role = 'owner' AND removed_at IS NULL
+ORDER BY id
+FOR UPDATE
+`
+
+type LockOwnersRow struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+// BR-013: lock the active owner rows before any change that could remove an owner.
+func (q *Queries) LockOwners(ctx context.Context, householdID uuid.UUID) ([]LockOwnersRow, error) {
+	rows, err := q.db.Query(ctx, lockOwners, householdID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockOwnersRow
+	for rows.Next() {
+		var i LockOwnersRow
+		if err := rows.Scan(&i.ID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const removeMember = `-- name: RemoveMember :exec
+UPDATE household.members SET removed_at = $1, removed_by = $2
+WHERE id = $3 AND household_id = $4 AND removed_at IS NULL
+`
+
+type RemoveMemberParams struct {
+	RemovedAt   pgtype.Timestamptz
+	RemovedBy   pgtype.UUID
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+}
+
+func (q *Queries) RemoveMember(ctx context.Context, arg RemoveMemberParams) error {
+	_, err := q.db.Exec(ctx, removeMember,
+		arg.RemovedAt,
+		arg.RemovedBy,
+		arg.ID,
+		arg.HouseholdID,
+	)
+	return err
+}
+
+const setMemberRole = `-- name: SetMemberRole :exec
+UPDATE household.members SET role = $1
+WHERE id = $2 AND household_id = $3 AND removed_at IS NULL
+`
+
+type SetMemberRoleParams struct {
+	Role        string
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+}
+
+func (q *Queries) SetMemberRole(ctx context.Context, arg SetMemberRoleParams) error {
+	_, err := q.db.Exec(ctx, setMemberRole, arg.Role, arg.ID, arg.HouseholdID)
+	return err
+}
+
+const updateHousehold = `-- name: UpdateHousehold :exec
+UPDATE household.households
+SET name = coalesce($1, name),
+    timezone = coalesce($2, timezone),
+    updated_at = $3
+WHERE id = $4
+`
+
+type UpdateHouseholdParams struct {
+	Name      pgtype.Text
+	Timezone  pgtype.Text
+	UpdatedAt pgtype.Timestamptz
+	ID        uuid.UUID
+}
+
+func (q *Queries) UpdateHousehold(ctx context.Context, arg UpdateHouseholdParams) error {
+	_, err := q.db.Exec(ctx, updateHousehold,
+		arg.Name,
+		arg.Timezone,
+		arg.UpdatedAt,
+		arg.ID,
+	)
+	return err
 }
