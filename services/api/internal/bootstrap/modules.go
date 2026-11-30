@@ -46,7 +46,7 @@ func (a *App) buildModules() error {
 	if err != nil {
 		return err
 	}
-	led := ledger.New(ledger.Deps{UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Members: house.Resolver()})
+	led := ledger.New(ledger.Deps{UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Members: house.Resolver(), Users: ident.Directory()})
 	a.modules = []module{ident, house, led, notif}
 	for _, m := range a.modules {
 		m.Subscribe(a.Bus)

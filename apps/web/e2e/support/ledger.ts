@@ -23,3 +23,17 @@ export async function expectDefaultCategories(page: Page) {
     await expect(active.nth(i)).toContainText('Bawaan');
   }
 }
+
+/** A date in Asia/Jakarta (the households of the tests), `days` from today. */
+export function jakartaDate(days = 0): string {
+  const d = new Date(Date.now() + days * 86_400_000);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+
+/** Opens S-06 with "+ Catat" from the current page. */
+export async function openEntry(page: Page) {
+  await page.getByRole('button', { name: '+ Catat' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Catat pengeluaran' });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}

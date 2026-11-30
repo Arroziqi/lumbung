@@ -10,6 +10,7 @@ import { Button } from '@/shared/ui/button';
 import { LogoMark } from '@/shared/ui/logo';
 import { Notice } from '@/shared/ui/notice';
 import { SessionGate, useLogout, type User } from '@/features/identity';
+import { RecordExpenseButton } from '@/features/ledger';
 import { useHousehold, type Household } from '../api/households';
 
 interface ShellProps {
@@ -80,6 +81,7 @@ function Shell({ householdId, back, children, me }: ShellProps & { me: User }) {
             <Link className={navLink} href={overview} aria-current={path === overview ? 'page' : undefined}>{t('overview.title')}</Link>
             <Link className={navLink} href={settings} aria-current={path.startsWith(settings) ? 'page' : undefined}>{t('settings.title')}</Link>
           </nav>
+          {hh.data ? <RecordExpenseButton householdId={hh.data.id} timeZone={hh.data.timezone} /> : null}
           <Button variant="ghost" size="sm" onClick={() => logout.mutate()} disabled={logout.isPending}>{t('logout')}</Button>
         </div>
       </header>

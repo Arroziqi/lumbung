@@ -21,3 +21,37 @@ type LedgerCategory struct {
 	UpdatedAt   pgtype.Timestamptz
 	ArchivedAt  pgtype.Timestamptz
 }
+
+type LedgerTransaction struct {
+	ID              uuid.UUID
+	HouseholdID     uuid.UUID
+	CategoryID      uuid.UUID
+	Type            string
+	Source          string
+	Description     pgtype.Text
+	TransactionDate pgtype.Date
+	Notes           pgtype.Text
+	TotalAmount     int64
+	ItemCount       int16
+	Version         int32
+	CreatedBy       uuid.UUID
+	UpdatedBy       uuid.UUID
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	DeletedAt       pgtype.Timestamptz
+	DeletedBy       pgtype.UUID
+}
+
+type LedgerTransactionItem struct {
+	ID            uuid.UUID
+	TransactionID uuid.UUID
+	HouseholdID   uuid.UUID
+	Position      int16
+	Name          string
+	Quantity      pgtype.Numeric
+	Unit          string
+	PriceBasis    string
+	UnitPrice     int64
+	Subtotal      int64
+	CreatedAt     pgtype.Timestamptz
+}

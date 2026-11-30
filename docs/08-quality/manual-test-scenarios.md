@@ -178,6 +178,25 @@ Mailpit must run (§0 step 2); emails appear at <http://localhost:8025>.
 Households created before M2 have no default categories (database schema §5); use a new
 household for MT-LG-01.
 
+### 3.2 Record an expense (US-009, US-010)
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-LG-10 | On **Ringkasan** press **+ Catat**. | The form opens over the page (bottom sheet on a phone): *Nama barang*, *Harga*, *Kategori* (last used, else the first), *Tanggal* (today). "Jumlah & satuan" and "Keterangan & catatan" are collapsed (AC-009-6). |
+| MT-LG-11 | Type `Teh`, price `10k`. Pick tomorrow as date, **Simpan**. | Under the price "= Rp10.000"; footer Total Rp10.000. Saving shows "Tanggal tidak boleh di masa depan" (AC-009-3). |
+| MT-LG-12 | Set today, **Simpan**. | Toast "Tersimpan · Rp10.000"; the sheet closes, the page behind stays (AC-009-1). |
+| MT-LG-13 | **+ Catat** again. | The category is the one used last. |
+| MT-LG-14 | Receipt: Ayam `24.000` with *Jumlah & satuan* 0,5 kg, *Total*; **+ Tambah item lain** Telur `28000` 1 kg *Harga per satuan*; Teh `10rb`; Minyak `18k` 1 liter per satuan. | Footer "Total · 4 item" Rp80.000, updated while typing (AC-010-1, AC-010-6). |
+| MT-LG-15 | Add a 5th item, then **Hapus item 5**. **Simpan**. | 4 items saved, Rp80.000 (AC-010-2). |
+| MT-LG-16 | Optional, with `psql lumbung_dev`: `SELECT name, quantity, unit_price, subtotal FROM ledger.transaction_items ORDER BY created_at DESC, position LIMIT 4;` | Ayam 0.500, unit price 48000, subtotal 24000 (BR-002). |
+| MT-LG-17 | Item with price `abc`, or quantity `0`; or remove the name. | "Harga belum valid…", "Jumlah harus lebih dari 0…", "Wajib diisi." on that item; nothing saved (AC-010-5). |
+| MT-LG-18 | Archive the category selected in the form in another tab, then save. | "Kategori ini sudah diarsipkan. Pilih kategori lain." (SRS-CAT-004). |
+| MT-LG-19 | As a member (Budi) record an expense. | Saved; members record too (SRS §4). |
+
+Not yet: the transaction list, detail, edit and delete (next M2 PR), and the "Batalkan"
+action in the toast (needs delete); name and price suggestions (last M2 PR); the
+overview week card (M4).
+
 ### Run log
 
 | Date | Tester | Result | Notes |

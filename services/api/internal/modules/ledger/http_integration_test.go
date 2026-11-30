@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -30,10 +31,12 @@ import (
 )
 
 type env struct {
-	t      *testing.T
-	h      *httptest.Server
-	pool   *pgxpool.Pool
-	tokens *auth.Tokens
+	t        *testing.T
+	h        *httptest.Server
+	pool     *pgxpool.Pool
+	tokens   *auth.Tokens
+	mu       sync.Mutex
+	recorded []ledger.TransactionRecorded
 }
 
 // newEnv wires identity, household and ledger as bootstrap does, including the
@@ -51,8 +54,17 @@ func newEnv(t *testing.T) *env {
 	clk := clock.System{}
 	ident := identity.New(identity.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Limiter: ratelimit.New(clk)})
 	house := household.New(household.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Users: ident.Directory(), Limiter: ratelimit.New(clk), WebBaseURL: "http://web.test"})
-	led := ledger.New(ledger.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver()})
+	led := ledger.New(ledger.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), Users: ident.Directory()})
 	bus.Subscribe(household.HouseholdCreated{}.EventName(), "ledger.SeedDefaultCategories", events.SyncInTx, led.SeedDefaultCategories())
+	bus.Subscribe(ledger.TransactionRecorded{}.EventName(), "test.capture", events.AfterCommit, func(ctx context.Context, ev events.Event) error {
+		if database.InTx(ctx) {
+			t.Error("TransactionRecorded must be delivered after commit")
+		}
+		e.mu.Lock()
+		e.recorded = append(e.recorded, ev.(ledger.TransactionRecorded))
+		e.mu.Unlock()
+		return nil
+	})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	e.h = httptest.NewServer(httpserver.NewRouter(log, 10*time.Second, pool, func(r chi.Router) {
 		house.Routes(r)
@@ -227,6 +239,9 @@ func TestLedger_AuthorizationMatrix(t *testing.T) {
 		{"non-member archives", w.xTok, "DELETE", base + "/" + first, nil, 404, "not_found"},
 		{"anonymous archives", "", "DELETE", base + "/" + first, nil, 401, "unauthenticated"},
 		{"owner archives unknown", w.ownerTok, "DELETE", base + "/" + unknown, nil, 404, "not_found"},
+		{"member records (SRS §4)", w.memberTok, "POST", "/households/" + w.hid + "/transactions", quick(first, today()), 201, ""},
+		{"non-member records", w.xTok, "POST", "/households/" + w.hid + "/transactions", quick(first, today()), 404, "not_found"},
+		{"anonymous records", "", "POST", "/households/" + w.hid + "/transactions", quick(first, today()), 401, "unauthenticated"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.who, func(t *testing.T) { status(t, e.do(tt.method, tt.path, tt.token, tt.body), tt.want, tt.code) })
@@ -238,6 +253,119 @@ func TestLedger_AuthorizationMatrix(t *testing.T) {
 	status(t, e.do("PATCH", base+"/"+foreign, w.ownerTok, map[string]any{"name": "Curian"}), 404, "not_found")
 }
 
+func today() string {
+	jkt, _ := time.LoadLocation("Asia/Jakarta")
+	return time.Now().In(jkt).Format(time.DateOnly)
+}
+
+func quick(categoryID, date string) map[string]any {
+	return map[string]any{"category_id": categoryID, "transaction_date": date, "items": []any{map[string]any{"name": "Teh", "quantity": "1", "line_total": 10000}}}
+}
+
+type item struct {
+	Name, Quantity, Unit string
+	PriceBasis           string `json:"price_basis"`
+	UnitPrice            int64  `json:"unit_price"`
+	Subtotal             int64
+	Position             int
+}
+
+type transaction struct {
+	ID              string
+	TotalAmount     int64  `json:"total_amount"`
+	TransactionDate string `json:"transaction_date"`
+	Items           []item
+	Version         int
+	CanModify       bool `json:"can_modify"`
+	Category        struct{ ID, Name string }
+	CreatedBy       struct {
+		FullName string `json:"full_name"`
+	} `json:"created_by"`
+}
+
+// US-009 and US-010 end to end (AC-009-1, 009-3, 010-1, 010-3, 010-4, 010-5),
+// SRS-TRX-001..006, 012, 013, SRS-CAT-004, BR-001, BR-002.
+func TestLedger_RecordTransaction(t *testing.T) {
+	w := newWorld(t)
+	e, base := w.e, "/households/"+w.hid+"/transactions"
+	cats := decode[struct{ Data []category }](t, e.do("GET", "/households/"+w.hid+"/categories", w.ownerTok, nil)).Data
+	makan, dapur := cats[0].ID, cats[1].ID
+
+	rec := e.do("POST", base, w.ownerTok, quick(makan, today()))
+	status(t, rec, 201, "")
+	q := decode[transaction](t, rec)
+	if q.TotalAmount != 10000 || len(q.Items) != 1 || q.Items[0].Unit != "pcs" || q.Items[0].PriceBasis != "total" || q.Category.Name != "Makan & Minum" ||
+		q.CreatedBy.FullName != "Ani Lestari" || !q.CanModify || q.Version != 1 || q.TransactionDate != today() {
+		t.Fatalf("quick = %+v (AC-009-1)", q)
+	}
+	if !strings.HasSuffix(rec.Header().Get("Location"), "/transactions/"+q.ID) {
+		t.Fatalf("Location = %q", rec.Header().Get("Location"))
+	}
+
+	// AC-010-1 and AC-010-4: the receipt; a client total is ignored.
+	receipt := map[string]any{
+		"category_id": dapur, "transaction_date": today(), "description": "Belanja pasar", "total_amount": 1,
+		"items": []any{
+			map[string]any{"name": "Ayam", "quantity": "0.5", "unit": "kg", "line_total": 24000, "subtotal": 1},
+			map[string]any{"name": "Telur", "quantity": "1", "unit": "kg", "unit_price": 28000},
+			map[string]any{"name": "Teh", "quantity": "1", "unit": "pcs", "unit_price": 10000},
+			map[string]any{"name": "Minyak", "quantity": "1", "unit": "liter", "unit_price": 18000},
+		},
+	}
+	r2 := decode[transaction](t, e.do("POST", base, w.memberTok, receipt))
+	if r2.TotalAmount != 80000 || len(r2.Items) != 4 || r2.Items[0].UnitPrice != 48000 || r2.Items[0].Subtotal != 24000 || r2.Items[0].Quantity != "0.5" || r2.Items[3].Position != 4 || !r2.CanModify {
+		t.Fatalf("receipt = %+v", r2)
+	}
+	var total int64
+	var count int
+	var qty, createdBy, source, typ string
+	if err := e.pool.QueryRow(context.Background(), `SELECT t.total_amount, t.item_count, i.quantity::text, t.created_by::text, t.source, t.type
+		FROM ledger.transactions t JOIN ledger.transaction_items i ON i.transaction_id = t.id AND i.position = 1 WHERE t.id = $1`, r2.ID).
+		Scan(&total, &count, &qty, &createdBy, &source, &typ); err != nil || total != 80000 || count != 4 || qty != "0.500" || source != "web" || typ != "expense" {
+		t.Fatalf("row = %d %d %s %s %s, %v (SRS-TRX-012)", total, count, qty, source, typ, err)
+	}
+
+	// Validation (AC-009-3, AC-010-3, AC-010-5) and category rules.
+	tomorrow := time.Now().Add(48 * time.Hour).Format(time.DateOnly)
+	for name, body := range map[string]map[string]any{
+		"future date": quick(makan, tomorrow),
+		"no items":    {"category_id": makan, "transaction_date": today(), "items": []any{}},
+		"bad item":    {"category_id": makan, "transaction_date": today(), "items": []any{map[string]any{"name": "Teh", "quantity": "0", "unit_price": -1}}},
+		"both prices": {"category_id": makan, "transaction_date": today(), "items": []any{map[string]any{"name": "Teh", "quantity": "1", "unit_price": 1, "line_total": 1}}},
+		"foreign cat": quick(ids.New().String(), today()),
+	} {
+		rec := e.do("POST", base, w.ownerTok, body)
+		if rec.Code != 422 {
+			t.Errorf("%s: %d %s", name, rec.Code, rec.Body.String())
+		}
+	}
+	bad := e.do("POST", base, w.ownerTok, map[string]any{"category_id": makan, "transaction_date": tomorrow, "items": []any{map[string]any{"name": "Teh", "quantity": "0", "unit_price": -1}}}).Body.String()
+	for _, want := range []string{`"field":"transaction_date","code":"date_in_future"`, `"field":"items[0].quantity","code":"must_be_positive"`, `"field":"items[0].unit_price","code":"out_of_range"`} {
+		if !strings.Contains(bad, want) {
+			t.Errorf("errors miss %s: %s", want, bad)
+		}
+	}
+	status(t, e.do("DELETE", "/households/"+w.hid+"/categories/"+cats[6].ID, w.ownerTok, nil), 204, "")
+	status(t, e.do("POST", base, w.ownerTok, quick(cats[6].ID, today())), 409, "category_archived") // SRS-CAT-004
+
+	e.mu.Lock()
+	n := len(e.recorded)
+	last := e.recorded[n-1]
+	e.mu.Unlock()
+	if n != 2 || last.TotalAmount != 80000 || last.TransactionID.String() != r2.ID || last.Date.String() != today() {
+		t.Fatalf("events = %d, last %+v (SRS-TRX-013)", n, last)
+	}
+
+	// The deferred trigger rejects a header whose total does not match its items.
+	_, err := e.pool.Exec(context.Background(), `UPDATE ledger.transactions SET total_amount = total_amount + 1 WHERE id = $1`, r2.ID)
+	if err != nil {
+		t.Fatal(err) // the trigger is on items; header-only changes are the app's job
+	}
+	if _, err := e.pool.Exec(context.Background(), `UPDATE ledger.transaction_items SET name = name WHERE transaction_id = $1 AND position = 1`, r2.ID); err == nil || !strings.Contains(err.Error(), "totals mismatch") {
+		t.Fatalf("trigger: %v", err)
+	}
+}
+
 func TestLedger_ContractCoverage(t *testing.T) {
 	if os.Getenv("TEST_DATABASE_URL") == "" {
 		t.Skip("TEST_DATABASE_URL not set; the subtests that cover the operations skip too")
@@ -245,7 +373,8 @@ func TestLedger_ContractCoverage(t *testing.T) {
 	t.Run("defaults", TestLedger_DefaultCategories)
 	t.Run("categories", TestLedger_Categories)
 	t.Run("matrix", TestLedger_AuthorizationMatrix)
-	for _, op := range []string{"listCategories", "createCategory", "updateCategory", "archiveCategory"} {
+	t.Run("record", TestLedger_RecordTransaction)
+	for _, op := range []string{"listCategories", "createCategory", "updateCategory", "archiveCategory", "recordTransaction"} {
 		if !contracttest.Covered(op) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}

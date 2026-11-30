@@ -69,6 +69,46 @@ func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) 
 	return err
 }
 
+const getCategoryForShare = `-- name: GetCategoryForShare :one
+SELECT id, household_id, name, icon, color, sort_order, is_default, archived_at
+FROM ledger.categories
+WHERE id = $1 AND household_id = $2
+FOR SHARE
+`
+
+type GetCategoryForShareParams struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+}
+
+type GetCategoryForShareRow struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+	Name        string
+	Icon        pgtype.Text
+	Color       pgtype.Text
+	SortOrder   int16
+	IsDefault   bool
+	ArchivedAt  pgtype.Timestamptz
+}
+
+// Locks the category against a concurrent archive while a transaction uses it (SRS-CAT-004).
+func (q *Queries) GetCategoryForShare(ctx context.Context, arg GetCategoryForShareParams) (GetCategoryForShareRow, error) {
+	row := q.db.QueryRow(ctx, getCategoryForShare, arg.ID, arg.HouseholdID)
+	var i GetCategoryForShareRow
+	err := row.Scan(
+		&i.ID,
+		&i.HouseholdID,
+		&i.Name,
+		&i.Icon,
+		&i.Color,
+		&i.SortOrder,
+		&i.IsDefault,
+		&i.ArchivedAt,
+	)
+	return i, err
+}
+
 const getCategoryForUpdate = `-- name: GetCategoryForUpdate :one
 SELECT id, household_id, name, icon, color, sort_order, is_default, archived_at
 FROM ledger.categories
@@ -106,6 +146,78 @@ func (q *Queries) GetCategoryForUpdate(ctx context.Context, arg GetCategoryForUp
 		&i.ArchivedAt,
 	)
 	return i, err
+}
+
+const insertItem = `-- name: InsertItem :exec
+INSERT INTO ledger.transaction_items (id, transaction_id, household_id, position, name, quantity, unit, price_basis, unit_price, subtotal, created_at)
+VALUES ($1, $2, $3, $4, $5, ($6::text)::numeric, $7, $8, $9, $10, $11)
+`
+
+type InsertItemParams struct {
+	ID            uuid.UUID
+	TransactionID uuid.UUID
+	HouseholdID   uuid.UUID
+	Position      int16
+	Name          string
+	Quantity      string
+	Unit          string
+	PriceBasis    string
+	UnitPrice     int64
+	Subtotal      int64
+	CreatedAt     pgtype.Timestamptz
+}
+
+func (q *Queries) InsertItem(ctx context.Context, arg InsertItemParams) error {
+	_, err := q.db.Exec(ctx, insertItem,
+		arg.ID,
+		arg.TransactionID,
+		arg.HouseholdID,
+		arg.Position,
+		arg.Name,
+		arg.Quantity,
+		arg.Unit,
+		arg.PriceBasis,
+		arg.UnitPrice,
+		arg.Subtotal,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const insertTransaction = `-- name: InsertTransaction :exec
+INSERT INTO ledger.transactions (id, household_id, category_id, type, source, description, transaction_date, notes,
+    total_amount, item_count, version, created_by, updated_by, created_at, updated_at)
+VALUES ($1, $2, $3, 'expense', 'web', $4, $5, $6,
+    $7, $8, 1, $9, $9, $10, $10)
+`
+
+type InsertTransactionParams struct {
+	ID              uuid.UUID
+	HouseholdID     uuid.UUID
+	CategoryID      uuid.UUID
+	Description     pgtype.Text
+	TransactionDate pgtype.Date
+	Notes           pgtype.Text
+	TotalAmount     int64
+	ItemCount       int16
+	CreatedBy       uuid.UUID
+	CreatedAt       pgtype.Timestamptz
+}
+
+func (q *Queries) InsertTransaction(ctx context.Context, arg InsertTransactionParams) error {
+	_, err := q.db.Exec(ctx, insertTransaction,
+		arg.ID,
+		arg.HouseholdID,
+		arg.CategoryID,
+		arg.Description,
+		arg.TransactionDate,
+		arg.Notes,
+		arg.TotalAmount,
+		arg.ItemCount,
+		arg.CreatedBy,
+		arg.CreatedAt,
+	)
+	return err
 }
 
 const listCategories = `-- name: ListCategories :many
