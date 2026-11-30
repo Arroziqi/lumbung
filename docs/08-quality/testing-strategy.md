@@ -2,7 +2,7 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.2.1
+version: 1.2.2
 owner: Tech Lead
 last_updated: 2026-11-30
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
@@ -79,12 +79,14 @@ A journey runs once the milestone that builds it lands (ADR-0020 §5). Status
 | -- | ------ | ------------- |
 | E2E-01 | identity and household parts run (register → onboarding → create household → overview, reload keeps the session, log out, log in back to the household) | M2 default categories |
 | E2E-02, E2E-03 | not yet | M2 ledger (E2E-02 also M4 overview) |
-| E2E-06, E2E-07, E2E-08 | not yet | M1 invitations and roles |
+| E2E-06, E2E-08 | run in full (one test: invite by link, register through the link, join; member sees no owner actions, API 403) | — |
+| E2E-07 | not yet | M1 email invitations |
 | E2E-04, E2E-05 | not yet | M2, M3 |
 | E2E-09 | runs in full | — |
 
 Code: `apps/web/e2e/` (one spec per journey group; helpers in `e2e/support/`). Test
-names start with the E2E ID.
+names start with the E2E ID. Specs import `test` from `e2e/support/test.ts`, which gives
+each test its own client IP for the per-IP rate limits (ADR-0021).
 
 ## 7. Test data
 
