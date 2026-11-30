@@ -31,9 +31,9 @@ ADRs (process: ADR-0001, template: `0000-template.md`, skill: `architecture-deci
 | [0015](0015-amend-constitution-product-name.md) | Amend constitution: product name Lumbung | Accepted |
 | [0016](0016-profile-photo-storage.md) | Profile photos stored as small images in PostgreSQL | Accepted |
 | [0017](0017-native-local-environment.md) | Native local environment; integration tests on real PostgreSQL without Docker | Accepted |
-| [0018](0018-ci-pipeline-and-release-artifacts.md) | CI pipeline, quality tooling, and the API container image | Accepted (rule 7 amended by ADR-0019; workflow table amended by ADR-0020 if accepted) |
+| [0018](0018-ci-pipeline-and-release-artifacts.md) | CI pipeline, quality tooling, and the API container image | Accepted (rule 7 amended by ADR-0019; workflow table amended by ADR-0020) |
 | [0019](0019-render-service-configured-manually.md) | Amend ADR-0018 — Render service configured in the dashboard, not by Blueprint | Accepted |
-| [0020](0020-e2e-smoke-workflow.md) | Amend ADR-0018 and ADR-0017 — E2E smoke workflow with Playwright and Mailpit | Proposed |
+| [0020](0020-e2e-smoke-workflow.md) | Amend ADR-0018 and ADR-0017 — E2E smoke workflow with Playwright and Mailpit | Accepted |
 
-ADR-0001..0013 were accepted by the Product Owner on 2026-11-25; ADR-0014 on the same day (choice of design approach); ADR-0017, ADR-0018 and ADR-0019 on 2026-11-29. New ADRs start as `Proposed`. An Accepted ADR can be superseded
+ADR-0001..0013 were accepted by the Product Owner on 2026-11-25; ADR-0014 on the same day (choice of design approach); ADR-0017, ADR-0018 and ADR-0019 on 2026-11-29; ADR-0020 on 2026-11-30. New ADRs start as `Proposed`. An Accepted ADR can be superseded
 by a new ADR, never edited in meaning.

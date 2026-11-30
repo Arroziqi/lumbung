@@ -1,7 +1,7 @@
 ---
 id: ADR-0020
 title: Amend ADR-0018 and ADR-0017 — E2E smoke workflow with Playwright and Mailpit
-status: Proposed
+status: Accepted
 date: 2026-11-30
 deciders: [Product Owner, Tech Lead]
 ---
