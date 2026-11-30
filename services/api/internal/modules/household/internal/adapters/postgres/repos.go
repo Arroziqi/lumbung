@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"lumbung/services/api/internal/kernel/actor"
@@ -38,9 +39,14 @@ func (r *Households) Create(ctx context.Context, h domain.Household) error {
 	return r.q(ctx).CreateHousehold(ctx, sqlc.CreateHouseholdParams{ID: h.ID, Name: h.Name, Timezone: h.Timezone, CreatedBy: h.CreatedBy, CreatedAt: ts(h.CreatedAt)})
 }
 
-// AddMember stores an active membership.
+// AddMember stores an active membership; a second active one is ErrAlreadyMember.
 func (r *Households) AddMember(ctx context.Context, m app.NewMember) error {
-	return r.q(ctx).AddMember(ctx, sqlc.AddMemberParams{ID: m.ID, HouseholdID: m.HouseholdID, UserID: m.UserID, Role: string(m.Role), JoinedAt: ts(m.JoinedAt)})
+	err := r.q(ctx).AddMember(ctx, sqlc.AddMemberParams{ID: m.ID, HouseholdID: m.HouseholdID, UserID: m.UserID, Role: string(m.Role), JoinedAt: ts(m.JoinedAt)})
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "uq_members_active" {
+		return app.ErrAlreadyMember
+	}
+	return err
 }
 
 // ForMember returns the household for an active member (uses uq_members_active).
@@ -137,4 +143,105 @@ func (r *Households) Members(ctx context.Context, householdID ids.ID) ([]domain.
 		out = append(out, member(x.ID, x.HouseholdID, x.UserID, x.Role, x.JoinedAt))
 	}
 	return out, nil
+}
+
+// Invitations implements app.InvitationRepo.
+type Invitations struct{ *Households }
+
+// Invitations returns the invitation repository.
+func (r *Households) Invitations() *Invitations { return &Invitations{r} }
+
+func textPtr(t pgtype.Text) *string {
+	if !t.Valid {
+		return nil
+	}
+	v := t.String
+	return &v
+}
+
+func tsPtr(t pgtype.Timestamptz) *time.Time {
+	if !t.Valid {
+		return nil
+	}
+	v := t.Time.UTC()
+	return &v
+}
+
+func invitation(id, hid ids.ID, kind string, email pgtype.Text, role, status string, by ids.ID, expires, sent, created pgtype.Timestamptz) domain.Invitation {
+	return domain.Invitation{
+		ID: id, HouseholdID: hid, Kind: kind, Email: textPtr(email), Role: actor.Role(role), Status: status, InvitedBy: by,
+		ExpiresAt: expires.Time.UTC(), LastSentAt: tsPtr(sent), CreatedAt: created.Time.UTC(),
+	}
+}
+
+// Create stores an invitation with its token hash.
+func (r *Invitations) Create(ctx context.Context, n app.NewInvitation) error {
+	return r.q(ctx).CreateInvitation(ctx, sqlc.CreateInvitationParams{
+		ID: n.ID, HouseholdID: n.HouseholdID, Kind: n.Kind, Email: text(n.Email), Role: string(n.Role), TokenHash: n.TokenHash,
+		InvitedBy: n.InvitedBy, ExpiresAt: ts(n.ExpiresAt), CreatedAt: ts(n.CreatedAt),
+	})
+}
+
+// List returns a household's invitations, newest first (uses ix_invitations_household).
+func (r *Invitations) List(ctx context.Context, householdID ids.ID) ([]domain.Invitation, error) {
+	rows, err := r.q(ctx).ListInvitations(ctx, householdID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Invitation, 0, len(rows))
+	for _, x := range rows {
+		out = append(out, invitation(x.ID, x.HouseholdID, x.Kind, x.Email, x.Role, x.Status, x.InvitedBy, x.ExpiresAt, x.LastSentAt, x.CreatedAt))
+	}
+	return out, nil
+}
+
+// ForUpdate locks one invitation of the household.
+func (r *Invitations) ForUpdate(ctx context.Context, householdID, invitationID ids.ID) (domain.Invitation, error) {
+	x, err := r.q(ctx).GetInvitationForUpdate(ctx, sqlc.GetInvitationForUpdateParams{ID: invitationID, HouseholdID: householdID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Invitation{}, app.ErrNotFound
+	}
+	if err != nil {
+		return domain.Invitation{}, err
+	}
+	return invitation(x.ID, x.HouseholdID, x.Kind, x.Email, x.Role, x.Status, x.InvitedBy, x.ExpiresAt, x.LastSentAt, x.CreatedAt), nil
+}
+
+// ByTokenHash returns the invitation and its household's name (uses uq_invitations_token).
+func (r *Invitations) ByTokenHash(ctx context.Context, tokenHash string) (domain.Invitation, string, error) {
+	x, err := r.q(ctx).GetInvitationByTokenHash(ctx, tokenHash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Invitation{}, "", app.ErrNotFound
+	}
+	if err != nil {
+		return domain.Invitation{}, "", err
+	}
+	return invitation(x.ID, x.HouseholdID, x.Kind, x.Email, x.Role, x.Status, x.InvitedBy, x.ExpiresAt, x.LastSentAt, x.CreatedAt), x.HouseholdName, nil
+}
+
+// ByTokenHashForUpdate locks the invitation with this token.
+func (r *Invitations) ByTokenHashForUpdate(ctx context.Context, tokenHash string) (domain.Invitation, error) {
+	x, err := r.q(ctx).GetInvitationByTokenHashForUpdate(ctx, tokenHash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Invitation{}, app.ErrNotFound
+	}
+	if err != nil {
+		return domain.Invitation{}, err
+	}
+	return invitation(x.ID, x.HouseholdID, x.Kind, x.Email, x.Role, x.Status, x.InvitedBy, x.ExpiresAt, x.LastSentAt, x.CreatedAt), nil
+}
+
+// Revoke marks a pending invitation revoked.
+func (r *Invitations) Revoke(ctx context.Context, householdID, invitationID ids.ID, now time.Time) error {
+	return r.q(ctx).RevokeInvitation(ctx, sqlc.RevokeInvitationParams{ID: invitationID, HouseholdID: householdID, RevokedAt: ts(now)})
+}
+
+// MarkAccepted marks a pending invitation used by userID.
+func (r *Invitations) MarkAccepted(ctx context.Context, invitationID, userID ids.ID, now time.Time) error {
+	return r.q(ctx).AcceptInvitation(ctx, sqlc.AcceptInvitationParams{ID: invitationID, AcceptedBy: pgtype.UUID{Bytes: userID, Valid: true}, AcceptedAt: ts(now)})
+}
+
+// IsActiveMember reports an active membership (uses uq_members_active).
+func (r *Invitations) IsActiveMember(ctx context.Context, householdID, userID ids.ID) (bool, error) {
+	return r.q(ctx).IsActiveMember(ctx, sqlc.IsActiveMemberParams{HouseholdID: householdID, UserID: userID})
 }

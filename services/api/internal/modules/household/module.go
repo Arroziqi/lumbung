@@ -4,11 +4,14 @@ package household
 
 import (
 	"context"
+	"crypto/rand"
 	"embed"
+	"encoding/base64"
 	"io/fs"
 
 	"github.com/go-chi/chi/v5"
 
+	"lumbung/services/api/internal/kernel/actor"
 	"lumbung/services/api/internal/kernel/ids"
 	"lumbung/services/api/internal/modules/household/internal/adapters/http"
 	"lumbung/services/api/internal/modules/household/internal/adapters/postgres"
@@ -18,6 +21,7 @@ import (
 	"lumbung/services/api/internal/platform/clock"
 	"lumbung/services/api/internal/platform/database"
 	"lumbung/services/api/internal/platform/events"
+	"lumbung/services/api/internal/platform/ratelimit"
 )
 
 //go:embed migrations/*.sql
@@ -31,7 +35,11 @@ type Deps struct {
 	Clock  clock.Clock
 	Tokens *auth.Tokens
 	// Users is identity's public user lookup (names and emails of members).
-	Users identity.UserDirectory
+	Users   identity.UserDirectory
+	Limiter *ratelimit.Limiter
+	// WebBaseURL builds invitation links ({WEB_BASE_URL}/invite#t=<token>).
+	WebBaseURL       string
+	TrustedProxyHops int
 }
 
 // Module wires the module's use cases and adapters.
@@ -42,13 +50,20 @@ type Module struct {
 
 // New constructs the module.
 func New(d Deps) *Module {
-	core := &app.Deps{UoW: d.UoW, Households: postgres.New(d.UoW), Events: busPublisher{d.Bus}, Users: users{d.Users}, Clock: d.Clock}
+	repo := postgres.New(d.UoW)
+	core := &app.Deps{
+		UoW: d.UoW, Households: repo, Invitations: repo.Invitations(), Events: busPublisher{d.Bus}, Users: users{d.Users},
+		Clock: d.Clock, Limiter: d.Limiter, NewToken: newToken, WebBaseURL: d.WebBaseURL,
+	}
 	res := resolver{app.ResolveMembership{Deps: core}}
 	h := &http.Handlers{
 		Create: app.CreateHousehold{Deps: core}, ListMine: app.ListMyHouseholds{Deps: core}, Get: app.GetHousehold{Deps: core},
 		Update: app.UpdateHousehold{Deps: core}, Members: app.ListMembers{Deps: core},
 		ChangeRole: app.ChangeMemberRole{Deps: core}, Remove: app.RemoveMember{Deps: core},
-		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(res),
+		CreateInvitation: app.CreateInvitation{Deps: core}, ListInvitations: app.ListInvitations{Deps: core},
+		RevokeInvitation: app.RevokeInvitation{Deps: core}, Preview: app.PreviewInvitation{Deps: core}, Accept: app.AcceptInvitation{Deps: core},
+		TrustedProxyHops: d.TrustedProxyHops,
+		RequireAuth:      auth.Require(d.Tokens), RequireMember: auth.RequireMember(res),
 	}
 	return &Module{http: h, resolver: res}
 }
@@ -74,6 +89,19 @@ type busPublisher struct{ bus *events.Bus }
 
 func (p busPublisher) HouseholdCreated(ctx context.Context, e app.Created) error {
 	return p.bus.Publish(ctx, HouseholdCreated{HouseholdID: e.HouseholdID, CreatedBy: e.CreatedBy, Timezone: e.Timezone})
+}
+
+func (p busPublisher) MemberJoined(ctx context.Context, householdID, userID ids.ID, role actor.Role) error {
+	return p.bus.Publish(ctx, MemberJoined{HouseholdID: householdID, UserID: userID, Role: string(role)})
+}
+
+// newToken returns 32 random bytes as base64url (SRS-HH-007).
+func newToken() string {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		panic(err) // the system random source failed
+	}
+	return base64.RawURLEncoding.EncodeToString(b)
 }
 
 func (p busPublisher) MemberRemoved(ctx context.Context, householdID, userID ids.ID) error {

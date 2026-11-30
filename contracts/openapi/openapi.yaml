@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.4.2
+  version: 1.4.3
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -392,8 +392,10 @@ paths:
                   data:
                     type: array
                     items: { $ref: '#/components/schemas/Invitation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
     post:
       tags: [household]
       operationId: createInvitation
@@ -409,6 +411,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/InvitationCreated' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -424,6 +427,7 @@ paths:
       summary: Revoke a pending invitation (owner)
       responses:
         '204': { description: Revoked. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -451,6 +455,7 @@ paths:
       tags: [household]
       operationId: previewInvitation
       summary: Show household and inviter for a token without joining
+      description: Unknown, used, revoked and expired tokens all answer 400 `invitation_invalid` (BR-012). Rate limit 10/hour per IP.
       security: []
       requestBody:
         required: true
@@ -471,6 +476,7 @@ paths:
       tags: [household]
       operationId: acceptInvitation
       summary: Join the household of the invitation
+      description: Single use; the caller becomes `member`. `already_member` leaves the invitation usable. Rate limit 10/hour per IP.
       requestBody:
         required: true
         content:

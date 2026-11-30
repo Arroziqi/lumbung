@@ -62,7 +62,10 @@ func newEnv(t *testing.T) *env {
 	})
 	uow := database.NewUnitOfWork(pool)
 	ident := identity.New(identity.Deps{UoW: uow, Bus: bus, Clock: clock.System{}, Tokens: e.tokens, Limiter: ratelimit.New(clock.System{})})
-	m := household.New(household.Deps{UoW: uow, Bus: bus, Clock: clock.System{}, Tokens: e.tokens, Users: ident.Directory()})
+	m := household.New(household.Deps{
+		UoW: uow, Bus: bus, Clock: clock.System{}, Tokens: e.tokens, Users: ident.Directory(),
+		Limiter: ratelimit.New(clock.System{}), WebBaseURL: "http://web.test", TrustedProxyHops: 0,
+	})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	e.h = httptest.NewServer(httpserver.NewRouter(log, 10*time.Second, pool, m.Routes))
 	t.Cleanup(e.h.Close)
@@ -275,6 +278,22 @@ func TestHousehold_AuthorizationMatrix(t *testing.T) {
 		{"unknown member", w.aniTok, "PATCH", h + "/members/" + w.unknownMID, map[string]any{"role": "owner"}, 404, "not_found"},
 		{"malformed member id", w.aniTok, "PATCH", h + "/members/abc", map[string]any{"role": "owner"}, 404, "not_found"},
 
+		{"owner lists invitations", w.aniTok, "GET", h + "/invitations", nil, 200, ""},
+		{"member lists invitations", w.budiTok, "GET", h + "/invitations", nil, 403, "forbidden"},
+		{"non-member lists invitations", w.ciciTok, "GET", h + "/invitations", nil, 404, "not_found"},
+		{"anonymous lists invitations", "", "GET", h + "/invitations", nil, 401, "unauthenticated"},
+		{"owner bad status filter", w.aniTok, "GET", h + "/invitations?status=bogus", nil, 422, "validation_failed"},
+		{"member creates invitation (AC-004-4)", w.budiTok, "POST", h + "/invitations", map[string]any{}, 403, "forbidden"},
+		{"non-member creates invitation", w.ciciTok, "POST", h + "/invitations", map[string]any{}, 404, "not_found"},
+		{"anonymous creates invitation", "", "POST", h + "/invitations", map[string]any{}, 401, "unauthenticated"},
+		{"owner out-of-range expiry", w.aniTok, "POST", h + "/invitations", map[string]any{"expires_in_hours": 0}, 422, "validation_failed"},
+		{"member revokes", w.budiTok, "DELETE", h + "/invitations/" + w.unknownMID, nil, 403, "forbidden"},
+		{"non-member revokes", w.ciciTok, "DELETE", h + "/invitations/" + w.unknownMID, nil, 404, "not_found"},
+		{"anonymous revokes", "", "DELETE", h + "/invitations/" + w.unknownMID, nil, 401, "unauthenticated"},
+		{"owner revokes unknown", w.aniTok, "DELETE", h + "/invitations/" + w.unknownMID, nil, 404, "not_found"},
+		{"anonymous accepts", "", "POST", "/invitations/accept", map[string]any{"token": strings.Repeat("a", 43)}, 401, "unauthenticated"},
+		{"anyone previews an unknown token", "", "POST", "/invitations/preview", map[string]any{"token": strings.Repeat("a", 43)}, 400, "invitation_invalid"},
+
 		{"only owner leaves", w.aniTok, "DELETE", h + "/members/" + w.aniMember, nil, 409, "last_owner"},
 		{"member removes the owner", w.budiTok, "DELETE", h + "/members/" + w.aniMember, nil, 403, "forbidden"},
 		{"non-member removes", w.ciciTok, "DELETE", h + "/members/" + w.budiMember, nil, 404, "not_found"},
@@ -381,6 +400,112 @@ func TestHousehold_LastOwnerConcurrency(t *testing.T) {
 	}
 }
 
+type invitationCreated struct {
+	ID, Kind, Status string
+	URL              string    `json:"invitation_url"`
+	Delivery         string    `json:"email_delivery"`
+	ExpiresAt        time.Time `json:"expires_at"`
+}
+
+func tokenOf(t *testing.T, url string) string {
+	t.Helper()
+	tok, ok := strings.CutPrefix(url, "http://web.test/invite#t=")
+	if !ok || len(tok) != 43 {
+		t.Fatalf("invitation_url = %q", url)
+	}
+	return tok
+}
+
+// US-004 and US-006 end to end (AC-004-1..3, AC-006-1..4), single use under concurrency.
+func TestHousehold_InviteByLink(t *testing.T) {
+	w := newWorld(t)
+	e := w.e
+	h := "/households/" + w.hid
+
+	rec := e.do("POST", h+"/invitations", w.aniTok, map[string]any{})
+	status(t, rec, 201, "")
+	if rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("the one-time link must not be cached")
+	}
+	inv := decode[invitationCreated](t, rec)
+	tok := tokenOf(t, inv.URL)
+	if inv.Kind != "link" || inv.Status != "pending" || inv.Delivery != "not_applicable" || time.Until(inv.ExpiresAt) < 71*time.Hour || time.Until(inv.ExpiresAt) > 73*time.Hour {
+		t.Fatalf("created = %+v", inv)
+	}
+	var stored string
+	if err := e.pool.QueryRow(context.Background(), `SELECT token_hash FROM household.invitations WHERE id = $1`, inv.ID).Scan(&stored); err != nil || strings.Contains(stored, tok) || len(stored) != 64 {
+		t.Fatalf("token_hash = %q, %v (SRS-HH-007)", stored, err)
+	}
+	status(t, e.do("POST", h+"/invitations", w.aniTok, map[string]any{"email": "budi@mail.test"}), 422, "validation_failed")
+
+	list := decode[struct{ Data []invitationCreated }](t, e.do("GET", h+"/invitations?status=pending", w.aniTok, nil)).Data
+	if len(list) != 1 || list[0].ID != inv.ID || list[0].URL != "" {
+		t.Fatalf("pending list = %+v (no link in lists)", list)
+	}
+
+	pv := e.do("POST", "/invitations/preview", "", map[string]any{"token": tok})
+	status(t, pv, 200, "")
+	if b := pv.Body.String(); !strings.Contains(b, `"household_name":"Keluarga Ani"`) || !strings.Contains(b, `"inviter_name":"Ani Lestari"`) {
+		t.Fatalf("preview = %s", b)
+	}
+	status(t, e.do("POST", "/invitations/preview", "", map[string]any{"token": "short"}), 400, "invitation_invalid")
+
+	status(t, e.do("POST", "/invitations/accept", w.budiTok, map[string]any{"token": tok}), 409, "already_member") // AC-006-4
+
+	// Two people race for the same link: exactly one joins (single use, AC-004-3).
+	_, dedeTok := e.named("Dede")
+	var wg sync.WaitGroup
+	codes := make([]int, 2)
+	for i, bearer := range []string{w.ciciTok, dedeTok} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			codes[i] = e.send("POST", "/invitations/accept", bearer, map[string]any{"token": tok}, false).Code
+		}()
+	}
+	wg.Wait()
+	if (codes[0] != 200 || codes[1] != 400) && (codes[0] != 400 || codes[1] != 200) {
+		t.Fatalf("concurrent accepts = %v; want one 200 and one 400", codes)
+	}
+	var members int
+	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM household.members WHERE household_id = $1 AND removed_at IS NULL`, w.hid).Scan(&members); err != nil || members != 3 {
+		t.Fatalf("members = %d, %v; want 3", members, err)
+	}
+
+	// A fresh link, accepted with a contract check (AC-006-2), then reused (AC-004-3).
+	inv2 := decode[invitationCreated](t, e.do("POST", h+"/invitations", w.aniTok, map[string]any{"expires_in_hours": 1}))
+	_, ekaTok := e.named("Eka")
+	acc := e.do("POST", "/invitations/accept", ekaTok, map[string]any{"token": tokenOf(t, inv2.URL)})
+	status(t, acc, 200, "")
+	if got := decode[hh](t, acc); got.ID != w.hid || got.MyRole != "member" {
+		t.Fatalf("accepted = %+v", got)
+	}
+	status(t, e.do("GET", h, ekaTok, nil), 200, "")
+	status(t, e.do("POST", "/invitations/preview", "", map[string]any{"token": tokenOf(t, inv2.URL)}), 400, "invitation_invalid")
+	status(t, e.do("DELETE", h+"/invitations/"+inv2.ID, w.aniTok, nil), 409, "invitation_not_pending")
+
+	// Revoke (AC-004-2).
+	inv3 := decode[invitationCreated](t, e.do("POST", h+"/invitations", w.aniTok, map[string]any{}))
+	status(t, e.do("DELETE", h+"/invitations/"+inv3.ID, w.aniTok, nil), 204, "")
+	_, fajarTok := e.named("Fajar")
+	status(t, e.do("POST", "/invitations/accept", fajarTok, map[string]any{"token": tokenOf(t, inv3.URL)}), 400, "invitation_invalid")
+
+	// Expired (AC-006-3): move the expiry into the past.
+	inv4 := decode[invitationCreated](t, e.do("POST", h+"/invitations", w.aniTok, map[string]any{}))
+	if _, err := e.pool.Exec(context.Background(), `UPDATE household.invitations SET expires_at = now() - interval '1 minute' WHERE id = $1`, inv4.ID); err != nil {
+		t.Fatal(err)
+	}
+	status(t, e.do("POST", "/invitations/accept", fajarTok, map[string]any{"token": tokenOf(t, inv4.URL)}), 400, "invitation_invalid")
+	all := decode[struct{ Data []invitationCreated }](t, e.do("GET", h+"/invitations", w.aniTok, nil)).Data
+	statuses := map[string]string{}
+	for _, i := range all {
+		statuses[i.ID] = i.Status
+	}
+	if statuses[inv.ID] != "accepted" || statuses[inv2.ID] != "accepted" || statuses[inv3.ID] != "revoked" || statuses[inv4.ID] != "expired" {
+		t.Fatalf("statuses = %v", statuses)
+	}
+}
+
 // Every household operation implemented so far has a contract-checked response.
 func TestHousehold_ContractCoverage(t *testing.T) {
 	if os.Getenv("TEST_DATABASE_URL") == "" {
@@ -389,7 +514,9 @@ func TestHousehold_ContractCoverage(t *testing.T) {
 	t.Run("create-list-get", TestHousehold_CreateListGet)
 	t.Run("matrix", TestHousehold_AuthorizationMatrix)
 	t.Run("members", TestHousehold_MembersRolesSettings)
-	for _, op := range []string{"listMyHouseholds", "createHousehold", "getHousehold", "updateHousehold", "listMembers", "changeMemberRole", "removeMember"} {
+	t.Run("invitations", TestHousehold_InviteByLink)
+	for _, op := range []string{"listMyHouseholds", "createHousehold", "getHousehold", "updateHousehold", "listMembers", "changeMemberRole", "removeMember",
+		"listInvitations", "createInvitation", "revokeInvitation", "previewInvitation", "acceptInvitation"} {
 		if !contracttest.Covered(op) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}

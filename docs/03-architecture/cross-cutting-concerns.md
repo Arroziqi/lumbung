@@ -85,7 +85,7 @@ filtering + tests); may be added later as defense in depth (tech radar: Assess).
 - Parameterized queries only (sqlc/pgx).
 - Request body limit 1 MiB; JSON unknown fields ignored but logged at debug.
 - Rate limits: login 5/min per email+IP, register 5/hour per IP, invitation accept
-  10/hour per IP, password reset request 3/hour per email and 10/hour per IP,
+  10/hour per IP, invitation preview 10/hour per IP (separate counter), password reset request 3/hour per email and 10/hour per IP,
   general 300/min per user. MVP 1 keeps counters in PostgreSQL or in-process
   (single small instance, ADR-0013); a shared store is needed only with many instances.
 - Client IP: behind the Vercel rewrite and Render's proxy, the API reads the client IP from

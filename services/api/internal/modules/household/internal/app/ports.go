@@ -12,8 +12,12 @@ import (
 	"lumbung/services/api/internal/modules/household/internal/domain"
 )
 
-// ErrNotFound is returned by repositories when no row matches.
-var ErrNotFound = errors.New("household: not found")
+var (
+	// ErrNotFound is returned by repositories when no row matches.
+	ErrNotFound = errors.New("household: not found")
+	// ErrAlreadyMember is returned by AddMember when the user is already an active member.
+	ErrAlreadyMember = errors.New("household: already member")
+)
 
 // NewMember is a membership to store.
 type NewMember struct {
@@ -42,6 +46,34 @@ type HouseholdRepo interface {
 	Remove(ctx context.Context, householdID, memberID, by ids.ID, now time.Time) error
 	// Members lists active members, oldest first.
 	Members(ctx context.Context, householdID ids.ID) ([]domain.Member, error)
+}
+
+// NewInvitation is an invitation to store; TokenHash is the SHA-256 of the token.
+type NewInvitation struct {
+	domain.Invitation
+	TokenHash string
+}
+
+// InvitationRepo stores invitations (SRS-HH-006..012).
+type InvitationRepo interface {
+	Create(ctx context.Context, inv NewInvitation) error
+	// List returns all invitations of a household, newest first.
+	List(ctx context.Context, householdID ids.ID) ([]domain.Invitation, error)
+	// ForUpdate locks one invitation of the household, or ErrNotFound.
+	ForUpdate(ctx context.Context, householdID, invitationID ids.ID) (domain.Invitation, error)
+	// ByTokenHash returns the invitation and its household's name, or ErrNotFound.
+	ByTokenHash(ctx context.Context, tokenHash string) (domain.Invitation, string, error)
+	// ByTokenHashForUpdate locks the invitation with this token, or ErrNotFound.
+	ByTokenHashForUpdate(ctx context.Context, tokenHash string) (domain.Invitation, error)
+	Revoke(ctx context.Context, householdID, invitationID ids.ID, now time.Time) error
+	MarkAccepted(ctx context.Context, invitationID, userID ids.ID, now time.Time) error
+	// IsActiveMember reports whether userID is an active member of householdID.
+	IsActiveMember(ctx context.Context, householdID, userID ids.ID) (bool, error)
+}
+
+// Limiter is a rate limiter (cross-cutting concerns §8).
+type Limiter interface {
+	Allow(key string, limit int, period time.Duration) (bool, time.Duration)
 }
 
 // UserInfo is what members may see of each other (from identity.UserDirectory).
@@ -73,6 +105,8 @@ type Publisher interface {
 	HouseholdCreated(ctx context.Context, e Created) error
 	// MemberRemoved is delivered after commit (domain model §3; no consumer in MVP 1).
 	MemberRemoved(ctx context.Context, householdID, userID ids.ID) error
+	// MemberJoined is delivered after commit (domain model §3; no consumer in MVP 1).
+	MemberJoined(ctx context.Context, householdID, userID ids.ID, role actor.Role) error
 }
 
 // Clock returns the current instant.
@@ -80,9 +114,15 @@ type Clock interface{ Now() time.Time }
 
 // Deps are the ports shared by all use cases.
 type Deps struct {
-	UoW        UnitOfWork
-	Households HouseholdRepo
-	Events     Publisher
-	Users      Users
-	Clock      Clock
+	UoW         UnitOfWork
+	Households  HouseholdRepo
+	Events      Publisher
+	Users       Users
+	Clock       Clock
+	Invitations InvitationRepo
+	Limiter     Limiter
+	// NewToken returns a fresh invitation token: 32 random bytes, base64url (SRS-HH-007).
+	NewToken func() string
+	// WebBaseURL builds invitation links: {WebBaseURL}/invite#t=<token>.
+	WebBaseURL string
 }
