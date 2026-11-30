@@ -39,8 +39,9 @@ type Deps struct {
 
 // Module wires the module's use cases and adapters.
 type Module struct {
-	http *http.Handlers
-	seed app.SeedDefaults
+	http     *http.Handlers
+	seed     app.SeedDefaults
+	spending SpendingReader
 }
 
 // New constructs the module.
@@ -58,8 +59,11 @@ func New(d Deps) *Module {
 		Update: app.UpdateTransaction{Deps: core}, Delete: app.DeleteTransaction{Deps: core},
 		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
 	}
-	return &Module{http: h, seed: app.SeedDefaults{Deps: core}}
+	return &Module{http: h, seed: app.SeedDefaults{Deps: core}, spending: spending{app.Spending{Deps: core}}}
 }
+
+// Spending returns the SpendingReader contract for budgeting and reporting.
+func (m *Module) Spending() SpendingReader { return m.spending }
 
 // Routes mounts the module's HTTP endpoints under /api/v1.
 func (m *Module) Routes(r chi.Router) { m.http.Routes(r) }

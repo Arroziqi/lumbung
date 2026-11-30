@@ -51,6 +51,14 @@ type TransactionRepo interface {
 	// When replaceItems is set, the items are rewritten (SRS-TRX-008).
 	Update(ctx context.Context, t domain.Transaction, expectedVersion int, replaceItems bool) (bool, error)
 	SoftDelete(ctx context.Context, householdID, id, by ids.ID, at time.Time) error
+	// SpendingByDay sums live transactions per day in from..to (days without spending are absent).
+	SpendingByDay(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]DaySpending, error)
+}
+
+// DaySpending is the actual spending of one day (BR-004).
+type DaySpending struct {
+	Date   calendar.Date
+	Amount money.IDR
 }
 
 // GroupTotal is a count and sum for one day ("YYYY-MM-DD") or month ("YYYY-MM").

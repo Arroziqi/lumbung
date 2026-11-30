@@ -125,3 +125,12 @@ DELETE FROM ledger.transaction_items WHERE transaction_id = @transaction_id AND 
 -- name: SoftDeleteTransaction :exec
 UPDATE ledger.transactions SET deleted_at = @deleted_at, deleted_by = @deleted_by, updated_at = @deleted_at
 WHERE id = @id AND household_id = @household_id AND deleted_at IS NULL;
+
+-- name: SpendingByDay :many
+-- SpendingReader (backend architecture §4.1): Σ total_amount of live expenses per day.
+SELECT transaction_date AS day, sum(total_amount)::bigint AS total
+FROM ledger.transactions
+WHERE household_id = @household_id AND deleted_at IS NULL
+  AND transaction_date BETWEEN @from_date AND @to_date
+GROUP BY transaction_date
+ORDER BY transaction_date;

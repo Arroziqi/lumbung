@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"github.com/go-chi/chi/v5"
 
+	"lumbung/services/api/internal/modules/budgeting"
 	"lumbung/services/api/internal/modules/household"
 	"lumbung/services/api/internal/modules/identity"
 	"lumbung/services/api/internal/modules/ledger"
@@ -25,6 +26,7 @@ func MigrationSets() []database.MigrationSet {
 		identity.Migrations(),
 		household.Migrations(),
 		ledger.Migrations(),
+		budgeting.Migrations(),
 	}
 }
 
@@ -47,7 +49,10 @@ func (a *App) buildModules() error {
 		return err
 	}
 	led := ledger.New(ledger.Deps{UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Members: house.Resolver(), Users: ident.Directory()})
-	a.modules = []module{ident, house, led, notif}
+	budget := budgeting.New(budgeting.Deps{
+		UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Members: house.Resolver(), Spending: led.Spending(), Users: ident.Directory(),
+	})
+	a.modules = []module{ident, house, led, budget, notif}
 	for _, m := range a.modules {
 		m.Subscribe(a.Bus)
 	}

@@ -363,3 +363,16 @@ func (r *Transactions) Update(ctx context.Context, t domain.Transaction, expecte
 func (r *Transactions) SoftDelete(ctx context.Context, householdID, id, by ids.ID, at time.Time) error {
 	return r.q(ctx).SoftDeleteTransaction(ctx, sqlc.SoftDeleteTransactionParams{ID: id, HouseholdID: householdID, DeletedAt: ts(at), DeletedBy: pgtype.UUID{Bytes: by, Valid: true}})
 }
+
+// SpendingByDay sums live transactions per day (uses ix_transactions_household_date).
+func (r *Transactions) SpendingByDay(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]app.DaySpending, error) {
+	rows, err := r.q(ctx).SpendingByDay(ctx, sqlc.SpendingByDayParams{HouseholdID: householdID, FromDate: date(from), ToDate: date(to)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]app.DaySpending, 0, len(rows))
+	for _, x := range rows {
+		out = append(out, app.DaySpending{Date: dateOf(x.Day), Amount: money.IDR(x.Total)})
+	}
+	return out, nil
+}
