@@ -2,7 +2,7 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.2.5
+version: 1.2.6
 owner: Tech Lead
 last_updated: 2026-11-30
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
@@ -82,7 +82,8 @@ A journey runs once the milestone that builds it lands (ADR-0020 §5). Status
 | E2E-02 | quick entry part runs (`US-009` test: Teh 10k saved as Rp10.000 over the current page) | M4 overview week card |
 | E2E-06, E2E-08 | run in full (one test: invite by link, register through the link, join; member sees no owner actions, API 403) | — |
 | E2E-07 | runs in full (email invitation read from Mailpit → register with that address → join) | — |
-| E2E-04, E2E-05 | not yet | M2, M3 |
+| E2E-04 | list part runs (edit a price → total recalculated; stale edit refused; delete → gone from the list; undo after save) | M4 reports |
+| E2E-05 | not yet | M3 |
 | E2E-09 | runs in full | — |
 
 Code: `apps/web/e2e/` (one spec per journey group; helpers in `e2e/support/`). Test

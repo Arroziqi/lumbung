@@ -193,9 +193,25 @@ household for MT-LG-01.
 | MT-LG-18 | Archive the category selected in the form in another tab, then save. | "Kategori ini sudah diarsipkan. Pilih kategori lain." (SRS-CAT-004). |
 | MT-LG-19 | As a member (Budi) record an expense. | Saved; members record too (SRS §4). |
 
-Not yet: the transaction list, detail, edit and delete (next M2 PR), and the "Batalkan"
-action in the toast (needs delete); name and price suggestions (last M2 PR); the
-overview week card (M4).
+### 3.3 History, detail, edit, delete (US-011..US-013)
+
+Record a few expenses first (§3.2), on different days and categories; one with an item
+named "Minyak goreng".
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-LG-20 | Header → **Transaksi**. | Newest first, grouped by month (total · count) then day (day total); "N transaksi" and the range total on top. With more than 20, **Muat lagi** loads the next 20 (AC-013-1). |
+| MT-LG-21 | *Kategori* = Belanja Dapur; *Periode* = Bulan ini. | Only matching rows; totals follow the filter (AC-013-2). |
+| MT-LG-22 | Search `minyak` (any letter case). Then `xyz`. | The row with "Minyak goreng" (AC-013-3); then "Tidak ada yang cocok" and **Hapus filter**. |
+| MT-LG-23 | *Periode* = Pilih tanggal…, a range across two months. Then a *from* after *to*. | Rows grouped by month then day with "N transaksi · from – to" and its total (AC-013-4); then "Tanggal awal harus sebelum tanggal akhir." |
+| MT-LG-24 | Open a row. | **Detail transaksi**: title, category · day, items "qty unit × price (dari total)", Total, Dicatat oleh, Sumber Web, Jumlah item; **Ubah** and **Hapus** for its author or an owner. |
+| MT-LG-25 | **Ubah**: change a price, **Simpan perubahan**. Then open the same transaction in a second tab, save a change there, and save another change in the first tab. | "Perubahan disimpan." and the new total (AC-011-1); then "Data sudah diubah, muat ulang. Perubahanmu belum disimpan." and the page shows the other tab's version (AC-011-2). |
+| MT-LG-26 | **Hapus**, confirm. | Back on Transaksi with "Transaksi dihapus."; the row is gone; its old address shows "Transaksi tidak ditemukan" (AC-012-1). Optional: `SELECT deleted_at, deleted_by FROM ledger.transactions …` shows both set (AC-012-2). |
+| MT-LG-27 | **+ Catat** a new expense and press **Batalkan** in the toast. | "Dibatalkan. Transaksi dihapus."; it is not in the list. |
+| MT-LG-28 | As Budi (member) open a transaction Ani recorded. | "Hanya Ani atau pemilik rumah tangga yang bisa mengubah transaksi ini."; no Ubah/Hapus (AC-011-3, AC-012-3). As Ani (owner), Budi's transactions can be changed. |
+| MT-LG-29 | Archive a category used by a transaction, open it, **Ubah**. | The category shows "(diarsipkan)" and saving other changes works; picking another archived category is refused (SRS-CAT-004). |
+
+Not yet: name and price suggestions (last M2 PR); report and overview updates (M4).
 
 ### Run log
 
