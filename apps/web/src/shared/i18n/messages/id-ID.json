@@ -95,7 +95,8 @@
     "invitation_not_pending": "Undangan ini sudah tidak tertunda.",
     "invitation_email_mismatch": "Undangan ini untuk alamat email lain. Masuk dengan akun yang emailnya diundang.",
     "invitation_limit": "Sudah ada 20 undangan tertunda. Cabut yang tidak dipakai dulu.",
-    "category_name_taken": "Nama kategori sudah dipakai kategori aktif."
+    "category_name_taken": "Nama kategori sudah dipakai kategori aktif.",
+    "category_archived": "Kategori ini sudah diarsipkan. Pilih kategori lain."
   },
   "household": {
     "loading": "Memuat rumah tangga…",
@@ -148,7 +149,7 @@
     "overview": {
       "title": "Ringkasan",
       "emptyTitle": "Belum ada transaksi",
-      "emptyLead": "Rumah tangga sudah siap. Pencatatan pengeluaran akan tersedia di sini."
+      "emptyLead": "Tekan + Catat untuk mencatat pengeluaran. Ringkasan mingguan tampil di sini nanti."
     },
     "nav": {
       "label": "Navigasi rumah tangga"
@@ -287,6 +288,55 @@
         "required": "Wajib diisi.",
         "too_long": "Maksimal 100 karakter.",
         "invalid": "Periksa lagi isian ini."
+      }
+    },
+    "entry": {
+      "open": "+ Catat",
+      "title": "Catat pengeluaran",
+      "close": "Tutup",
+      "itemLabel": "Item {n}",
+      "removeItem": "Hapus item {n}",
+      "name": "Nama barang",
+      "namePlaceholder": "mis. Teh, Ayam",
+      "price": "Harga",
+      "pricePerUnit": "Harga per {unit}",
+      "unitFallback": "satuan",
+      "pricePlaceholder": "10k, 24.000, 1,5jt",
+      "priceHelp": "Boleh pakai k / rb / jt.",
+      "subtotal": "= {amount}",
+      "qtyToggle": "Jumlah & satuan (opsional)",
+      "quantity": "Jumlah",
+      "unit": "Satuan",
+      "basisLabel": "Harga di atas adalah",
+      "basisTotal": "Total",
+      "basisUnit": "Harga per satuan",
+      "category": "Kategori",
+      "date": "Tanggal",
+      "addItem": "+ Tambah item lain (seperti nota belanja)",
+      "moreToggle": "Keterangan & catatan (opsional)",
+      "description": "Keterangan",
+      "descriptionPlaceholder": "mis. Belanja pasar",
+      "notes": "Catatan",
+      "total": "Total",
+      "totalItems": "Total · {count} item",
+      "save": "Simpan",
+      "saving": "Menyimpan…",
+      "saved": "Tersimpan · {total}",
+      "errors": {
+        "required": "Wajib diisi.",
+        "too_long": "Terlalu panjang.",
+        "invalid": "Periksa lagi isian ini.",
+        "invalid_price": "Harga belum valid. Contoh: 10000, 10k, 1,5jt.",
+        "out_of_range": "Di luar batas yang diizinkan.",
+        "invalid_quantity": "Jumlah harus lebih dari 0, paling banyak 3 angka di belakang koma.",
+        "must_be_positive": "Harus lebih dari 0.",
+        "too_many_decimals": "Paling banyak 3 angka di belakang koma.",
+        "invalid_format": "Formatnya tidak valid.",
+        "date_in_future": "Tanggal tidak boleh di masa depan",
+        "date_too_old": "Tanggal paling awal 1 Jan 2000.",
+        "exactly_one_price_required": "Isi harga.",
+        "not_found": "Kategori tidak ditemukan. Muat ulang halaman.",
+        "too_many_items": "Paling banyak 100 item."
       }
     }
   }

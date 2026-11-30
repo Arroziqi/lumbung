@@ -457,7 +457,14 @@ export interface paths {
         /** Transaction history with date, category and text filters */
         get: operations["listTransactions"];
         put?: never;
-        /** Record an expense (quick entry = one item, detailed entry = many items) */
+        /**
+         * Record an expense (quick entry = one item, detailed entry = many items)
+         * @description Any member. Amounts are computed by the server (BR-002); client totals are ignored.
+         *     `category_id` must be a category of this household (422 field code `not_found`
+         *     otherwise) and active (409 `category_archived`). Item field errors use the path
+         *     `items[i].field`; a missing or double price is `items[i].price`
+         *     `exactly_one_price_required`.
+         */
         post: operations["recordTransaction"];
         delete?: never;
         options?: never;
@@ -1981,6 +1988,7 @@ export interface operations {
                     "application/json": components["schemas"]["Transaction"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
