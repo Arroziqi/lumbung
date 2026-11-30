@@ -24,6 +24,8 @@ The Go API must run on `API_ORIGIN` (default `http://localhost:8080`); see
 | `pnpm build` | Production build |
 | `pnpm gen:api` | Regenerate `src/shared/api/schema.d.ts` from `contracts/openapi/openapi.yaml` |
 | `pnpm gen:tokens` | Regenerate `src/shared/ui/tokens.css` (and the prototype CSS) from `design/tokens/tokens.json` |
+| `pnpm e2e:install` | Install Chromium for Playwright (once) |
+| `pnpm e2e` | E2E smoke (`e2e/`): builds, starts API on 8082 + web on 3002, runs Chromium. Needs local PostgreSQL with `lumbung_e2e` and `mailpit` running; see testing strategy §9 |
 
 ## Layout
 
@@ -32,6 +34,7 @@ src/app/          routes only (thin)
 src/features/     identity · household · ledger · budgeting · reporting (public API = index.ts)
 src/shared/       api (client, generated schema, problem) · ui (tokens, atoms) · lib (money, quantity, cn) · i18n · config
 src/i18n/         next-intl request config
+e2e/              Playwright journeys (test names start with the E2E ID) + support helpers
 ```
 
 ## Styling rules

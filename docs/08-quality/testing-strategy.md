@@ -2,9 +2,9 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.1.1
+version: 1.2.0
 owner: Tech Lead
-last_updated: 2026-11-27
+last_updated: 2026-11-30
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
 ---
 
@@ -72,6 +72,20 @@ has no authorization test (operation IDs are enumerated from the contract).
 Viewports: 390×844 and 1440×900. Clock control: API started with a fixed-clock flag
 in test mode only (`APP_ENV=test`).
 
+A journey runs once the milestone that builds it lands (ADR-0020 §5). Status
+2026-11-30 (summary — normative source: ADR-0020):
+
+| ID | Status | Missing until |
+| -- | ------ | ------------- |
+| E2E-01 | identity part runs (register → signed in, reload keeps the session, log out, log in) | M1 create household, M2 default categories |
+| E2E-02, E2E-03 | not yet | M2 ledger (E2E-02 also M4 overview) |
+| E2E-06, E2E-07, E2E-08 | not yet | M1 invitations and roles |
+| E2E-04, E2E-05 | not yet | M2, M3 |
+| E2E-09 | runs in full | — |
+
+Code: `apps/web/e2e/` (one spec per journey group; helpers in `e2e/support/`). Test
+names start with the E2E ID.
+
 ## 7. Test data
 
 - Builders per module (`ledgertest.NewTransaction().WithItem(...)`), no shared mutable
@@ -89,5 +103,30 @@ in test mode only (`APP_ENV=test`).
 | Frontend typecheck, lint (boundaries), unit tests | pass |
 | OpenAPI lint | pass, no warnings |
 | Contract + authorization tests | 100% of operations covered |
-| E2E smoke (E2E-01, 02, 03, 06) | pass |
+| E2E smoke (E2E-01, 02, 03, 06) | pass (the parts that exist today, plus E2E-09: §6, ADR-0020) |
 | `govulncheck`, dependency audit | no high/critical |
+
+## 9. Running E2E
+
+Where: GitHub Actions workflow `e2e.yml` on every pull request and push to `main` that
+touches `apps/web/**`, `services/api/**` or `contracts/**` (ADR-0020). PostgreSQL and
+Mailpit are service containers; Playwright starts the API (`go run ./cmd/api`,
+`APP_ENV=test`) and `next start`. On failure the Playwright report and traces are a
+workflow artifact (`playwright-report`, 7 days).
+
+Locally (native, ADR-0017), from `apps/web`:
+
+1. Once: `pnpm e2e:install` (Chromium) and `brew install mailpit`.
+2. Start Mailpit in its own terminal: `mailpit` (SMTP 1025, inbox and API on 8025).
+3. A database for E2E: `dropdb --if-exists lumbung_e2e && createdb lumbung_e2e`
+   (recreate it for a clean run; migrations run on API start).
+4. `pnpm e2e`. It builds the web app, starts the API on 8082 and the web on 3002, runs
+   both viewports in Chromium, and stops the servers. Report: `pnpm exec playwright show-report`.
+
+Overrides: `E2E_DATABASE_URL`, `E2E_API_PORT`, `E2E_WEB_PORT`, `E2E_SMTP_URL`,
+`E2E_MAILPIT_URL`, `E2E_SKIP_BUILD=1` (reuse an existing `next build` made with
+`API_ORIGIN=http://localhost:<E2E_API_PORT>`).
+
+Rules: each test creates its own users with unique emails; a run registers at most
+4 users so it stays under the in-memory "register 5 per hour per IP" limit
+(ADR-0020 §6).

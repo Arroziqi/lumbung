@@ -2,9 +2,9 @@
 id: DELIVERY-PLAN
 title: Delivery Plan — MVP 1
 status: Accepted
-version: 1.2.0
+version: 1.3.0
 owner: Product Owner
-last_updated: 2026-11-29
+last_updated: 2026-11-30
 related: [PRD-MVP1, US-MVP1, TEST-STRATEGY]
 ---
 
@@ -63,13 +63,14 @@ followed by a usability check (UX spec §8).
 | 2.5 | CI pipeline (path filters, gates of testing strategy §8) + zero-cost, no-card deployment per ADR-0013 (Vercel, Render Free + uptime keep-alive, Neon, Gmail SMTP, Sentry, daily `pg_dump`) | green on `main`; a commit to `main` deploys; health check reachable through the web origin |
 | 2.6 | identity module (register/login/refresh/logout/forgot/reset) + web auth pages | US-001, US-002, US-022 pass |
 | | **Progress 2026-11-29 (6):** 2.6 implemented (branch `feat/identity-auth`). API: `platform/auth` (EdDSA JWT, kid rotation, `Require`), `platform/ratelimit`, identity use cases + sqlc repos + migration 0002, notification module (SMTP, async reset email). Web: `/login`, `/register`, `/forgot-password`, `/reset-password`, session refresh in `shared/api/session.ts`, signed-in placeholder home. Tests: domain/app units, HTTP + PostgreSQL integration with every identity response validated against the contract (7/7 operations), web units; coverage domain+kernel 99.4% / overall 91.0%. Manual scenarios: `docs/08-quality/manual-test-scenarios.md` §1. Not done: Playwright E2E smoke gate (E2E-01, 02, 03, 06) → next step before M1; Sentry SDKs; API hosting (OQ-09). | |
+| | **Progress 2026-11-30 (7):** E2E smoke gate (ADR-0020, Proposed). Playwright 1.65 in `apps/web/e2e`, `pnpm e2e`, Chromium at 390×844 and 1440×900; workflow `e2e.yml` with PostgreSQL + Mailpit service containers. Runs now: E2E-01 identity part (register, reload keeps the session, log out, log in) and E2E-09 in full (reset link read from Mailpit, old session signed out). Not runnable yet, added by their milestone: E2E-01 household + categories (M1, M2), E2E-02 and E2E-03 (M2), E2E-06 (M1). Remaining in Phase 2: Sentry SDKs; API hosting (OQ-09). | |
 
 ## Phase 3 — Feature implementation (milestones)
 
 | Milestone | Scope | Stories |
 | --------- | ----- | ------- |
-| M1 Household | create household, members, roles, settings, invitations (link + email), notification module | US-003..US-008 |
-| M2 Ledger | categories (seed on HouseholdCreated), quick + detailed entry, edit, delete, history | US-009..US-014 |
+| M1 Household | create household, members, roles, settings, invitations (link + email), notification module; E2E-01 household part, E2E-06 into the smoke run | US-003..US-008 |
+| M2 Ledger | categories (seed on HouseholdCreated), quick + detailed entry, edit, delete, history; E2E-01 categories part, E2E-02, E2E-03 into the smoke run | US-009..US-014 |
 | M3 Budget engine | budgeting domain (golden vectors first), PUT budget, reconcile, ledger event handler, revisions | US-015..US-017 |
 | M4 Reporting | dashboard, weekly + monthly reports, charts | US-018..US-021 |
 | M5 Hardening | authorization suite complete, concurrency tests, performance check (NFR-01), a11y pass, E2E full | Release criteria |
