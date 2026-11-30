@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.5.0
+  version: 1.5.1
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -526,11 +526,14 @@ paths:
                   data:
                     type: array
                     items: { $ref: '#/components/schemas/Category' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
     post:
       tags: [ledger]
       operationId: createCategory
       summary: Create a category (owner)
+      description: Without `sort_order` the category goes after the existing ones. Active names are unique per household, ignoring case (409 `category_name_taken`).
       requestBody:
         required: true
         content:
@@ -542,6 +545,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Category' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -566,6 +570,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Category' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -574,8 +579,10 @@ paths:
       tags: [ledger]
       operationId: archiveCategory
       summary: Archive a category (owner). Never deletes.
+      description: Archiving an archived category is a no-op (204). Its name can be used again by a new category.
       responses:
         '204': { description: Archived. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 

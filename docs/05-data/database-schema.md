@@ -2,7 +2,7 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.5.1
+version: 1.6.0
 owner: Tech Lead
 last_updated: 2026-11-30
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
@@ -290,7 +290,13 @@ CREATE CONSTRAINT TRIGGER trg_items_totals
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger.check_transaction_totals();
 ```
 
-Default categories (seeded by the `HouseholdCreated` handler, `is_default = true`):
+Migrations: `0002_create_categories.sql` (categories — M2); transactions and items follow
+in the next M2 migration.
+
+Default categories (seeded by the `HouseholdCreated` handler, `is_default = true`). The
+handler runs inside the household's create transaction and does nothing for a household
+that already has categories. Households created before M2 (local development data only)
+have none; their owner adds categories, or the database is recreated.
 
 | sort | name | icon | color |
 | ---- | ---- | ---- | ----- |
@@ -408,6 +414,7 @@ them. (A later hardening step MAY revoke those privileges from the app role.)
 | Version | Date | Change |
 | ------- | ---- | ------ |
 | 1.0.0 | 2026-11-24 | Initial schema from brainstorming. |
+| 1.6.0 | 2026-11-30 | ledger migration 0002 (categories); seeding note. |
 | 1.5.1 | 2026-11-30 | Notes: when `last_sent_at` is set; household row lock for the invitation limit (no DDL change). |
 | 1.5.0 | 2026-11-30 | household migration 0003 (invitations); named FK `fk_invitations_household`; query catalog rows for invitations. |
 | 1.4.1 | 2026-11-30 | Query catalog: member list and owner lock (no DDL change). |

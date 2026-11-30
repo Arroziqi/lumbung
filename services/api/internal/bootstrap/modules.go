@@ -5,6 +5,7 @@ import (
 
 	"lumbung/services/api/internal/modules/household"
 	"lumbung/services/api/internal/modules/identity"
+	"lumbung/services/api/internal/modules/ledger"
 	"lumbung/services/api/internal/modules/notification"
 	"lumbung/services/api/internal/platform/database"
 	"lumbung/services/api/internal/platform/events"
@@ -23,6 +24,7 @@ func MigrationSets() []database.MigrationSet {
 		database.PlatformMigrations(),
 		identity.Migrations(),
 		household.Migrations(),
+		ledger.Migrations(),
 	}
 }
 
@@ -44,10 +46,14 @@ func (a *App) buildModules() error {
 	if err != nil {
 		return err
 	}
-	a.modules = []module{ident, house, notif}
+	led := ledger.New(ledger.Deps{UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Members: house.Resolver()})
+	a.modules = []module{ident, house, led, notif}
 	for _, m := range a.modules {
 		m.Subscribe(a.Bus)
 	}
+	// Sync-in-transaction subscriptions (ADR-0006), listed here on purpose:
+	// default categories are created in the household's create transaction (SRS-HH-003).
+	a.Bus.Subscribe(household.HouseholdCreated{}.EventName(), "ledger.SeedDefaultCategories", events.SyncInTx, led.SeedDefaultCategories())
 	return nil
 }
 

@@ -38,3 +38,15 @@ sql:
         overrides:
           - db_type: uuid
             go_type: github.com/google/uuid.UUID
+  - engine: postgresql
+    schema: [sqlc.schemas.sql, internal/modules/ledger/migrations]
+    queries: internal/modules/ledger/internal/adapters/postgres/queries
+    gen:
+      go:
+        package: sqlc
+        out: internal/modules/ledger/internal/adapters/postgres/sqlc
+        sql_package: pgx/v5
+        emit_interface: false
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID

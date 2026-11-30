@@ -159,7 +159,24 @@ Mailpit must run (§0 step 2); emails appear at <http://localhost:8025>.
 | MT-HH-41 | Optional: with `psql lumbung_dev` add pending invitations until there are 20 (or create 20 links), then create one more. | "Sudah ada 20 undangan tertunda. Cabut yang tidak dipakai dulu." (SRS-HH-015). |
 | MT-HH-42 | *Atau undang lewat email* `salah` → **Kirim**. | "Format email tidak valid, contoh: nama@email.com." |
 
-Not yet: default categories (AC-003-2, from M2).
+
+## 3. Ledger — M2
+
+### 3.1 Categories (US-014, AC-003-2)
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-LG-01 | Create a new household (MT-HH-02), then **Pengaturan** → **Kategori**. | "Kategori aktif (9)": Makan & Minum, Belanja Dapur, Transportasi, Kebutuhan Rumah, Tagihan & Utilitas, Kesehatan, Hiburan, Belanja, Lainnya, each with its colored icon and "Bawaan" (AC-003-2). "Diarsipkan": "Tidak ada." |
+| MT-LG-02 | As owner: *Kategori baru* `Jajan Anak` → **Tambah**. | "Kategori Jajan Anak ditambahkan."; it appears last, "Buatan sendiri" (AC-014-1). |
+| MT-LG-03 | Add `hiburan`. Then add an empty name. | "Nama kategori sudah dipakai kategori aktif." (AC-014-2); then "Wajib diisi." |
+| MT-LG-04 | **Ubah** on Jajan Anak → `Jajan Sekolah` → **Simpan**. Try renaming it to `Belanja`. | "Nama kategori diubah."; renaming to Belanja shows the "sudah dipakai" message. |
+| MT-LG-05 | **Arsipkan** on Hiburan, confirm. Reload. | "Kategori Hiburan diarsipkan."; Hiburan moves to **Diarsipkan** with "tetap tampil di transaksi lama", no buttons (AC-014-3). |
+| MT-LG-06 | Add a new category named `Hiburan`. | Allowed: only active names must be unique. |
+| MT-LG-07 | As a member (Budi): open **Kategori**. | "Hanya pemilik rumah tangga yang bisa mengubah kategori."; no Tambah/Ubah/Arsipkan (AC-014-4, OQ-06). |
+| MT-LG-08 | Optional, with `psql lumbung_dev`: `SELECT name, archived_at FROM ledger.categories WHERE name = 'Hiburan';` | The archived row is still there with `archived_at` (SRS-CAT-005). |
+
+Households created before M2 have no default categories (database schema §5); use a new
+household for MT-LG-01.
 
 ### Run log
 

@@ -47,6 +47,10 @@ test.describe('household', () => {
       await expect(device.getByRole('button', { name: /Keluarkan|Jadikan/ })).toHaveCount(0);
       await expect(device.getByRole('heading', { name: 'Undang anggota' })).toHaveCount(0);
       await device.getByRole('link', { name: '← Pengaturan' }).click();
+      await device.getByRole('link', { name: 'Kategori' }).click(); // AC-014-4, OQ-06: categories are owner-only
+      await expect(device.getByText('Hanya pemilik rumah tangga yang bisa mengubah kategori.')).toBeVisible();
+      await expect(device.getByRole('button', { name: /Tambah|Ubah|Arsipkan/ })).toHaveCount(0);
+      await device.getByRole('link', { name: '← Pengaturan' }).click();
       await device.getByRole('link', { name: 'Rumah tangga' }).click();
       await expect(device.getByText('Hanya pemilik yang bisa mengubah pengaturan ini.')).toBeVisible();
       await expect(device.getByLabel('Nama rumah tangga')).toBeDisabled();

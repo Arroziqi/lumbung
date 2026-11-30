@@ -1,3 +1,5 @@
 // Public API of the ledger feature (frontend architecture §2.1). Other code imports only
 // from this file. Mirrors the backend module of the same name.
-export {};
+export { categoryKeys, useCategories, type Category } from './api/categories';
+export { CategoriesPage } from './ui/categories';
+export { CategoryIcon } from './ui/category-icon';
