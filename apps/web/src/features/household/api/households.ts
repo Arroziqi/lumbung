@@ -42,3 +42,52 @@ export function useCreateHousehold() {
     },
   });
 }
+
+export type Member = components['schemas']['Member'];
+type UpdateHouseholdRequest = components['schemas']['UpdateHouseholdRequest'];
+type Role = components['schemas']['Role'];
+
+export const memberKeys = { list: (householdId: string) => ['household', 'members', householdId] as const };
+
+/** Active members, oldest first (AC-007-1). */
+export function useMembers(householdId: string) {
+  return useQuery({
+    queryKey: memberKeys.list(householdId),
+    queryFn: async () =>
+      unwrap(await api.GET('/households/{householdId}/members', { params: { path: { householdId } } })).data,
+  });
+}
+
+/** US-007: promote or demote (owner); `last_owner` when no owner would remain. */
+export function useChangeRole(householdId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ memberId, role }: { memberId: string; role: Role }) =>
+      unwrap(await api.PATCH('/households/{householdId}/members/{memberId}', { params: { path: { householdId, memberId } }, body: { role } })),
+    onSettled: () => qc.invalidateQueries({ queryKey: householdKeys.all }),
+  });
+}
+
+/** US-007 remove a member, or US-008 leave (own membership). */
+export function useRemoveMember(householdId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (memberId: string) => {
+      unwrap(await api.DELETE('/households/{householdId}/members/{memberId}', { params: { path: { householdId, memberId } } }));
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: householdKeys.all }),
+  });
+}
+
+/** US-008: rename or change the timezone (owner). */
+export function useUpdateHousehold(householdId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: UpdateHouseholdRequest) =>
+      unwrap(await api.PATCH('/households/{householdId}', { params: { path: { householdId } }, body })),
+    onSuccess: (h) => {
+      qc.setQueryData(householdKeys.detail(h.id), h);
+      void qc.invalidateQueries({ queryKey: householdKeys.mine });
+    },
+  });
+}

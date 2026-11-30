@@ -33,12 +33,13 @@ func (a *App) buildModules() error {
 	if err != nil {
 		return err
 	}
+	ident := identity.New(identity.Deps{
+		UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Limiter: a.Limiter,
+		CookieSecure: a.Cfg.CookieSecure, TrustedProxyHops: a.Cfg.TrustedProxyHops,
+	})
 	a.modules = []module{
-		identity.New(identity.Deps{
-			UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Limiter: a.Limiter,
-			CookieSecure: a.Cfg.CookieSecure, TrustedProxyHops: a.Cfg.TrustedProxyHops,
-		}),
-		household.New(household.Deps{UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens}),
+		ident,
+		household.New(household.Deps{UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Users: ident.Directory()}),
 		notif,
 	}
 	for _, m := range a.modules {

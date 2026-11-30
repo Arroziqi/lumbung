@@ -2,7 +2,7 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.4.0
+version: 1.4.1
 owner: Tech Lead
 last_updated: 2026-11-30
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
@@ -391,12 +391,14 @@ them. (A later hardening step MAY revoke those privileges from the app role.)
 | Segments intersecting range | budgeting | `ix_allocations_household_range` |
 | Resolve membership / get household for member | household | `uq_members_active` |
 | Households of a user (oldest membership first) | household | `ix_members_user` |
+| Members of a household; lock its owner rows (BR-013) | household | `uq_members_active` (`household_id` prefix) |
 
 ## 8. Change log
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
 | 1.0.0 | 2026-11-24 | Initial schema from brainstorming. |
+| 1.4.1 | 2026-11-30 | Query catalog: member list and owner lock (no DDL change). |
 | 1.4.0 | 2026-11-30 | household migration 0002 (households, members); named FK `fk_members_household`; query catalog rows for membership reads. |
 | 1.3.0 | 2026-11-27 | `identity.user_avatars` (ADR-0016). |
 | 1.2.1 | 2026-11-25 | Default category colors aligned with design tokens (ADR-0014). |

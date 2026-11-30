@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -16,6 +17,7 @@ import (
 
 	"lumbung/services/api/internal/kernel/ids"
 	"lumbung/services/api/internal/modules/household"
+	"lumbung/services/api/internal/modules/identity"
 	"lumbung/services/api/internal/platform/auth"
 	"lumbung/services/api/internal/platform/clock"
 	"lumbung/services/api/internal/platform/contracttest"
@@ -23,6 +25,7 @@ import (
 	"lumbung/services/api/internal/platform/database/dbtest"
 	"lumbung/services/api/internal/platform/events"
 	"lumbung/services/api/internal/platform/httpserver"
+	"lumbung/services/api/internal/platform/ratelimit"
 )
 
 type env struct {
@@ -37,7 +40,7 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	pool := dbtest.New(t, household.Migrations())
+	pool := dbtest.New(t, identity.Migrations(), household.Migrations())
 	keys, err := auth.NewKeyring(auth.GenerateKey(), "")
 	if err != nil {
 		t.Fatal(err)
@@ -57,16 +60,26 @@ func newEnv(t *testing.T) *env {
 		e.created = append(e.created, ev.(household.HouseholdCreated))
 		return nil
 	})
-	m := household.New(household.Deps{UoW: database.NewUnitOfWork(pool), Bus: bus, Clock: clock.System{}, Tokens: e.tokens})
+	uow := database.NewUnitOfWork(pool)
+	ident := identity.New(identity.Deps{UoW: uow, Bus: bus, Clock: clock.System{}, Tokens: e.tokens, Limiter: ratelimit.New(clock.System{})})
+	m := household.New(household.Deps{UoW: uow, Bus: bus, Clock: clock.System{}, Tokens: e.tokens, Users: ident.Directory()})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	e.h = httptest.NewServer(httpserver.NewRouter(log, 10*time.Second, pool, m.Routes))
 	t.Cleanup(e.h.Close)
 	return e
 }
 
-// user returns a new user ID and a valid access token for it.
+// user stores a new identity user and returns its ID and a valid access token.
 func (e *env) user() (ids.ID, string) {
+	return e.named("Pengguna Uji")
+}
+
+func (e *env) named(name string) (ids.ID, string) {
 	uid := ids.New()
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO identity.users (id, email, password_hash, full_name) VALUES ($1, $2, 'x', $3)`,
+		uid, uid.String()+"@mail.test", name); err != nil {
+		e.t.Fatal(err)
+	}
 	tok, _, err := e.tokens.Issue(uid, ids.New())
 	if err != nil {
 		e.t.Fatal(err)
@@ -188,57 +201,195 @@ func TestHousehold_CreateRollsBackWhenSubscriberFails(t *testing.T) {
 	}
 }
 
-// SRS §4 authorization matrix, "Read household" row, plus anonymous (SRS-AUTH-008) and
-// SRS-HH-013 (404 for non-members, unknown and malformed IDs).
-func TestHousehold_AuthorizationMatrix(t *testing.T) {
+type member struct {
+	ID       string `json:"id"`
+	UserID   string `json:"user_id"`
+	FullName string `json:"full_name"`
+	Email    string
+	Role     string
+}
+
+// world: Ani owns "Keluarga Ani", Budi is a member, Cici is in no household.
+type world struct {
+	e                                 *env
+	hid                               string
+	ani, budi, cici                   ids.ID
+	aniTok, budiTok, ciciTok          string
+	aniMember, budiMember, unknownMID string
+}
+
+func newWorld(t *testing.T) world {
+	t.Helper()
 	e := newEnv(t)
-	_, ownerTok := e.user()
-	member, memberTok := e.user()
-	_, strangerTok := e.user()
-	h := decode[hh](t, e.do("POST", "/households", ownerTok, map[string]any{"name": "Keluarga Ani"}))
-	if _, err := e.pool.Exec(context.Background(), `INSERT INTO household.members (id, household_id, user_id, role) VALUES ($1, $2, $3, 'member')`, ids.New(), h.ID, member); err != nil {
+	w := world{e: e}
+	w.ani, w.aniTok = e.named("Ani Lestari")
+	w.budi, w.budiTok = e.named("Budi Santoso")
+	w.cici, w.ciciTok = e.named("Cici")
+	w.hid = decode[hh](t, e.do("POST", "/households", w.aniTok, map[string]any{"name": "Keluarga Ani"})).ID
+	bm := ids.New()
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO household.members (id, household_id, user_id, role, joined_at) VALUES ($1, $2, $3, 'member', now() + interval '1 second')`, bm, w.hid, w.budi); err != nil {
 		t.Fatal(err)
 	}
+	if err := e.pool.QueryRow(context.Background(), `SELECT id FROM household.members WHERE user_id = $1`, w.ani).Scan(&w.aniMember); err != nil {
+		t.Fatal(err)
+	}
+	w.budiMember, w.unknownMID = bm.String(), ids.New().String()
+	return w
+}
 
+// SRS §4 authorization matrix for every household operation built so far, plus
+// anonymous (SRS-AUTH-008) and SRS-HH-013 (404 for non-members, unknown and malformed IDs).
+// Mutating rows use requests that would be rejected by a rule, or are idempotent, so the
+// rows stay independent.
+func TestHousehold_AuthorizationMatrix(t *testing.T) {
+	w := newWorld(t)
+	e := w.e
+	h := "/households/" + w.hid
 	tests := []struct {
-		who, token, path string
-		want             int
-		code             string
+		who, token, method, path string
+		body                     any
+		want                     int
+		code                     string
 	}{
-		{"owner", ownerTok, "/households/" + h.ID, 200, ""},
-		{"member", memberTok, "/households/" + h.ID, 200, ""},
-		{"non-member", strangerTok, "/households/" + h.ID, 404, "not_found"},
-		{"anonymous", "", "/households/" + h.ID, 401, "unauthenticated"},
-		{"unknown household", ownerTok, "/households/" + ids.New().String(), 404, "not_found"},
-		{"malformed id", ownerTok, "/households/abc", 404, "not_found"},
+		{"owner reads", w.aniTok, "GET", h, nil, 200, ""},
+		{"member reads", w.budiTok, "GET", h, nil, 200, ""},
+		{"non-member reads", w.ciciTok, "GET", h, nil, 404, "not_found"},
+		{"anonymous reads", "", "GET", h, nil, 401, "unauthenticated"},
+		{"unknown household", w.aniTok, "GET", "/households/" + ids.New().String(), nil, 404, "not_found"},
+		{"malformed household id", w.aniTok, "GET", "/households/abc", nil, 404, "not_found"},
+
+		{"owner lists members", w.aniTok, "GET", h + "/members", nil, 200, ""},
+		{"member lists members", w.budiTok, "GET", h + "/members", nil, 200, ""},
+		{"non-member lists members", w.ciciTok, "GET", h + "/members", nil, 404, "not_found"},
+		{"anonymous lists members", "", "GET", h + "/members", nil, 401, "unauthenticated"},
+
+		{"owner updates settings", w.aniTok, "PATCH", h, map[string]any{"name": "Keluarga Ani"}, 200, ""},
+		{"member updates settings (AC-008-3)", w.budiTok, "PATCH", h, map[string]any{"name": "Punya Budi"}, 403, "forbidden"},
+		{"non-member updates settings", w.ciciTok, "PATCH", h, map[string]any{"name": "Punya Cici"}, 404, "not_found"},
+		{"anonymous updates settings", "", "PATCH", h, map[string]any{"name": "X y"}, 401, "unauthenticated"},
+
+		{"owner sets same role", w.aniTok, "PATCH", h + "/members/" + w.budiMember, map[string]any{"role": "member"}, 200, ""},
+		{"member changes a role", w.budiTok, "PATCH", h + "/members/" + w.budiMember, map[string]any{"role": "owner"}, 403, "forbidden"},
+		{"non-member changes a role", w.ciciTok, "PATCH", h + "/members/" + w.budiMember, map[string]any{"role": "owner"}, 404, "not_found"},
+		{"anonymous changes a role", "", "PATCH", h + "/members/" + w.budiMember, map[string]any{"role": "owner"}, 401, "unauthenticated"},
+		{"unknown member", w.aniTok, "PATCH", h + "/members/" + w.unknownMID, map[string]any{"role": "owner"}, 404, "not_found"},
+		{"malformed member id", w.aniTok, "PATCH", h + "/members/abc", map[string]any{"role": "owner"}, 404, "not_found"},
+
+		{"only owner leaves", w.aniTok, "DELETE", h + "/members/" + w.aniMember, nil, 409, "last_owner"},
+		{"member removes the owner", w.budiTok, "DELETE", h + "/members/" + w.aniMember, nil, 403, "forbidden"},
+		{"non-member removes", w.ciciTok, "DELETE", h + "/members/" + w.budiMember, nil, 404, "not_found"},
+		{"anonymous removes", "", "DELETE", h + "/members/" + w.budiMember, nil, 401, "unauthenticated"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.who, func(t *testing.T) {
-			rec := e.do("GET", tt.path, tt.token, nil)
-			status(t, rec, tt.want, tt.code)
-			if tt.who == "member" && decode[hh](t, rec).MyRole != "member" {
-				t.Fatalf("member sees my_role %s", rec.Body.String())
-			}
+			status(t, e.do(tt.method, tt.path, tt.token, tt.body), tt.want, tt.code)
 		})
+	}
+	if got := decode[hh](t, e.do("GET", h, w.budiTok, nil)); got.MyRole != "member" {
+		t.Fatalf("member sees my_role %q", got.MyRole)
 	}
 	status(t, e.do("GET", "/me/households", "", nil), 401, "unauthenticated")
 	status(t, e.do("POST", "/households", "", map[string]any{"name": "Rumah"}), 401, "unauthenticated")
-	if got := decode[struct{ Data []hh }](t, e.do("GET", "/me/households", memberTok, nil)).Data; len(got) != 1 || got[0].MyRole != "member" {
-		t.Fatalf("member list = %+v", got)
+}
+
+// US-007 and US-008 end to end: list (AC-007-1), promote (AC-007-2), last owner
+// (AC-007-3), remove (AC-007-4), settings (AC-008-1), leave (AC-008-2).
+func TestHousehold_MembersRolesSettings(t *testing.T) {
+	w := newWorld(t)
+	e := w.e
+	h := "/households/" + w.hid
+
+	list := decode[struct{ Data []member }](t, e.do("GET", h+"/members", w.budiTok, nil)).Data
+	if len(list) != 2 || list[0].FullName != "Ani Lestari" || list[0].Role != "owner" || list[1].FullName != "Budi Santoso" || list[1].Email != w.budi.String()+"@mail.test" {
+		t.Fatalf("members = %+v", list)
 	}
 
-	// A removed member loses access on the next request (AC-007-4 groundwork).
-	if _, err := e.pool.Exec(context.Background(), `UPDATE household.members SET removed_at = now() WHERE user_id = $1`, member); err != nil {
+	status(t, e.do("PATCH", h+"/members/"+w.aniMember, w.aniTok, map[string]any{"role": "member"}), 409, "last_owner")
+	status(t, e.do("PATCH", h+"/members/"+w.budiMember, w.aniTok, map[string]any{"role": "admin"}), 422, "validation_failed")
+	up := e.do("PATCH", h+"/members/"+w.budiMember, w.aniTok, map[string]any{"role": "owner"})
+	status(t, up, 200, "")
+	if m := decode[member](t, up); m.Role != "owner" || m.FullName != "Budi Santoso" {
+		t.Fatalf("promoted = %+v", m)
+	}
+	// Two owners: Ani steps down, then Budi (now the only owner) cannot leave.
+	status(t, e.do("PATCH", h+"/members/"+w.aniMember, w.aniTok, map[string]any{"role": "member"}), 200, "")
+	status(t, e.do("DELETE", h+"/members/"+w.budiMember, w.budiTok, nil), 409, "last_owner")
+	status(t, e.do("PATCH", h, w.aniTok, map[string]any{"name": "Rumah Ani"}), 403, "forbidden")
+
+	// Settings (AC-008-1, SRS-HH-014), as the new owner.
+	status(t, e.do("PATCH", h, w.budiTok, map[string]any{}), 422, "validation_failed")
+	bad := e.do("PATCH", h, w.budiTok, map[string]any{"timezone": "Mars/Olympus"})
+	status(t, bad, 422, "")
+	if !strings.Contains(bad.Body.String(), "invalid_timezone") {
+		t.Fatalf("want invalid_timezone, got %s", bad.Body.String())
+	}
+	got := decode[hh](t, e.do("PATCH", h, w.budiTok, map[string]any{"name": "  Rumah   Budi ", "timezone": "Asia/Jayapura"}))
+	if got.Name != "Rumah Budi" || got.Timezone != "Asia/Jayapura" || got.MyRole != "owner" {
+		t.Fatalf("updated = %+v", got)
+	}
+
+	// Ani (member now) leaves (AC-008-2); she loses access at once.
+	status(t, e.do("DELETE", h+"/members/"+w.aniMember, w.aniTok, nil), 204, "")
+	status(t, e.do("GET", h, w.aniTok, nil), 404, "not_found")
+	if mine := decode[struct{ Data []hh }](t, e.do("GET", "/me/households", w.aniTok, nil)).Data; len(mine) != 0 {
+		t.Fatalf("Ani still lists %+v", mine)
+	}
+	var removedBy string
+	if err := e.pool.QueryRow(context.Background(), `SELECT removed_by FROM household.members WHERE id = $1`, w.aniMember).Scan(&removedBy); err != nil || removedBy != w.ani.String() {
+		t.Fatalf("removed_by = %q, %v", removedBy, err)
+	}
+
+	// Owner removes a member (AC-007-4): re-add Ani as member, Budi removes her.
+	again := ids.New()
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO household.members (id, household_id, user_id, role) VALUES ($1, $2, $3, 'member')`, again, w.hid, w.ani); err != nil {
 		t.Fatal(err)
 	}
-	status(t, e.do("GET", "/households/"+h.ID, memberTok, nil), 404, "not_found")
+	status(t, e.do("GET", h, w.aniTok, nil), 200, "")
+	status(t, e.do("DELETE", h+"/members/"+again.String(), w.budiTok, nil), 204, "")
+	status(t, e.do("GET", h+"/members", w.aniTok, nil), 404, "not_found")
+	status(t, e.do("DELETE", h+"/members/"+again.String(), w.budiTok, nil), 404, "not_found")
+}
+
+// BR-013 under concurrency: two owners demote each other at the same time; the owner
+// row lock lets exactly one succeed, so one owner always remains.
+func TestHousehold_LastOwnerConcurrency(t *testing.T) {
+	for range 5 {
+		w := newWorld(t)
+		e := w.e
+		h := "/households/" + w.hid
+		status(t, e.do("PATCH", h+"/members/"+w.budiMember, w.aniTok, map[string]any{"role": "owner"}), 200, "")
+		var wg sync.WaitGroup
+		codes := make([]int, 2)
+		for i, c := range []struct{ tok, target string }{{w.aniTok, w.budiMember}, {w.budiTok, w.aniMember}} {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				codes[i] = e.send("PATCH", h+"/members/"+c.target, c.tok, map[string]any{"role": "member"}, false).Code
+			}()
+		}
+		wg.Wait()
+		var owners int
+		if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM household.members WHERE household_id = $1 AND role = 'owner' AND removed_at IS NULL`, w.hid).Scan(&owners); err != nil {
+			t.Fatal(err)
+		}
+		if owners != 1 {
+			t.Fatalf("owners = %d after concurrent demotions (codes %v); want 1", owners, codes)
+		}
+		if (codes[0] != 200 || codes[1] != 403) && (codes[0] != 403 || codes[1] != 200) {
+			t.Fatalf("codes = %v; want one 200 and one 403 (the loser is no longer an owner)", codes)
+		}
+	}
 }
 
 // Every household operation implemented so far has a contract-checked response.
 func TestHousehold_ContractCoverage(t *testing.T) {
+	if os.Getenv("TEST_DATABASE_URL") == "" {
+		t.Skip("TEST_DATABASE_URL not set; the subtests that cover the operations skip too")
+	}
 	t.Run("create-list-get", TestHousehold_CreateListGet)
 	t.Run("matrix", TestHousehold_AuthorizationMatrix)
-	for _, op := range []string{"listMyHouseholds", "createHousehold", "getHousehold"} {
+	t.Run("members", TestHousehold_MembersRolesSettings)
+	for _, op := range []string{"listMyHouseholds", "createHousehold", "getHousehold", "updateHousehold", "listMembers", "changeMemberRole", "removeMember"} {
 		if !contracttest.Covered(op) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}

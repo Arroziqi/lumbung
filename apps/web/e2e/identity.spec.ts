@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createHousehold, expectOverview } from './support/household';
+import { createHousehold, expectOverview, renameHousehold } from './support/household';
 import { expectOnboarding, expectOnLogin, formReady, login, newUser, openForm, register } from './support/identity';
 import { latestEmailTo, resetLinkFrom } from './support/mailpit';
 
@@ -30,7 +30,15 @@ test.describe('identity', () => {
     await page.goto('/onboarding'); // MT-HH-04, OQ-11: onboarding only without a household
     await expect(page).toHaveURL(`/h/${householdId}/overview`);
 
-    await page.getByRole('button', { name: 'Keluar' }).click(); // MT-ID-12, AC-002-4
+    await renameHousehold(page, 'Keluarga Ani', 'Rumah Ani'); // MT-HH-16, AC-008-1
+    await expect(page.getByText('Kamu satu-satunya pemilik. Jadikan anggota lain pemilik dulu.')).toBeVisible(); // MT-HH-18, BR-013
+    await expect(page.getByRole('button', { name: 'Keluar dari Rumah Ani' })).toBeDisabled();
+    await page.getByRole('link', { name: '← Pengaturan' }).click();
+    await page.getByRole('link', { name: 'Anggota & undangan' }).click(); // MT-HH-10, AC-007-1
+    await expect(page.getByText(`${user.fullName} (kamu)`)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Keluarkan/ })).toHaveCount(0); // owners do not manage themselves here
+
+    await page.getByRole('button', { name: 'Keluar', exact: true }).click(); // MT-ID-12, AC-002-4
     await expectOnLogin(page);
     await page.goto('/');
     await expectOnLogin(page);
@@ -40,7 +48,7 @@ test.describe('identity', () => {
 
     await login(page, user.email, user.password); // MT-ID-09, AC-002-1 → MT-HH-05: straight to the household
     await expect(page).toHaveURL(`/h/${householdId}/overview`);
-    await expectOverview(page, 'Keluarga Ani');
+    await expectOverview(page, 'Rumah Ani');
   });
 
   test('E2E-09: forgot password → reset link from Mailpit → new password works, old session signed out', async ({ page, browser }, info) => {

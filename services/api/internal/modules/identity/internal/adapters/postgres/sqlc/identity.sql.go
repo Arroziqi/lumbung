@@ -197,6 +197,36 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 	return i, err
 }
 
+const getUserSummaries = `-- name: GetUserSummaries :many
+SELECT id, email, full_name FROM identity.users WHERE id = ANY($1::uuid[])
+`
+
+type GetUserSummariesRow struct {
+	ID       uuid.UUID
+	Email    string
+	FullName string
+}
+
+func (q *Queries) GetUserSummaries(ctx context.Context, ids []uuid.UUID) ([]GetUserSummariesRow, error) {
+	rows, err := q.db.Query(ctx, getUserSummaries, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetUserSummariesRow
+	for rows.Next() {
+		var i GetUserSummariesRow
+		if err := rows.Scan(&i.ID, &i.Email, &i.FullName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const invalidateUnusedResets = `-- name: InvalidateUnusedResets :exec
 UPDATE identity.password_resets SET invalidated_at = $2
 WHERE user_id = $1 AND used_at IS NULL AND invalidated_at IS NULL

@@ -57,6 +57,15 @@ func (s users) ByID(_ context.Context, id ids.ID) (domain.User, error) {
 	}
 	return u, nil
 }
+func (s users) Summaries(_ context.Context, userIDs []ids.ID) ([]domain.User, error) {
+	var out []domain.User
+	for _, id := range userIDs {
+		if u, ok := s.users[id]; ok {
+			out = append(out, u)
+		}
+	}
+	return out, nil
+}
 func (s users) SetPassword(_ context.Context, id ids.ID, hash string, _ time.Time) error {
 	u := s.users[id]
 	u.PasswordHash = hash

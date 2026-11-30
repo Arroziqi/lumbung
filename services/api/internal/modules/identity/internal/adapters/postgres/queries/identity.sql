@@ -44,3 +44,6 @@ FROM identity.password_resets WHERE token_hash = $1;
 -- name: MarkPasswordResetUsed :execrows
 UPDATE identity.password_resets SET used_at = $2
 WHERE id = $1 AND used_at IS NULL AND invalidated_at IS NULL;
+
+-- name: GetUserSummaries :many
+SELECT id, email, full_name FROM identity.users WHERE id = ANY(@ids::uuid[]);

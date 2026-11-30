@@ -23,3 +23,17 @@ export async function expectOverview(page: Page, householdName: string) {
   await expect(page.getByRole('banner').getByText(householdName)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Belum ada transaksi' })).toBeVisible();
 }
+
+/** S-15 Rumah tangga (US-008, AC-008-1): rename through Pengaturan. */
+export async function renameHousehold(page: Page, from: string, to: string) {
+  await page.getByRole('banner').getByRole('link', { name: 'Pengaturan' }).click();
+  await page.getByRole('link', { name: 'Rumah tangga' }).click();
+  await expect(page.getByRole('heading', { name: 'Rumah tangga', level: 1 })).toBeVisible();
+  await formReady(page);
+  const name = page.getByLabel('Nama rumah tangga');
+  await expect(name).toHaveValue(from);
+  await name.fill(to);
+  await page.getByRole('button', { name: 'Simpan' }).click();
+  await expect(page.getByText('Pengaturan disimpan.')).toBeVisible();
+  await expect(page.getByRole('banner').getByText(to)).toBeVisible();
+}

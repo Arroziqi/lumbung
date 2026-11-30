@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createHouseholdSchema, householdHome } from './schemas';
+import { createHouseholdSchema, formatJoined, householdHome, timezoneOptions, updateHouseholdSchema } from './schemas';
 
 const issues = (v: unknown) => {
   const r = createHouseholdSchema.safeParse(v);
@@ -26,5 +26,27 @@ describe('createHouseholdSchema (SRS-HH-001, AC-003-3)', () => {
 describe('householdHome', () => {
   it('points at the overview route', () => {
     expect(householdHome('abc')).toBe('/h/abc/overview');
+  });
+});
+
+describe('formatJoined', () => {
+  it('uses the household timezone', () => {
+    // 2026-11-26T18:30Z is already 27 Nov in Jakarta (UTC+7) but 26 Nov in UTC.
+    expect(formatJoined('2026-11-26T18:30:00Z', 'Asia/Jakarta')).toBe('27 Nov 2026');
+    expect(formatJoined('2026-11-26T18:30:00Z', 'UTC')).toBe('26 Nov 2026');
+  });
+});
+
+describe('timezoneOptions', () => {
+  it('adds an unlisted current zone once', () => {
+    expect(timezoneOptions('Asia/Jakarta')).toEqual(['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura']);
+    expect(timezoneOptions('Europe/Amsterdam')).toEqual(['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura', 'Europe/Amsterdam']);
+  });
+});
+
+describe('updateHouseholdSchema (SRS-HH-014)', () => {
+  it('normalizes the name and accepts any non-empty zone', () => {
+    expect(updateHouseholdSchema.parse({ name: ' Rumah  Ani ', timezone: 'Europe/Amsterdam' })).toEqual({ name: 'Rumah Ani', timezone: 'Europe/Amsterdam' });
+    expect(updateHouseholdSchema.safeParse({ name: 'A', timezone: 'Asia/Jakarta' }).success).toBe(false);
   });
 });

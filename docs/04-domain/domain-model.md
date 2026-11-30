@@ -2,9 +2,9 @@
 id: DOMAIN-MODEL
 title: Domain Model
 status: Living
-version: 1.1.0
+version: 1.1.1
 owner: Tech Lead
-last_updated: 2026-11-25
+last_updated: 2026-11-30
 related: [SRS-MVP1, BUDGET-ENGINE, DB-SCHEMA, ARCH-OVERVIEW]
 ---
 
@@ -46,8 +46,8 @@ flowchart LR
 ### Public contract
 ```go
 type UserDirectory interface {
-    GetUsers(ctx context.Context, ids []ids.UserID) (map[ids.UserID]UserSummary, error) // id, full_name, email
-    FindByEmail(ctx context.Context, email string) (UserSummary, bool, error)
+    GetUsers(ctx context.Context, ids []ids.UserID) (map[ids.UserID]UserSummary, error) // id, full_name, email, avatar_url
+    FindByEmail(ctx context.Context, email string) (UserSummary, bool, error)            // with email invitations
 }
 type TokenIssuer interface { /* used by bootstrap only */ }
 ```
@@ -71,6 +71,7 @@ type TokenIssuer interface { /* used by bootstrap only */ }
 
 ### Public contract
 ```go
+// Implemented as household.Resolver = auth.MembershipResolver, used by auth.RequireMember.
 type MembershipResolver interface { // used by platform/authn middleware
     Resolve(ctx context.Context, userID ids.UserID, householdID ids.HouseholdID) (actor.Actor, bool, error)
 }

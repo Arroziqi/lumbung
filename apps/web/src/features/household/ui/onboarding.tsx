@@ -67,7 +67,7 @@ export function Onboarding({ fullName }: { fullName: string }) {
       {mine.isError ? <Notice tone="danger">{te('internal_error')}</Notice> : null}
       {formError ? <Notice tone="danger">{formError}</Notice> : null}
       <form className="grid gap-4" onSubmit={onSubmit} noValidate aria-labelledby="create-household-title">
-        <h2 id="create-household-title" className="text-title text-text">{t('onboarding.createTitle')}</h2>
+        <h2 id="create-household-title" className="text-lead font-semibold text-text">{t('onboarding.createTitle')}</h2>
         <Field id="name" label={t('fields.name')} error={fieldMessage('name', errors.name?.message)}>
           {(aria) => <Input {...aria} autoComplete="off" placeholder={t('fields.namePlaceholder')} {...register('name')} />}
         </Field>

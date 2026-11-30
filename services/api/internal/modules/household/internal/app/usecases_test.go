@@ -24,8 +24,78 @@ func (uow) Do(ctx context.Context, fn func(context.Context) error) error { retur
 type repo struct {
 	households map[ids.ID]domain.Household
 	members    []NewMember
+	removed    map[ids.ID]bool
 	failCreate error
 	failRead   error
+}
+
+func (r *repo) active(hid ids.ID) []*NewMember {
+	var out []*NewMember
+	for i := range r.members {
+		if m := &r.members[i]; m.HouseholdID == hid && !r.removed[m.ID] {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+func (r *repo) Update(_ context.Context, hid ids.ID, name, tz *string, _ time.Time) error {
+	h := r.households[hid]
+	if name != nil {
+		h.Name = *name
+	}
+	if tz != nil {
+		h.Timezone = *tz
+	}
+	r.households[hid] = h
+	return nil
+}
+func (r *repo) LockOwners(_ context.Context, hid ids.ID) ([]ids.ID, error) {
+	var out []ids.ID
+	for _, m := range r.active(hid) {
+		if m.Role == actor.RoleOwner {
+			out = append(out, m.UserID)
+		}
+	}
+	return out, nil
+}
+func (r *repo) MemberForUpdate(_ context.Context, hid, mid ids.ID) (domain.Member, error) {
+	for _, m := range r.active(hid) {
+		if m.ID == mid {
+			return domain.Member{ID: m.ID, HouseholdID: hid, UserID: m.UserID, Role: m.Role, JoinedAt: m.JoinedAt}, nil
+		}
+	}
+	return domain.Member{}, ErrNotFound
+}
+func (r *repo) SetRole(_ context.Context, hid, mid ids.ID, role actor.Role) error {
+	for _, m := range r.active(hid) {
+		if m.ID == mid {
+			m.Role = role
+		}
+	}
+	return nil
+}
+func (r *repo) Remove(_ context.Context, _, mid, _ ids.ID, _ time.Time) error {
+	r.removed[mid] = true
+	return nil
+}
+func (r *repo) Members(_ context.Context, hid ids.ID) ([]domain.Member, error) {
+	var out []domain.Member
+	for _, m := range r.active(hid) {
+		out = append(out, domain.Member{ID: m.ID, HouseholdID: hid, UserID: m.UserID, Role: m.Role, JoinedAt: m.JoinedAt})
+	}
+	return out, nil
+}
+
+type directory map[ids.ID]UserInfo
+
+func (d directory) Users(_ context.Context, userIDs []ids.ID) (map[ids.ID]UserInfo, error) {
+	out := map[ids.ID]UserInfo{}
+	for _, id := range userIDs {
+		if u, ok := d[id]; ok {
+			out[id] = u
+		}
+	}
+	return out, nil
 }
 
 func (r *repo) Create(_ context.Context, h domain.Household) error {
@@ -43,8 +113,8 @@ func (r *repo) ForMember(_ context.Context, hid, uid ids.ID) (domain.Membership,
 	if r.failRead != nil {
 		return domain.Membership{}, r.failRead
 	}
-	for _, m := range r.members {
-		if m.HouseholdID == hid && m.UserID == uid {
+	for _, m := range r.active(hid) {
+		if m.UserID == uid {
 			return domain.Membership{Household: r.households[hid], Role: m.Role}, nil
 		}
 	}
@@ -64,7 +134,13 @@ func (r *repo) ListForUser(_ context.Context, uid ids.ID) ([]domain.Membership, 
 
 type publisher struct {
 	created []Created
+	removed []ids.ID
 	err     error
+}
+
+func (p *publisher) MemberRemoved(_ context.Context, _, uid ids.ID) error {
+	p.removed = append(p.removed, uid)
+	return nil
 }
 
 func (p *publisher) HouseholdCreated(_ context.Context, e Created) error {
@@ -75,10 +151,10 @@ func (p *publisher) HouseholdCreated(_ context.Context, e Created) error {
 var t0 = time.Date(2026, 11, 30, 3, 0, 0, 0, time.UTC)
 
 func newDeps() (*Deps, *repo, *publisher, *fakeClock) {
-	r := &repo{households: map[ids.ID]domain.Household{}}
+	r := &repo{households: map[ids.ID]domain.Household{}, removed: map[ids.ID]bool{}}
 	p := &publisher{}
 	c := &fakeClock{t: t0}
-	return &Deps{UoW: uow{}, Households: r, Events: p, Clock: c}, r, p, c
+	return &Deps{UoW: uow{}, Households: r, Events: p, Users: directory{}, Clock: c}, r, p, c
 }
 
 func ptr(s string) *string { return &s }
@@ -179,5 +255,138 @@ func TestListGetResolve(t *testing.T) {
 	r.households[first.Household.ID] = h
 	if _, _, err := (ResolveMembership{d}).Execute(ctx, ani, first.Household.ID); err == nil {
 		t.Fatal("a stored invalid timezone must surface as an error")
+	}
+}
+
+type fixture struct {
+	d             *Deps
+	r             *repo
+	p             *publisher
+	hid           ids.ID
+	owner, member actor.Actor
+	ownerM, memM  ids.ID
+}
+
+// newHousehold: Ani owns a household, Budi is a member.
+func newHousehold(t *testing.T) fixture {
+	t.Helper()
+	d, r, p, c := newDeps()
+	ani, budi := ids.New(), ids.New()
+	d.Users = directory{ani: {FullName: "Ani Lestari", Email: "ani@mail.test"}, budi: {FullName: "Budi", Email: "budi@mail.test"}}
+	m, err := CreateHousehold{d}.Execute(context.Background(), CreateCmd{UserID: ani, Name: "Keluarga Ani"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hid := m.Household.ID
+	c.t = t0.Add(time.Hour)
+	budiM := ids.New()
+	r.members = append(r.members, NewMember{ID: budiM, HouseholdID: hid, UserID: budi, Role: actor.RoleMember, JoinedAt: c.t})
+	return fixture{d: d, r: r, p: p, hid: hid, ownerM: r.members[0].ID, memM: budiM,
+		owner: actor.Actor{UserID: ani, HouseholdID: hid, Role: actor.RoleOwner}, member: actor.Actor{UserID: budi, HouseholdID: hid, Role: actor.RoleMember}}
+}
+
+func kindCode(err error) string {
+	if err == nil {
+		return ""
+	}
+	if e, ok := apperr.As(err); ok {
+		return e.Code
+	}
+	return "internal"
+}
+
+// AC-007-1.
+func TestListMembers(t *testing.T) {
+	t.Parallel()
+	f := newHousehold(t)
+	got, err := ListMembers{f.d}.Execute(context.Background(), f.member)
+	if err != nil || len(got) != 2 || got[0].User.FullName != "Ani Lestari" || got[0].Role != actor.RoleOwner || got[1].User.Email != "budi@mail.test" {
+		t.Fatalf("members = %+v, %v", got, err)
+	}
+	f.d.Users = directory{}
+	if _, err := (ListMembers{f.d}).Execute(context.Background(), f.member); err == nil {
+		t.Fatal("a member without a user must be an error")
+	}
+}
+
+// AC-007-2, AC-007-3, SRS §4.
+func TestChangeMemberRole(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := newHousehold(t)
+	uc := ChangeMemberRole{f.d}
+	if _, err := uc.Execute(ctx, f.owner, ChangeRoleCmd{MemberID: f.ownerM, Role: "member"}); kindCode(err) != "last_owner" {
+		t.Fatalf("only owner demotes self: %v", err)
+	}
+	if _, err := uc.Execute(ctx, f.member, ChangeRoleCmd{MemberID: f.memM, Role: "owner"}); kindCode(err) != "forbidden" {
+		t.Fatalf("member promotes self: %v", err)
+	}
+	if _, err := uc.Execute(ctx, f.owner, ChangeRoleCmd{MemberID: f.memM, Role: "admin"}); kindCode(err) != "validation_failed" {
+		t.Fatalf("bad role: %v", err)
+	}
+	if _, err := uc.Execute(ctx, f.owner, ChangeRoleCmd{MemberID: ids.New(), Role: "owner"}); kindCode(err) != "not_found" {
+		t.Fatalf("unknown member: %v", err)
+	}
+	v, err := uc.Execute(ctx, f.owner, ChangeRoleCmd{MemberID: f.memM, Role: "owner"})
+	if err != nil || v.Role != actor.RoleOwner || v.User.FullName != "Budi" {
+		t.Fatalf("promote: %+v, %v", v, err)
+	}
+	// Two owners now: Ani may step down. A stale actor role is re-read under lock.
+	if _, err := uc.Execute(ctx, f.owner, ChangeRoleCmd{MemberID: f.ownerM, Role: "member"}); err != nil {
+		t.Fatalf("demote self with another owner: %v", err)
+	}
+	if _, err := uc.Execute(ctx, f.owner, ChangeRoleCmd{MemberID: f.memM, Role: "member"}); kindCode(err) != "forbidden" {
+		t.Fatalf("demoted owner with a stale actor must be forbidden: %v", err)
+	}
+}
+
+// AC-007-3, AC-007-4, AC-008-2.
+func TestRemoveMember(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := newHousehold(t)
+	uc := RemoveMember{f.d}
+	if err := uc.Execute(ctx, f.member, f.ownerM); kindCode(err) != "forbidden" {
+		t.Fatalf("member removes owner: %v", err)
+	}
+	if err := uc.Execute(ctx, f.owner, f.ownerM); kindCode(err) != "last_owner" {
+		t.Fatalf("only owner leaves: %v", err)
+	}
+	if err := uc.Execute(ctx, f.member, f.memM); err != nil {
+		t.Fatalf("member leaves: %v", err)
+	}
+	if len(f.p.removed) != 1 || f.p.removed[0] != f.member.UserID {
+		t.Fatalf("MemberRemoved = %v", f.p.removed)
+	}
+	if err := uc.Execute(ctx, f.owner, f.memM); kindCode(err) != "not_found" {
+		t.Fatalf("removing twice: %v", err)
+	}
+	if _, ok, _ := (ResolveMembership{f.d}).Execute(ctx, f.member.UserID, f.hid); ok {
+		t.Fatal("a removed member must lose access (AC-007-4)")
+	}
+}
+
+// AC-008-1, AC-008-3, SRS-HH-014.
+func TestUpdateHousehold(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := newHousehold(t)
+	uc := UpdateHousehold{f.d}
+	if _, err := uc.Execute(ctx, f.member, UpdateCmd{Name: ptr("Baru")}); kindCode(err) != "forbidden" {
+		t.Fatalf("member edits: %v", err)
+	}
+	if _, err := uc.Execute(ctx, f.owner, UpdateCmd{}); kindCode(err) != "validation_failed" {
+		t.Fatalf("empty update: %v", err)
+	}
+	if _, err := uc.Execute(ctx, f.owner, UpdateCmd{Name: ptr("A"), Timezone: ptr("Nope/Zone")}); kindCode(err) != "validation_failed" {
+		t.Fatalf("invalid update: %v", err)
+	}
+	m, err := uc.Execute(ctx, f.owner, UpdateCmd{Timezone: ptr("Asia/Makassar")})
+	if err != nil || m.Household.Name != "Keluarga Ani" || m.Household.Timezone != "Asia/Makassar" {
+		t.Fatalf("tz only: %+v, %v", m, err)
+	}
+	m, err = uc.Execute(ctx, f.owner, UpdateCmd{Name: ptr("  Rumah   Ani ")})
+	if err != nil || m.Household.Name != "Rumah Ani" || m.Household.Timezone != "Asia/Makassar" {
+		t.Fatalf("name only: %+v, %v", m, err)
 	}
 }
