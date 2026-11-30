@@ -56,6 +56,7 @@ func New(d Deps) *Module {
 		Record: app.RecordTransaction{Deps: core},
 		List:   app.ListTransactions{Deps: core}, Get: app.GetTransaction{Deps: core},
 		Update: app.UpdateTransaction{Deps: core}, Delete: app.DeleteTransaction{Deps: core},
+		Suggest:     app.ListSuggestions{Deps: core},
 		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
 	}
 	return &Module{http: h, seed: app.SeedDefaults{Deps: core}}

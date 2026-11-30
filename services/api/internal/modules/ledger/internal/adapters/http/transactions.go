@@ -9,6 +9,7 @@ import (
 
 	"lumbung/services/api/internal/kernel/apperr"
 	"lumbung/services/api/internal/kernel/ids"
+	"lumbung/services/api/internal/kernel/money"
 	"lumbung/services/api/internal/modules/ledger/internal/app"
 	"lumbung/services/api/internal/modules/ledger/internal/domain"
 	"lumbung/services/api/internal/platform/httpserver"
@@ -252,4 +253,39 @@ func (h *Handlers) deleteTx(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handlers) suggestions(w http.ResponseWriter, r *http.Request) {
+	a, ok := actorOf(w, r)
+	if !ok {
+		return
+	}
+	s, err := h.Suggest.Execute(r.Context(), a, r.URL.Query().Get("q"), r.URL.Query().Get("limit"))
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	type suggestionDTO struct {
+		Name             string       `json:"name"`
+		TimesUsed        int          `json:"times_used"`
+		Category         *categoryRef `json:"category"`
+		CommonLineTotals []int64      `json:"common_line_totals"`
+	}
+	amounts := func(in []money.IDR) []int64 {
+		out := make([]int64, 0, len(in))
+		for _, a := range in {
+			out = append(out, a.Int64())
+		}
+		return out
+	}
+	data := make([]suggestionDTO, 0, len(s.Items))
+	for _, x := range s.Items {
+		d := suggestionDTO{Name: x.Name, TimesUsed: x.TimesUsed, CommonLineTotals: amounts(x.LineTotals)}
+		if x.Category != nil {
+			ref := toCategoryRef(*x.Category)
+			d.Category = &ref
+		}
+		data = append(data, d)
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"data": data, "common_line_totals": amounts(s.CommonLineTotals)})
 }

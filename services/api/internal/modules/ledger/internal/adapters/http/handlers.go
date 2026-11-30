@@ -30,6 +30,7 @@ type Handlers struct {
 	Get             app.GetTransaction
 	Update          app.UpdateTransaction
 	Delete          app.DeleteTransaction
+	Suggest         app.ListSuggestions
 	RequireAuth     func(http.Handler) http.Handler
 	// RequireMember resolves the actor; non-members get 404 (SRS-HH-013).
 	RequireMember func(http.Handler) http.Handler
@@ -44,6 +45,7 @@ func (h *Handlers) Routes(r chi.Router) {
 		r.Patch("/{categoryId}", h.update)
 		r.Delete("/{categoryId}", h.archive)
 	})
+	r.With(h.RequireAuth, h.RequireMember).Get("/households/{householdId}/item-suggestions", h.suggestions)
 	r.Route("/households/{householdId}/transactions", func(r chi.Router) {
 		r.Use(h.RequireAuth, h.RequireMember)
 		r.Get("/", h.listTx)

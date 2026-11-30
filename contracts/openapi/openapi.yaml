@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.6.0
+  version: 1.6.1
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -593,6 +593,12 @@ paths:
       tags: [ledger]
       operationId: listItemSuggestions
       summary: Frequent item names and prices for the entry form (SRS-TRX-014)
+      description: |
+        Any member. Source: items of transactions that are not deleted, dated within the
+        last 180 days (household timezone). Names are grouped ignoring case and repeated
+        spaces; the most recent spelling is shown. `q` matches anywhere in the name; names
+        starting with `q` come first, then by times used, then by most recent use. Category
+        and line totals: most frequent first, ties broken by the most recent use.
       parameters:
         - name: q
           in: query
@@ -618,7 +624,9 @@ paths:
                     maxItems: 3
                     description: Household-wide most frequent line totals (used when the item is new).
                     items: { $ref: '#/components/schemas/Money' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
 
   /households/{householdId}/transactions:
     parameters:
