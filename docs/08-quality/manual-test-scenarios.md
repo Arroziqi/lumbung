@@ -213,6 +213,26 @@ named "Minyak goreng".
 
 Not yet: name and price suggestions (last M2 PR); report and overview updates (M4).
 
+## 4. Budgeting — M3
+
+### 4.1 Set and change the monthly budget (US-015..US-017)
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-BG-01 | Header → **Anggaran**. | This month (household timezone) with ‹ › to move months; "Belum ada anggaran untuk …". As owner **Atur anggaran**; as member "Pemilik rumah tangga belum mengatur anggaran bulan ini." |
+| MT-BG-02 | As owner, this month: **Atur anggaran** `2jt` → **Simpan**. | "Anggaran disimpan."; Rp2.000.000; weeks that ended before this week say "Tidak dilacak" and *Selesai*; this week *Berjalan*; later weeks *Akan datang*; Total target = budget minus what was spent before this week (AC-015-4, TV-006). |
+| MT-BG-03 | Go to next month (›), set `2jt`. | Every week *Akan datang*; targets split by days (a 7-day week gets 7× a 1-day week, ± Rp1) and Total target Rp2.000.000 (AC-015-1). |
+| MT-BG-04 | **Ubah** → `2,4jt`, reason `Gaji naik`, **Simpan**. | Riwayat: "Revisi 2 · Ani · … · “Gaji naik”" above "Revisi 1" (AC-017-2). For this month: this week's target and past weeks stay; only later weeks change (AC-017-1). |
+| MT-BG-05 | **Ubah** → keep the same amount → **Simpan**. | No new revision (AC-017-3). |
+| MT-BG-06 | Go to a month without a budget right after one with a budget. | The button says "Atur anggaran (usul: Rp…)" with last month's amount, prefilled when pressed (AC-015-2). |
+| MT-BG-07 | Amount `-5`, `abc`, or 13 months ahead. | "Isi anggaran 0 sampai Rp1 triliun…" / "Anggaran paling jauh 12 bulan ke depan." (AC-015-3, SRS-BUD-002). |
+| MT-BG-08 | Record an expense this week (+ Catat), reopen Anggaran. | This week's *Realisasi* grows, its target does not move (AC-016-4); *Terpakai* and *Sisa* update. Spending above the target shows "Di atas target". |
+| MT-BG-09 | Set a budget for a past month. | All weeks *Selesai* and "Tidak dilacak"; changing it adds a revision but no target changes (AC-017-4). |
+| MT-BG-10 | Optional, with `psql lumbung_dev`: `SELECT segment_start, target_amount, status, revision_number FROM budgeting.weekly_allocations ORDER BY segment_start;` and `SELECT reason, count(*) FROM budgeting.weekly_allocation_revisions GROUP BY 1;` | One row per week of each budget; revisions with `initial_allocation`, `budget_changed`, and `week_rollover` after a week change. |
+
+Weekly rollovers happen on the first read after a week starts (ADR-0007): open Anggaran
+on a Monday to see last week close and this week's new target.
+
 ### Run log
 
 | Date | Tester | Result | Notes |
