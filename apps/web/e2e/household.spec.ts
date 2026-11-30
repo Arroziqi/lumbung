@@ -71,6 +71,11 @@ test.describe('household', () => {
       }, householdId);
       expect(status).toBe(403);
 
+      // E2E-08 / SRS §4 "Put monthly budget": a member reads budgets but cannot set them.
+      await device.getByRole('banner').getByRole('link', { name: 'Anggaran' }).click();
+      await expect(device.getByText('Pemilik rumah tangga belum mengatur anggaran bulan ini.')).toBeVisible();
+      await expect(device.getByRole('button', { name: /Atur anggaran/ })).toHaveCount(0);
+
       // E2E-08 / AC-011-3, AC-012-3: a member sees the owner's transaction but cannot change it.
       await device.goto(`/h/${householdId}/transactions/${aniTx}`);
       await expect(device.getByText('Hanya Ani atau pemilik rumah tangga yang bisa mengubah transaksi ini.')).toBeVisible();

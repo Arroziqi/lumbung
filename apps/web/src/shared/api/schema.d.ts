@@ -514,7 +514,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Monthly budgets of a year */
+        /**
+         * Monthly budgets of a year
+         * @description Any member. Each budget is reconciled before it is returned (ADR-0007).
+         */
         get: operations["listBudgets"];
         put?: never;
         post?: never;
@@ -534,12 +537,18 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Budget of a period with reconciled segments */
+        /**
+         * Budget of a period with reconciled segments
+         * @description Any member. Pending rollovers run first, under the budget's row lock (ADR-0007,
+         *     budget engine §4.4). `actual_amount` is the month's spending so far;
+         *     `utilization_percent` = actual ÷ amount × 100, rounded half up to 1 decimal.
+         */
         get: operations["getBudget"];
         /**
          * Create or change the budget of a period (owner)
          * @description Create → initial allocation (BR-006). Change → revision + future rebalance (BR-007).
-         *     Same amount → no revision. Period at most 12 months ahead.
+         *     Same amount → no revision. Period at most 12 months ahead (422 field code
+         *     `period_too_far`); past periods may be changed but their frozen targets stay.
          */
         put: operations["putBudget"];
         post?: never;
@@ -2131,7 +2140,9 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getBudget: {
@@ -2155,7 +2166,9 @@ export interface operations {
                     "application/json": components["schemas"]["MonthlyBudgetDetail"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     putBudget: {
@@ -2192,6 +2205,7 @@ export interface operations {
                     "application/json": components["schemas"]["MonthlyBudgetDetail"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
@@ -2220,7 +2234,9 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getDashboard: {
