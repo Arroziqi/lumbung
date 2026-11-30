@@ -133,3 +133,11 @@ FROM ledger.transaction_items i
 JOIN ledger.transactions t ON t.id = i.transaction_id AND t.household_id = i.household_id
 WHERE i.household_id = @household_id AND t.deleted_at IS NULL AND t.transaction_date >= @since
 ORDER BY t.transaction_date DESC, t.created_at DESC, i.position;
+-- name: SpendingByDay :many
+-- SpendingReader (backend architecture §4.1): Σ total_amount of live expenses per day.
+SELECT transaction_date AS day, sum(total_amount)::bigint AS total
+FROM ledger.transactions
+WHERE household_id = @household_id AND deleted_at IS NULL
+  AND transaction_date BETWEEN @from_date AND @to_date
+GROUP BY transaction_date
+ORDER BY transaction_date;

@@ -82,6 +82,24 @@ func (s *txs) ItemUses(_ context.Context, hid ids.ID, since calendar.Date) ([]do
 	}
 	return out, nil
 }
+func (s *txs) SpendingByDay(_ context.Context, hid ids.ID, from, to calendar.Date) ([]DaySpending, error) {
+	sum := map[string]money.IDR{}
+	var days []calendar.Date
+	for _, t := range s.live(hid) {
+		if t.Date.Before(from) || t.Date.After(to) {
+			continue
+		}
+		if _, ok := sum[t.Date.String()]; !ok {
+			days = append(days, t.Date)
+		}
+		sum[t.Date.String()] += t.Total
+	}
+	out := make([]DaySpending, 0, len(days))
+	for _, d := range days {
+		out = append(out, DaySpending{Date: d, Amount: sum[d.String()]})
+	}
+	return out, nil
+}
 func (s *txs) SoftDelete(_ context.Context, _, id, _ ids.ID, _ time.Time) error {
 	s.deleted[id] = true
 	return nil
@@ -319,5 +337,27 @@ func TestListSuggestions(t *testing.T) {
 		if _, err := (ListSuggestions{d}).Execute(ctx, owner, "", bad); codeOf(err) != "validation_failed" {
 			t.Errorf("limit %q: %v", bad, err)
 		}
+	}
+}
+
+// BR-004: actual spending excludes deleted transactions and dates outside the range.
+func TestSpending(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	d, _, _, owner, makan := recordSetup(t)
+	for _, date := range []string{"2026-11-28", "2026-11-29", "2026-11-29"} {
+		if _, err := (RecordTransaction{d}).Execute(ctx, owner, RecordCmd{CategoryID: makan.ID.String(), Header: domain.HeaderInput{Date: date},
+			Items: []domain.ItemInput{{Name: "Teh", Quantity: "1", LineTotal: i64(10000)}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sp := Spending{d}
+	from, _ := calendar.ParseDate("2026-11-29")
+	to, _ := calendar.ParseDate("2026-11-30")
+	if got, err := sp.Actual(ctx, owner.HouseholdID, from, to); err != nil || got != 20000 {
+		t.Fatalf("actual = %d, %v", got, err)
+	}
+	if got, _ := sp.Actual(ctx, owner.HouseholdID, to, from); got != 0 {
+		t.Fatalf("from after to = %d", got)
 	}
 }

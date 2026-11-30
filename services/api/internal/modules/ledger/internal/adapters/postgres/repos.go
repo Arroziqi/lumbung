@@ -376,3 +376,16 @@ func (r *Transactions) ItemUses(ctx context.Context, householdID ids.ID, since c
 	}
 	return out, nil
 }
+
+// SpendingByDay sums live transactions per day (uses ix_transactions_household_date).
+func (r *Transactions) SpendingByDay(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]app.DaySpending, error) {
+	rows, err := r.q(ctx).SpendingByDay(ctx, sqlc.SpendingByDayParams{HouseholdID: householdID, FromDate: date(from), ToDate: date(to)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]app.DaySpending, 0, len(rows))
+	for _, x := range rows {
+		out = append(out, app.DaySpending{Date: dateOf(x.Day), Amount: money.IDR(x.Total)})
+	}
+	return out, nil
+}

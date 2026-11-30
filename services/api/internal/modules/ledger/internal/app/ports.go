@@ -53,6 +53,14 @@ type TransactionRepo interface {
 	SoftDelete(ctx context.Context, householdID, id, by ids.ID, at time.Time) error
 	// ItemUses returns the items of live transactions dated on or after since, newest first.
 	ItemUses(ctx context.Context, householdID ids.ID, since calendar.Date) ([]domain.ItemUse, error)
+	// SpendingByDay sums live transactions per day in from..to (days without spending are absent).
+	SpendingByDay(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]DaySpending, error)
+}
+
+// DaySpending is the actual spending of one day (BR-004).
+type DaySpending struct {
+	Date   calendar.Date
+	Amount money.IDR
 }
 
 // GroupTotal is a count and sum for one day ("YYYY-MM-DD") or month ("YYYY-MM").

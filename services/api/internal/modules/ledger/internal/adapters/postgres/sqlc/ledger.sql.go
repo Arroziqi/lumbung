@@ -687,6 +687,47 @@ func (q *Queries) SoftDeleteTransaction(ctx context.Context, arg SoftDeleteTrans
 	return err
 }
 
+const spendingByDay = `-- name: SpendingByDay :many
+SELECT transaction_date AS day, sum(total_amount)::bigint AS total
+FROM ledger.transactions
+WHERE household_id = $1 AND deleted_at IS NULL
+  AND transaction_date BETWEEN $2 AND $3
+GROUP BY transaction_date
+ORDER BY transaction_date
+`
+
+type SpendingByDayParams struct {
+	HouseholdID uuid.UUID
+	FromDate    pgtype.Date
+	ToDate      pgtype.Date
+}
+
+type SpendingByDayRow struct {
+	Day   pgtype.Date
+	Total int64
+}
+
+// SpendingReader (backend architecture §4.1): Σ total_amount of live expenses per day.
+func (q *Queries) SpendingByDay(ctx context.Context, arg SpendingByDayParams) ([]SpendingByDayRow, error) {
+	rows, err := q.db.Query(ctx, spendingByDay, arg.HouseholdID, arg.FromDate, arg.ToDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SpendingByDayRow
+	for rows.Next() {
+		var i SpendingByDayRow
+		if err := rows.Scan(&i.Day, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const suggestionRows = `-- name: SuggestionRows :many
 SELECT i.name, t.category_id, i.subtotal, t.transaction_date, t.created_at
 FROM ledger.transaction_items i
