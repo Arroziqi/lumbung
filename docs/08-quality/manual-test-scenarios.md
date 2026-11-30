@@ -101,8 +101,34 @@ Start from §0 and a logged-in account without a household, e.g. a fresh registr
 | MT-HH-08 | Change the address to `/h/abc/overview`. | Same "tidak ditemukan" message. |
 | MT-HH-09 | Phone width (375 px) and keyboard only on **Onboarding** and **Ringkasan**. | No horizontal scrolling; every control reachable with a visible focus ring; Enter submits. |
 
-Not yet in M1 step 1: default categories (AC-003-2, from M2), members, settings, invitations
-(later M1 PRs).
+### 2.2 Members and roles (US-007)
+
+Needs a second member. Until invitations exist (later M1 PR), add one by hand: register
+`budi@mail.test` / `rahasia123` (name `Budi Santoso`) in a private window, then with
+`psql lumbung_dev`:
+`INSERT INTO household.members (id, household_id, user_id, role) SELECT gen_random_uuid(), h.id, u.id, 'member' FROM household.households h, identity.users u WHERE h.name = 'Keluarga Ani' AND u.email = 'budi@mail.test';`
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-HH-10 | As Ani: **Pengaturan** → **Anggota & undangan**. | "Anggota (2)": Ani Lestari (kamu) · Pemilik and Budi Santoso · Anggota, each with email and "Bergabung <date>" (AC-007-1). No buttons on your own row. |
+| MT-HH-11 | On Budi's row press **Jadikan pemilik**, confirm. | "Budi Santoso sekarang pemilik."; badge shows Pemilik (AC-007-2). |
+| MT-HH-12 | Press **Jadikan anggota** on Budi, confirm. | Budi is Anggota again. |
+| MT-HH-13 | As Budi (private window): open Anggota & undangan. | Both members listed; no Jadikan/Keluarkan buttons (SRS §4). |
+| MT-HH-14 | Optional, with developer tools or `curl` as Budi: `PATCH /api/v1/households/<id>/members/<Budi's member id>` with `{"role":"owner"}`. | 403 `forbidden`. |
+| MT-HH-15 | As Ani: **Keluarkan** on Budi, confirm. Then in Budi's window reload. | "Budi Santoso dikeluarkan."; Budi sees "Rumah tangga tidak ditemukan…" at once and **/** sends him to Onboarding (AC-007-4). |
+
+### 2.3 Household settings and leaving (US-008)
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-HH-16 | As Ani: **Pengaturan** → **Rumah tangga**. Change the name to `Rumah Ani`, zone to "Asia/Makassar (WITA)", **Simpan**. | "Pengaturan disimpan."; header shows "Rumah Ani"; after reload both values stay (AC-008-1). |
+| MT-HH-17 | Clear the name and press **Simpan**; then try `A`. | "Wajib diisi.", then "Minimal 2 karakter." Nothing changes. |
+| MT-HH-18 | As the only owner, look at **Keluar dari rumah tangga**. | "Kamu satu-satunya pemilik. Jadikan anggota lain pemilik dulu." and the button is disabled (BR-013). |
+| MT-HH-19 | Add Budi back (SQL above) as member. As Budi open **Rumah tangga**. | Fields are read-only with "Hanya pemilik yang bisa mengubah pengaturan ini." and no Simpan button (AC-008-3). |
+| MT-HH-20 | As Budi press **Keluar dari Rumah Ani**, confirm. | Budi lands on Onboarding; Ani's member list shows only Ani (AC-008-2). |
+| MT-HH-21 | Make Budi owner again (SQL above, role `owner`, or MT-HH-11 after re-adding). As Ani leave. | Allowed now: there is another owner. Ani lands on Onboarding. |
+
+Not yet: default categories (AC-003-2, from M2); invitations (later M1 PRs).
 
 ### Run log
 
