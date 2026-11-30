@@ -1,6 +1,6 @@
 import { createHousehold } from './support/household';
 import { newUser, register } from './support/identity';
-import { expectDefaultCategories, jakartaDate, openCategories, openEntry } from './support/ledger';
+import { expectDefaultCategories, jakartaDate, openCategories, openEntry, seedTransactions } from './support/ledger';
 import { expect, test } from './support/test';
 
 // Ledger journeys (testing strategy §6; manual test scenarios §3, MT-LG-*).
@@ -121,5 +121,41 @@ test.describe('ledger', () => {
     expect(body.items[1]).toMatchObject({ name: 'Telur', price_basis: 'unit', unit_price: 28000, subtotal: 28000 });
     await expect(page.getByText('Tersimpan · Rp80.000')).toBeVisible();
     await expect(page).toHaveURL(`/h/${householdId}/settings`); // never left the page
+  });
+
+  test('AC-009-5: name and price suggestions — "te" → Telur pill fills name and Belanja Dapur; Rp28.000 first', async ({ page }, info) => {
+    await register(page, newUser(info, 'suggest'));
+    const householdId = await createHousehold(page, 'Keluarga Ani');
+    await seedTransactions(page, householdId, [
+      { category: 'Belanja Dapur', date: jakartaDate(-3), name: 'Telur', amount: 28000 },
+      { category: 'Belanja Dapur', date: jakartaDate(-2), name: 'Telur', amount: 28000 },
+      { category: 'Belanja Dapur', date: jakartaDate(-1), name: 'Telur', amount: 30000 },
+      { category: 'Makan & Minum', date: jakartaDate(-1), name: 'Teh', amount: 10000 },
+    ]);
+    await page.reload(); // the categories of the sheet were loaded before the seed
+
+    const sheet = await openEntry(page); // MT-LG-30
+    await expect(sheet.getByLabel('Kategori')).toHaveValue(/.+/);
+    const names = sheet.getByRole('group', { name: 'Saran nama barang' });
+    await expect(names.getByRole('button')).toHaveText(['Telur', 'Teh']); // most frequent overall
+    await sheet.getByLabel('Nama barang', { exact: true }).fill('te');
+    await expect(names.getByRole('button')).toHaveText(['Telur', 'Teh']); // prefix, then frequency
+    await names.getByRole('button', { name: 'Telur' }).click();
+    await expect(sheet.getByLabel('Nama barang', { exact: true })).toHaveValue('Telur');
+    await expect(sheet.getByLabel('Kategori').locator('option:checked')).toHaveText('Belanja Dapur');
+    await expect(sheet.getByLabel('Harga', { exact: true })).toBeFocused();
+    await expect(names).toHaveCount(0); // exact match: no more name pills
+
+    const prices = sheet.getByRole('group', { name: 'Saran harga' });
+    await expect(prices.getByRole('button')).toHaveText(['Rp28.000', 'Rp30.000']); // AC-009-5: Rp28.000 first
+    await prices.getByRole('button', { name: 'Rp28.000' }).click();
+    await expect(sheet.getByLabel('Harga', { exact: true })).toHaveValue('28000');
+    await expect(sheet.getByText('= Rp28.000')).toBeVisible();
+    await expect(prices).toHaveCount(0); // only while the price is empty
+
+    await sheet.getByRole('button', { name: '+ Tambah item lain' }).click(); // a new item: household prices
+    const second = sheet.getByRole('group', { name: 'Item 2' });
+    await second.getByLabel('Nama barang', { exact: true }).fill('Kerupuk');
+    await expect(second.getByRole('group', { name: 'Saran harga' }).getByRole('button').first()).toHaveText('Rp28.000');
   });
 });

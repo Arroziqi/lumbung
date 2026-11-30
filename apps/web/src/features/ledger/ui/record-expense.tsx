@@ -9,7 +9,8 @@ import { Field, Input, Select } from '@/shared/ui/field';
 import { Notice } from '@/shared/ui/notice';
 import { Toast } from '@/shared/ui/toast';
 import { useCategories } from '../api/categories';
-import { useDeleteTransaction, useRecordTransaction } from '../api/transactions';
+import { useDeleteTransaction, useRecordTransaction, type ItemSuggestion } from '../api/transactions';
+import { NamePills, PricePills } from './suggestion-pills';
 import { formKey, itemSubtotal, newItem, todayIn, toRequest, totalPreview, validateEntry, type EntryErrors, type EntryForm, type EntryItem } from '../model/entry';
 
 const lastCategoryKey = (householdId: string) => `lumbung.lastCategory.${householdId}`;
@@ -32,6 +33,7 @@ interface Option {
 }
 
 interface EntrySheetProps {
+  householdId: string;
   /** null = closed. */
   initial: EntryForm | null;
   title: string;
@@ -50,7 +52,7 @@ interface EntrySheetProps {
  * quantity/unit and description/notes collapsed; "Tambah item lain" adds items to the same
  * receipt (AC-010-6). The total is a BR-002 preview; the server is authoritative.
  */
-export function EntrySheet({ initial, title, submitLabel, timeZone, categories, busy, onSubmit, onClose }: EntrySheetProps) {
+export function EntrySheet({ householdId, initial, title, submitLabel, timeZone, categories, busy, onSubmit, onClose }: EntrySheetProps) {
   const t = useTranslations('ledger.entry');
   const te = useTranslations('errors');
   const dialog = useRef<HTMLDialogElement>(null);
@@ -81,6 +83,22 @@ export function EntrySheet({ initial, title, submitLabel, timeZone, categories, 
       for (const k of Object.keys(patch)) delete next[`items[${i}].${k === 'qty' ? 'quantity' : k}`];
       return next;
     });
+  };
+
+  /** AC-009-5: fill the name; for the first item use its usual category; go to the price. */
+  const pickName = (i: number, key: number, sug: ItemSuggestion) => {
+    if (!form) return;
+    setForm({
+      ...form,
+      categoryId: i === 0 && sug.category ? sug.category.id : form.categoryId,
+      items: form.items.map((it, j) => (j === i ? { ...it, name: sug.name } : it)),
+    });
+    setErrors((e) => {
+      const next = { ...e };
+      delete next[`items[${i}].name`];
+      return next;
+    });
+    window.setTimeout(() => document.getElementById(`e-price-${key}`)?.focus(), 0);
   };
 
   const msg = (key: string) => {
@@ -126,10 +144,12 @@ export function EntrySheet({ initial, title, submitLabel, timeZone, categories, 
         <Field id={`e-name-${it.key}`} label={t('name')} error={msg(`${p}.name`)}>
           {(aria) => <Input {...aria} autoComplete="off" placeholder={t('namePlaceholder')} value={it.name} onChange={(e) => setItem(i, { name: e.target.value })} />}
         </Field>
+        <NamePills householdId={householdId} name={it.name} onPick={(sug) => pickName(i, it.key, sug)} />
         <Field id={`e-price-${it.key}`} label={it.basis === 'unit' ? t('pricePerUnit', { unit: it.unit || t('unitFallback') }) : t('price')}
           help={sub !== null ? t('subtotal', { amount: formatIDR(sub) }) : t('priceHelp')} error={msg(`${p}.price`)}>
           {(aria) => <Input {...aria} inputMode="decimal" autoComplete="off" placeholder={t('pricePlaceholder')} value={it.price} onChange={(e) => setItem(i, { price: e.target.value })} />}
         </Field>
+        <PricePills householdId={householdId} name={it.name} price={it.price} onPick={(amount) => setItem(i, { price: String(amount), basis: 'total' })} />
         <details open={it.open} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; if (o !== it.open) setItem(i, { open: o }); }}>
           <summary className="cursor-pointer text-body-sm font-semibold text-primary-text">{t('qtyToggle')}</summary>
           <div className="mt-3 grid gap-3">
@@ -255,6 +275,7 @@ export function RecordExpenseButton({ householdId, timeZone }: { householdId: st
         onClose={() => setToast(null)}
       />
       <EntrySheet
+        householdId={householdId}
         initial={initial}
         title={t('title')}
         submitLabel={t('save')}

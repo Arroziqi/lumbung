@@ -137,6 +137,7 @@ export function TransactionDetail({ householdId, timeZone, transactionId }: { ho
         )}
       </section>
       <EntrySheet
+        householdId={householdId}
         initial={editing}
         title={t('editTitle')}
         submitLabel={t('saveChanges')}
