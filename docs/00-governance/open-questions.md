@@ -28,6 +28,7 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-09 | Production host for the Go API | Open (deferred 2026-11-29) | — API runs locally until decided |
 | OQ-10 | Limits on invitations | Resolved 2026-11-30 | ≤ 20 pending invitations per household; resend ≤ 3/hour per invitation |
 | OQ-11 | Second household for a user who already has one | Resolved 2026-11-30 | API allows it; web opens the first household; onboarding only with no household |
+| OQ-12 | TV-011 "4 rollover revision batches" vs §4 "same value → no revision" | Open | Recommendation: keep §4; TV-011 has 4 rollovers but 3 revision batches |
 
 ---
 
@@ -146,3 +147,18 @@ resolved before the named phase. Resolved questions stay here as a record.
   household (oldest membership) and shows onboarding (S-04) only to a user with no
   household.
 - **Resolution (2026-11-30, Product Owner): accepted as recommended.**
+
+### OQ-12 — How many revisions does TV-011 expect?
+- Raised: 2026-11-30 · Blocking: No (M3 persistence PR) · Affects: budget engine §4 and §7
+  TV-011, SRS-BUD-008
+- Finding: budget engine §4 says a revision row is appended only for a segment whose
+  target changed ("same value → no revision"). TV-011 expects "4 rollover revision
+  batches". When W1 of Feb 2027 becomes current, the rollover distributes 2.000.000 over
+  the same four weeks again: every target stays 500.000, so §4 writes no revision. Only
+  the rollovers into W2, W3 and W4 change targets: 3 batches.
+- Options: (a) keep §4 as written; TV-011 means 4 rollovers, of which the first changes
+  nothing (3 revision batches); (b) write a `week_rollover` revision for every segment a
+  rollover touches, even with the same value (4 batches, more history rows).
+- Recommendation: (a). History then only shows real changes, and the domain tests
+  already follow §4. If accepted, TV-011's wording becomes "4 rollovers, 3 revision
+  batches (the first changes nothing)".
