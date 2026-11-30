@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/shared/api/client';
 import { unwrap } from '@/shared/api/problem';
 import type { components } from '@/shared/api/schema';
@@ -24,5 +24,72 @@ export function useRecordTransaction(householdId: string) {
       void qc.invalidateQueries({ queryKey: ['budgeting'] });
       void qc.invalidateQueries({ queryKey: ['reporting'] });
     },
+  });
+}
+
+export type TransactionList = components['schemas']['TransactionList'];
+type UpdateTransactionRequest = components['schemas']['UpdateTransactionRequest'];
+
+export interface HistoryFilter {
+  from?: string;
+  to?: string;
+  categoryId?: string;
+  q?: string;
+}
+
+const PAGE_SIZE = 20;
+
+/** S-08 history (US-013): pages of 20, newest first, loaded with "Muat lagi". */
+export function useTransactions(householdId: string, f: HistoryFilter) {
+  return useInfiniteQuery({
+    queryKey: [...transactionKeys.all(householdId), 'list', f] as const,
+    initialPageParam: 1,
+    queryFn: async ({ pageParam }) =>
+      unwrap(await api.GET('/households/{householdId}/transactions', {
+        params: {
+          path: { householdId },
+          query: { from: f.from, to: f.to, category_id: f.categoryId || undefined, q: f.q?.trim() || undefined, page: pageParam, page_size: PAGE_SIZE },
+        },
+      })),
+    getNextPageParam: (last) => (last.meta.page < last.meta.total_pages ? last.meta.page + 1 : undefined),
+  });
+}
+
+/** S-09 detail. */
+export function useTransaction(householdId: string, id: string) {
+  return useQuery({
+    queryKey: [...transactionKeys.all(householdId), 'detail', id] as const,
+    queryFn: async () => unwrap(await api.GET('/households/{householdId}/transactions/{transactionId}', { params: { path: { householdId, transactionId: id } } })),
+    retry: false,
+  });
+}
+
+function useLedgerChange(householdId: string) {
+  const qc = useQueryClient();
+  return () => {
+    void qc.invalidateQueries({ queryKey: transactionKeys.all(householdId) });
+    void qc.invalidateQueries({ queryKey: ['budgeting'] });
+    void qc.invalidateQueries({ queryKey: ['reporting'] });
+  };
+}
+
+/** US-011: edit with the version that was read (409 `version_conflict` when stale). */
+export function useUpdateTransaction(householdId: string) {
+  const changed = useLedgerChange(householdId);
+  return useMutation({
+    mutationFn: async ({ id, body }: { id: string; body: UpdateTransactionRequest }) =>
+      unwrap(await api.PATCH('/households/{householdId}/transactions/{transactionId}', { params: { path: { householdId, transactionId: id } }, body })),
+    onSuccess: changed,
+  });
+}
+
+/** US-012: soft delete (also the toast's "Batalkan" right after recording). */
+export function useDeleteTransaction(householdId: string) {
+  const changed = useLedgerChange(householdId);
+  return useMutation({
+    mutationFn: async (id: string) => {
+      unwrap(await api.DELETE('/households/{householdId}/transactions/{transactionId}', { params: { path: { householdId, transactionId: id } } }));
+    },
+    onSuccess: changed,
   });
 }

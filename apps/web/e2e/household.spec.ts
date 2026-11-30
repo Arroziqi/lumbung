@@ -1,6 +1,7 @@
 import { createHousehold } from './support/household';
 import { formReady, newUser, register } from './support/identity';
 import { inviteLinkFrom, latestEmailTo } from './support/mailpit';
+import { jakartaDate, seedTransactions } from './support/ledger';
 import { expect, newDevice, test } from './support/test';
 
 // Household journeys of the E2E smoke run (testing strategy §6, §8; ADR-0020).
@@ -13,6 +14,7 @@ test.describe('household', () => {
 
     await register(page, ani);
     const householdId = await createHousehold(page, 'Keluarga Ani');
+    const [aniTx] = await seedTransactions(page, householdId, [{ category: 'Makan & Minum', date: jakartaDate(), name: 'Teh Ani', amount: 10000 }]);
     await page.getByRole('banner').getByRole('link', { name: 'Pengaturan' }).click();
     await page.getByRole('link', { name: 'Anggota & undangan' }).click();
     await page.getByRole('button', { name: 'Buat tautan undangan' }).click(); // MT-HH-22, AC-004-1
@@ -68,6 +70,11 @@ test.describe('household', () => {
         return res.status;
       }, householdId);
       expect(status).toBe(403);
+
+      // E2E-08 / AC-011-3, AC-012-3: a member sees the owner's transaction but cannot change it.
+      await device.goto(`/h/${householdId}/transactions/${aniTx}`);
+      await expect(device.getByText('Hanya Ani atau pemilik rumah tangga yang bisa mengubah transaksi ini.')).toBeVisible();
+      await expect(device.getByRole('button', { name: /^(Ubah|Hapus)$/ })).toHaveCount(0);
 
       await device.goto(link); // MT-HH-25, AC-004-3: single use
       await expect(device.getByRole('heading', { name: 'Undangan tidak berlaku' })).toBeVisible();

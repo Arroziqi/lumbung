@@ -37,3 +37,42 @@ export async function openEntry(page: Page) {
   await expect(sheet).toBeVisible();
   return sheet;
 }
+
+export interface SeedTx {
+  category: string;
+  date: string;
+  name: string;
+  amount: number;
+  description?: string;
+}
+
+/**
+ * Records transactions through the API as the signed-in user of `page` (setup for list,
+ * edit and delete journeys; recording through the form is covered by US-009/E2E-03).
+ * Returns the created transaction IDs.
+ */
+export async function seedTransactions(page: Page, householdId: string, txs: SeedTx[]): Promise<string[]> {
+  return page.evaluate(async ({ householdId, txs }) => {
+    const r = await fetch('/api/v1/auth/refresh', { method: 'POST', headers: { 'X-Requested-With': 'pfa-web' } });
+    const { access_token } = (await r.json()) as { access_token: string };
+    const auth = { Authorization: `Bearer ${access_token}`, 'Content-Type': 'application/json' };
+    const cats = (await (await fetch(`/api/v1/households/${householdId}/categories`, { headers: auth })).json()) as { data: { id: string; name: string }[] };
+    const idOf = (name: string) => cats.data.find((c) => c.name === name)?.id;
+    const out: string[] = [];
+    for (const t of txs) {
+      const res = await fetch(`/api/v1/households/${householdId}/transactions`, {
+        method: 'POST', headers: auth,
+        body: JSON.stringify({ category_id: idOf(t.category), transaction_date: t.date, description: t.description ?? null, items: [{ name: t.name, quantity: '1', line_total: t.amount }] }),
+      });
+      if (res.status !== 201) throw new Error(`seed failed: ${res.status} ${await res.text()}`);
+      out.push(((await res.json()) as { id: string }).id);
+    }
+    return out;
+  }, { householdId, txs });
+}
+
+/** Header → Transaksi (S-08). */
+export async function openHistory(page: Page) {
+  await page.getByRole('banner').getByRole('link', { name: 'Transaksi', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Transaksi', level: 1 })).toBeVisible();
+}
