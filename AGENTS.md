@@ -125,6 +125,8 @@ Do not start work of a later phase unless the user explicitly says so.
 - API (`services/api`, see its README): `make run` · `make test` · `make test-integration`
   (needs `TEST_DATABASE_URL`, local PostgreSQL per ADR-0017) · `make check` (format + vet + tests) ·
   `make lint` · `make cover` (coverage gates) · `make vuln`.
-- CI: `.github/workflows/` (ADR-0018). Deployment setup: `docs/09-engineering/deployment.md`.
+- CI: `.github/workflows/` (ADR-0018, E2E: ADR-0020). Deployment setup: `docs/09-engineering/deployment.md`.
 - Web (`apps/web`, see its README): `pnpm dev` · `pnpm check` (typecheck + lint incl. feature
   boundaries + tests) · `pnpm build` · `pnpm gen:api` (types from the contract) · `pnpm gen:tokens`.
+- E2E (`apps/web`): `pnpm e2e` (Playwright, Chromium; starts API on 8082 and web on 3002; needs
+  local PostgreSQL `lumbung_e2e` and `mailpit`; setup in `docs/08-quality/testing-strategy.md` §9).

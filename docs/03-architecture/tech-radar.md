@@ -2,9 +2,9 @@
 id: TECH-RADAR
 title: Technology Radar
 status: Accepted
-version: 1.2.0
+version: 1.3.0
 owner: Tech Lead
-last_updated: 2026-11-29
+last_updated: 2026-11-30
 ---
 
 # Technology Radar
@@ -57,7 +57,7 @@ don't use yet) · **Hold** (do not use).
 | Recharts | Trial | Charts (weekly bars, category donut) | — |
 | `next-intl` | Adopt | i18n | — |
 | Vitest, Testing Library, MSW | Adopt | Unit/component tests | — |
-| Playwright | Adopt | E2E | — |
+| Playwright (Chromium only) | Adopt | E2E smoke (`apps/web/e2e`, `pnpm e2e`); starts API and web itself | ADR-0020 |
 | ESLint 9 + `eslint-config-next` + `eslint-plugin-boundaries` 7 | Adopt | Lint; feature import policies. ESLint 10 is on hold until Next's lint plugins support it | ADR-0010 |
 | pnpm 11 | Adopt | Package manager; optional native build scripts disabled in `pnpm-workspace.yaml` | ADR-0010 |
 | Global state libs (Redux, Zustand) | Hold | — | Not needed in MVP 1 |
@@ -78,8 +78,8 @@ don't use yet) · **Hold** (do not use).
 | PostgreSQL (latest stable major) | Adopt | Primary database; extensions `pgcrypto`, `pg_trgm` |
 | Native PostgreSQL (Homebrew/apt) | Adopt | Local dev and integration-test database (ADR-0017) |
 | Docker + Docker Compose | Trial | Optional local env for contributors who prefer it (ADR-0017) |
-| Mailpit (native binary) | Adopt | Local email capture for E2E email tests, from M1 (ADR-0017) |
-| GitHub Actions | Adopt | CI within free minutes; path-filtered workflows + daily backup job (ADR-0013, ADR-0018) |
+| Mailpit (native binary locally, container image in CI) | Adopt | Email capture for E2E email tests (E2E-09 now, E2E-07 in M1) (ADR-0017, ADR-0020) |
+| GitHub Actions | Adopt | CI within free minutes; path-filtered workflows (api, web, contract, e2e) + daily backup job (ADR-0013, ADR-0018, ADR-0020) |
 | Redocly CLI 2 (`npx`, CI only) | Adopt | OpenAPI lint, `recommended-strict` (ADR-0018) |
 | Distroless static image (`gcr.io/distroless/static-debian12:nonroot`) | Adopt | API container runtime on Render (ADR-0018) |
 | Vercel Hobby | Adopt | Web hosting + `/api` rewrite proxy, personal non-commercial use (ADR-0013) |
