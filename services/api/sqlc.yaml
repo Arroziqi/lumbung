@@ -26,3 +26,15 @@ sql:
               import: net/netip
               type: Addr
               pointer: true
+  - engine: postgresql
+    schema: [sqlc.schemas.sql, internal/modules/household/migrations]
+    queries: internal/modules/household/internal/adapters/postgres/queries
+    gen:
+      go:
+        package: sqlc
+        out: internal/modules/household/internal/adapters/postgres/sqlc
+        sql_package: pgx/v5
+        emit_interface: false
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID

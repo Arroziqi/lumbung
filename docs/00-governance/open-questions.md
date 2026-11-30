@@ -2,9 +2,9 @@
 id: GOV-OPEN-QUESTIONS
 title: Open Questions
 status: Accepted
-version: 1.3.0
+version: 1.4.0
 owner: Product Owner
-last_updated: 2026-11-29
+last_updated: 2026-11-30
 ---
 
 # Open Questions
@@ -26,6 +26,8 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-07 | Multi-household UI | Resolved 2026-11-25 | No switcher in MVP 1 |
 | OQ-08 | Current target reacts to current spending? | Resolved 2026-11-25 | No (snapshot); UI shows remaining target |
 | OQ-09 | Production host for the Go API | Open (deferred 2026-11-29) | — API runs locally until decided |
+| OQ-10 | Limits on invitations | Resolved 2026-11-30 | ≤ 20 pending invitations per household; resend ≤ 3/hour per invitation |
+| OQ-11 | Second household for a user who already has one | Resolved 2026-11-30 | API allows it; web opens the first household; onboarding only with no household |
 
 ---
 
@@ -125,3 +127,22 @@ resolved before the named phase. Resolved questions stay here as a record.
   (`lumbung-web.vercel.app`) has no `API_ORIGIN` yet, so its API calls fail in production
   until this is resolved. Neon (project `lumbung`) is created but not yet used.
   When resolved: record the choice in an ADR, then redo runbook §4–§7.
+
+### OQ-10 — Limits on invitations
+- Raised: 2026-11-30 · Blocking: M1 email invitations · Affects: SRS-HH-006..011, ADR-0013
+- Finding: the SRS sets no cap on invitations or resends. Email goes through free Gmail
+  SMTP (ADR-0013), which has a daily sending quota, so an owner (or a stolen session)
+  could exhaust it and block password reset emails too.
+- Recommendation: at most 20 `pending` invitations per household (both kinds), and
+  resend at most 3 times per hour per invitation (in-process limiter, like identity).
+- **Resolution (2026-11-30, Product Owner): accepted as recommended.** SRS rows and the
+  error code are added with the email invitations PR of M1.
+
+### OQ-11 — May a user who already has a household create another one?
+- Raised: 2026-11-30 · Blocking: M1 create household · Affects: SRS-HH-001, OQ-07, UX S-04
+- Finding: SRS-HH-001 sets no limit and ADR-0003 allows several households per user,
+  but OQ-07 removed the household switcher from MVP 1.
+- Recommendation: the API allows it (no new rule); the web app opens the user's first
+  household (oldest membership) and shows onboarding (S-04) only to a user with no
+  household.
+- **Resolution (2026-11-30, Product Owner): accepted as recommended.**

@@ -50,7 +50,7 @@ SRS-AUTH-007), and every E2E request reaches the API from the same address.
 
    | ID | Runs now | Covered now | Completed by |
    | -- | -------- | ----------- | ------------ |
-   | E2E-01 | partly | register → signed in; reload keeps the session; log out; wrong then right password | M1 (create household), M2 (default categories) |
+   | E2E-01 | partly | register → onboarding → create household → overview; reload keeps the session; log out; wrong then right password → back to the household | M2 (default categories) |
    | E2E-02 | no | — | M2 (quick entry), M4 (overview week card) |
    | E2E-03 | no | — | M2 (entry form with items) |
    | E2E-06 | no | — | M1 (invite by link) |

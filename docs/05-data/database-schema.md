@@ -2,9 +2,9 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.3.0
+version: 1.4.0
 owner: Tech Lead
-last_updated: 2026-11-25
+last_updated: 2026-11-30
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
 ---
 
@@ -124,12 +124,13 @@ CREATE TABLE household.households (
 
 CREATE TABLE household.members (
     id            UUID PRIMARY KEY,
-    household_id  UUID        NOT NULL REFERENCES household.households(id),
+    household_id  UUID        NOT NULL,
     user_id       UUID        NOT NULL,                        -- ref: identity.users
     role          VARCHAR(10) NOT NULL,
     joined_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     removed_at    TIMESTAMPTZ,
     removed_by    UUID,                                        -- ref: identity.users
+    CONSTRAINT fk_members_household FOREIGN KEY (household_id) REFERENCES household.households(id),
     CONSTRAINT ck_members_role CHECK (role IN ('owner', 'member'))
 );
 CREATE UNIQUE INDEX uq_members_active ON household.members (household_id, user_id)
@@ -159,6 +160,9 @@ CREATE TABLE household.invitations (
 );
 CREATE INDEX ix_invitations_household ON household.invitations (household_id, status, created_at DESC);
 ```
+
+Migrations: `0002_create_households_members.sql` (households, members — M1);
+`invitations` arrives with the invitations migration of M1.
 
 Last-owner rule (BR-013): in one transaction, `SELECT id FROM household.members
 WHERE household_id = $1 AND role = 'owner' AND removed_at IS NULL FOR UPDATE`, then
@@ -385,13 +389,15 @@ them. (A later hardening step MAY revoke those privileges from the app role.)
 | Top items in range | ledger | items join on transaction (same module) + `ix_items_transaction` |
 | Search `q` | ledger | trigram indexes on description and item name |
 | Segments intersecting range | budgeting | `ix_allocations_household_range` |
-| Resolve membership | household | `uq_members_active` |
+| Resolve membership / get household for member | household | `uq_members_active` |
+| Households of a user (oldest membership first) | household | `ix_members_user` |
 
 ## 8. Change log
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
 | 1.0.0 | 2026-11-24 | Initial schema from brainstorming. |
+| 1.4.0 | 2026-11-30 | household migration 0002 (households, members); named FK `fk_members_household`; query catalog rows for membership reads. |
 | 1.3.0 | 2026-11-27 | `identity.user_avatars` (ADR-0016). |
 | 1.2.1 | 2026-11-25 | Default category colors aligned with design tokens (ADR-0014). |
 | 1.2.0 | 2026-11-25 | `identity.password_resets` (OQ-01). |

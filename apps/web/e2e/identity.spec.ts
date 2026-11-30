@@ -1,23 +1,34 @@
 import { expect, test } from '@playwright/test';
-import { expectOnLogin, expectSignedIn, formReady, login, newUser, openForm, register } from './support/identity';
+import { createHousehold, expectOverview } from './support/household';
+import { expectOnboarding, expectOnLogin, formReady, login, newUser, openForm, register } from './support/identity';
 import { latestEmailTo, resetLinkFrom } from './support/mailpit';
 
 // Identity journeys of the E2E smoke run (testing strategy §6, §8; ADR-0020).
-// Scenario IDs (MT-ID-*) refer to docs/08-quality/manual-test-scenarios.md §1.
+// Scenario IDs (MT-ID-*, MT-HH-*) refer to docs/08-quality/manual-test-scenarios.md §1–§2.
 
 test.describe('identity', () => {
-  test('E2E-01 (identity part): register → signed in; stays signed in after reload; log out; log in', async ({ page }, info) => {
-    // E2E-01 continues with "create household → default categories visible" once M1/M2
-    // exist; until then registration lands on the signed-in placeholder home.
+  test('E2E-01 (identity + household part): register → create household → overview; reload; log out; log in', async ({ page }, info) => {
+    // E2E-01 ends with "default categories visible" once ledger (M2) seeds them.
     const user = newUser(info, 'reg');
 
     await page.goto('/');
     await expectOnLogin(page); // MT-ID-01
 
-    await register(page, user); // MT-ID-04, AC-001-1
+    await register(page, user); // MT-ID-04, AC-001-1 → MT-HH-01 onboarding
+
+    await page.getByLabel('Nama rumah tangga').fill('A'); // MT-HH-03, AC-003-3
+    await page.getByRole('button', { name: 'Buat rumah tangga' }).click();
+    await expect(page.getByText('Minimal 2 karakter.')).toBeVisible();
+    await expect(page).toHaveURL('/onboarding');
+
+    const householdId = await createHousehold(page, 'Keluarga Ani'); // MT-HH-02, AC-003-1
+    await expect(page.getByRole('banner').getByText(`${user.fullName} · Pemilik`)).toBeVisible(); // SRS-HH-002
 
     await page.reload(); // MT-ID-10, AC-002-3: the refresh cookie restores the session
-    await expectSignedIn(page, user);
+    await expectOverview(page, 'Keluarga Ani');
+
+    await page.goto('/onboarding'); // MT-HH-04, OQ-11: onboarding only without a household
+    await expect(page).toHaveURL(`/h/${householdId}/overview`);
 
     await page.getByRole('button', { name: 'Keluar' }).click(); // MT-ID-12, AC-002-4
     await expectOnLogin(page);
@@ -27,8 +38,9 @@ test.describe('identity', () => {
     await login(page, user.email, 'salah12345'); // MT-ID-07, AC-002-2
     await expect(page.getByText('Email atau kata sandi salah.')).toBeVisible();
 
-    await login(page, user.email, user.password); // MT-ID-09, AC-002-1
-    await expectSignedIn(page, user);
+    await login(page, user.email, user.password); // MT-ID-09, AC-002-1 → MT-HH-05: straight to the household
+    await expect(page).toHaveURL(`/h/${householdId}/overview`);
+    await expectOverview(page, 'Keluarga Ani');
   });
 
   test('E2E-09: forgot password → reset link from Mailpit → new password works, old session signed out', async ({ page, browser }, info) => {
@@ -65,7 +77,7 @@ test.describe('identity', () => {
       await login(device, user.email, user.password); // MT-ID-22, AC-022-3
       await expect(device.getByText('Email atau kata sandi salah.')).toBeVisible();
       await login(device, user.email, 'barubaru123');
-      await expectSignedIn(device, user);
+      await expectOnboarding(device, user);
     } finally {
       await other.close();
     }

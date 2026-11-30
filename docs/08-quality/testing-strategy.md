@@ -2,7 +2,7 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.2.0
+version: 1.2.1
 owner: Tech Lead
 last_updated: 2026-11-30
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
@@ -77,7 +77,7 @@ A journey runs once the milestone that builds it lands (ADR-0020 §5). Status
 
 | ID | Status | Missing until |
 | -- | ------ | ------------- |
-| E2E-01 | identity part runs (register → signed in, reload keeps the session, log out, log in) | M1 create household, M2 default categories |
+| E2E-01 | identity and household parts run (register → onboarding → create household → overview, reload keeps the session, log out, log in back to the household) | M2 default categories |
 | E2E-02, E2E-03 | not yet | M2 ledger (E2E-02 also M4 overview) |
 | E2E-06, E2E-07, E2E-08 | not yet | M1 invitations and roles |
 | E2E-04, E2E-05 | not yet | M2, M3 |

@@ -1,9 +1,6 @@
 {
   "app": {
     "tagline": "Catat dan pantau pengeluaran rumah tangga.",
-    "hello": "Halo, {name} 👋",
-    "signedInAs": "Masuk sebagai {email}",
-    "nextMilestone": "Akun kamu sudah siap. Pembuatan rumah tangga dan pencatatan pengeluaran menyusul di milestone berikutnya.",
     "logout": "Keluar"
   },
   "system": {
@@ -90,5 +87,51 @@
     "internal_error": "Terjadi kesalahan di server. Coba lagi.",
     "network_error": "Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.",
     "unknown": "Terjadi kesalahan. Coba lagi."
+  },
+  "household": {
+    "loading": "Memuat rumah tangga…",
+    "retry": "Coba lagi",
+    "logout": "Keluar",
+    "notFound": "Rumah tangga tidak ditemukan atau kamu bukan anggotanya.",
+    "backHome": "Kembali ke beranda",
+    "roles": {
+      "owner": "Pemilik",
+      "member": "Anggota"
+    },
+    "fields": {
+      "name": "Nama rumah tangga",
+      "namePlaceholder": "Keluarga Ani",
+      "timezone": "Zona waktu"
+    },
+    "timezones": {
+      "Asia_Jakarta": "Asia/Jakarta (WIB)",
+      "Asia_Makassar": "Asia/Makassar (WITA)",
+      "Asia_Jayapura": "Asia/Jayapura (WIT)"
+    },
+    "fieldErrors": {
+      "required": "Wajib diisi.",
+      "too_short": "Terlalu pendek.",
+      "too_long": "Terlalu panjang.",
+      "invalid": "Periksa lagi isian ini.",
+      "name": {
+        "too_short": "Minimal 2 karakter.",
+        "too_long": "Maksimal 150 karakter."
+      },
+      "timezone": {
+        "invalid_timezone": "Pilih zona waktu yang tersedia."
+      }
+    },
+    "onboarding": {
+      "hello": "Halo, {name} 👋",
+      "lead": "Mulai dengan membuat rumah tangga untuk mencatat pengeluaran bersama.",
+      "createTitle": "Buat rumah tangga",
+      "submit": "Buat rumah tangga",
+      "submitting": "Membuat…"
+    },
+    "overview": {
+      "title": "Ringkasan",
+      "emptyTitle": "Belum ada transaksi",
+      "emptyLead": "Rumah tangga sudah siap. Pencatatan pengeluaran akan tersedia di sini."
+    }
   }
 }

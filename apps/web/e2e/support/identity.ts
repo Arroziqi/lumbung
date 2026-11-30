@@ -37,14 +37,14 @@ export async function openForm(page: Page, path: string) {
   await formReady(page);
 }
 
-/** S-02 Daftar (US-001) → signed-in home (AC-001-1). */
+/** S-02 Daftar (US-001) → signed in; a new user has no household yet, so S-04 Onboarding (AC-001-1). */
 export async function register(page: Page, user: TestUser) {
   await openForm(page, '/register');
   await page.getByLabel('Nama lengkap').fill(user.fullName);
   await page.getByLabel('Email', { exact: true }).fill(user.email);
   await page.getByLabel('Kata sandi', { exact: true }).fill(user.password);
   await page.getByRole('button', { name: 'Daftar' }).click();
-  await expectSignedIn(page, user);
+  await expectOnboarding(page, user);
 }
 
 /** S-01 Masuk (US-002). */
@@ -55,10 +55,10 @@ export async function login(page: Page, email: string, password: string) {
   await page.getByRole('button', { name: 'Masuk', exact: true }).click();
 }
 
-export async function expectSignedIn(page: Page, user: TestUser) {
-  await expect(page).toHaveURL('/');
+/** Signed in without a household: S-04 Onboarding greets the user (OQ-11). */
+export async function expectOnboarding(page: Page, user: TestUser) {
+  await expect(page).toHaveURL('/onboarding');
   await expect(page.getByRole('heading', { name: `Halo, ${user.fullName}` })).toBeVisible();
-  await expect(page.getByText(`Masuk sebagai ${user.email}`)).toBeVisible();
 }
 
 export async function expectOnLogin(page: Page) {
