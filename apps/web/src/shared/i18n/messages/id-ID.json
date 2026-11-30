@@ -154,7 +154,8 @@
     },
     "nav": {
       "label": "Navigasi rumah tangga",
-      "transactions": "Transaksi"
+      "transactions": "Transaksi",
+      "budgets": "Anggaran"
     },
     "settings": {
       "title": "Pengaturan",
@@ -406,5 +407,51 @@
       "confirmText": "Transaksi hilang dari daftar dan laporan.",
       "onlyAuthor": "Hanya {name} atau pemilik rumah tangga yang bisa mengubah transaksi ini."
     }
+  },
+  "budgeting": {
+    "title": "Anggaran",
+    "loading": "Memuat anggaran…",
+    "monthNav": "Pilih bulan",
+    "prevMonth": "Bulan sebelumnya",
+    "nextMonth": "Bulan berikutnya",
+    "emptyTitle": "Belum ada anggaran untuk {period}",
+    "emptyLeadOwner": "Target mingguan dihitung otomatis dari anggaran bulanan.",
+    "emptyLeadMember": "Pemilik rumah tangga belum mengatur anggaran bulan ini.",
+    "set": "Atur anggaran",
+    "setWithSuggestion": "Atur anggaran (usul: {amount})",
+    "formLabel": "Anggaran bulanan",
+    "amount": "Anggaran bulan ini",
+    "amountHelp": "Boleh pakai jt / rb, mis. 2jt.",
+    "reason": "Alasan perubahan (opsional)",
+    "reasonPlaceholder": "mis. Gaji naik",
+    "save": "Simpan",
+    "saving": "Menyimpan…",
+    "cancel": "Batal",
+    "saved": "Anggaran disimpan.",
+    "invalidAmount": "Isi anggaran 0 sampai Rp1 triliun, mis. 2jt.",
+    "tooFar": "Anggaran paling jauh 12 bulan ke depan.",
+    "monthly": "Anggaran bulanan",
+    "change": "Ubah",
+    "used": "Terpakai",
+    "left": "Sisa",
+    "over": "Melebihi",
+    "weeksTitle": "Target per minggu",
+    "weeksLead": "Target minggu yang sudah lewat dan yang sedang berjalan tidak berubah. Sisa anggaran dibagi ke minggu berikutnya sesuai jumlah hari.",
+    "week": "Minggu",
+    "target": "Target",
+    "actual": "Realisasi",
+    "status": "Status",
+    "days": "{count} hari",
+    "untracked": "Tidak dilacak",
+    "overTarget": "Di atas target",
+    "statuses": {
+      "closed": "Selesai",
+      "current": "Berjalan",
+      "planned": "Akan datang"
+    },
+    "totalTarget": "Total target",
+    "historyTitle": "Riwayat anggaran",
+    "revisionMeta": "Revisi {n} · {name} · {date}",
+    "amountShown": "Jumlah anggaran"
   }
 }
