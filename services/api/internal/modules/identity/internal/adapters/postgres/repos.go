@@ -92,6 +92,18 @@ func (r users) ByID(ctx context.Context, id ids.ID) (domain.User, error) {
 	return domain.User{ID: row.ID, Email: row.Email, PasswordHash: row.PasswordHash, FullName: row.FullName, Locale: row.Locale}, nil
 }
 
+func (r users) Summaries(ctx context.Context, userIDs []ids.ID) ([]domain.User, error) {
+	rows, err := r.q(ctx).GetUserSummaries(ctx, userIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.User, 0, len(rows))
+	for _, x := range rows {
+		out = append(out, domain.User{ID: x.ID, Email: x.Email, FullName: x.FullName})
+	}
+	return out, nil
+}
+
 func (r users) SetPassword(ctx context.Context, id ids.ID, hash string, now time.Time) error {
 	return r.q(ctx).UpdatePassword(ctx, sqlc.UpdatePasswordParams{ID: id, PasswordHash: hash, UpdatedAt: ts(now)})
 }

@@ -42,6 +42,7 @@ type Deps struct {
 type Module struct {
 	deps Deps
 	http *http.Handlers
+	dir  UserDirectory
 }
 
 // New constructs the module.
@@ -58,8 +59,11 @@ func New(d Deps) *Module {
 		ResetPassword: app.ResetPassword{Deps: core}, GetMe: app.GetMe{Deps: core},
 		RequireAuth: auth.Require(d.Tokens), CookieSecure: d.CookieSecure, TrustedProxyHops: d.TrustedProxyHops,
 	}
-	return &Module{deps: d, http: h}
+	return &Module{deps: d, http: h, dir: directory{app.LookupUsers{Deps: core}}}
 }
+
+// Directory returns the user lookup for other modules (contract.go).
+func (m *Module) Directory() UserDirectory { return m.dir }
 
 // Routes mounts the module's HTTP endpoints under /api/v1.
 func (m *Module) Routes(r chi.Router) { m.http.Routes(r) }

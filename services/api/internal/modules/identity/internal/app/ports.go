@@ -25,6 +25,8 @@ type UserRepo interface {
 	ByEmail(ctx context.Context, email string) (domain.User, error)
 	ByID(ctx context.Context, id ids.ID) (domain.User, error)
 	SetPassword(ctx context.Context, id ids.ID, hash string, now time.Time) error
+	// Summaries returns the users with the given IDs (ID, email, name only); unknown IDs are skipped.
+	Summaries(ctx context.Context, ids []ids.ID) ([]domain.User, error)
 }
 
 // NewSession is a refresh session to store.

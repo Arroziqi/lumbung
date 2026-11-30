@@ -214,3 +214,19 @@ func TestPasswordReset_RateLimitedPerEmail(t *testing.T) {
 	}
 	wantCode(t, RequestPasswordReset{h.deps}.Execute(ctx, "X@mail.com", netip.MustParseAddr("10.0.0.2")), "rate_limited")
 }
+
+// Directory contract: known users by ID; unknown IDs skipped; empty input needs no query.
+func TestLookupUsers(t *testing.T) {
+	t.Parallel()
+	s := newStore()
+	ani := domain.User{ID: ids.New(), Email: "ani@mail.test", FullName: "Ani Lestari"}
+	s.users[ani.ID] = ani
+	uc := LookupUsers{&Deps{Users: users{s}}}
+	got, err := uc.Execute(context.Background(), []ids.ID{ani.ID, ids.New()})
+	if err != nil || len(got) != 1 || got[ani.ID].FullName != "Ani Lestari" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if got, err := uc.Execute(context.Background(), nil); err != nil || len(got) != 0 {
+		t.Fatalf("empty: %+v, %v", got, err)
+	}
+}
