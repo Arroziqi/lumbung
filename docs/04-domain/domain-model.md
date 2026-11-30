@@ -2,7 +2,7 @@
 id: DOMAIN-MODEL
 title: Domain Model
 status: Living
-version: 1.1.1
+version: 1.1.2
 owner: Tech Lead
 last_updated: 2026-11-30
 related: [SRS-MVP1, BUDGET-ENGINE, DB-SCHEMA, ARCH-OVERVIEW]
@@ -26,6 +26,7 @@ flowchart LR
   household -->|customer of UserDirectory| identity
   ledger -.->|subscribes HouseholdCreated| household
   notification -.->|subscribes InvitationCreated| household
+  notification -->|customer of InvitationDelivery| household
   budgeting -->|customer of SpendingReader| ledger
   budgeting -.->|subscribes Transaction*| ledger
   budgeting -->|customer of HouseholdDirectory| household
@@ -87,7 +88,7 @@ type HouseholdDirectory interface {
 | `HouseholdCreated` | household_id, created_by, timezone | sync-in-tx | ledger (seed categories) |
 | `MemberJoined` | household_id, user_id, role | after-commit | — (future) |
 | `MemberRemoved` | household_id, user_id | after-commit | — (future) |
-| `InvitationCreated` | invitation_id, household_id, kind, email?, plaintext link (in-memory only, never persisted/logged), inviter name, household name, expires_at | after-commit | notification |
+| `InvitationCreated` | invitation_id, household_id, email, plaintext link (in-memory only, never persisted/logged), inviter name, household name, expires_at; published for `email` invitations on create and on resend | after-commit | notification |
 
 ## 4. ledger
 
@@ -161,8 +162,11 @@ Calculation rules: SRS-RPT-002..006, budget engine §5.
 
 `Mailer` port (`Send(ctx, Message) error`) with SMTP adapter; `InvitationEmail` and
 `PasswordResetEmail` templates (`id-ID`). Subscribes to `household.InvitationCreated`
-and `identity.PasswordResetRequested`. On failure: log with
-invitation_id (never the link) and set nothing else — resend is user-initiated.
+and `identity.PasswordResetRequested`. The invitation email is one attempt with a 5 s
+timeout right after commit; on success notification calls household's
+`InvitationDelivery.InvitationSent` (sets `last_sent_at`, so the create/resend response can
+say `email_delivery: sent`). On failure: log with invitation_id (never the link) and set
+nothing else — resend is user-initiated.
 
 ## 8. Logical ERD (all modules)
 

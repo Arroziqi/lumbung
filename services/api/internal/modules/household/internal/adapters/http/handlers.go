@@ -33,6 +33,7 @@ type Handlers struct {
 	RevokeInvitation app.RevokeInvitation
 	Preview          app.PreviewInvitation
 	Accept           app.AcceptInvitation
+	ResendInvitation app.ResendInvitation
 	TrustedProxyHops int
 	RequireAuth      func(http.Handler) http.Handler
 	RequireMember    func(http.Handler) http.Handler
@@ -52,6 +53,7 @@ func (h *Handlers) Routes(r chi.Router) {
 		r.Get("/invitations", h.listInvitations)
 		r.Post("/invitations", h.createInvitation)
 		r.Delete("/invitations/{invitationId}", h.revokeInvitation)
+		r.Post("/invitations/{invitationId}/resend", h.resendInvitation)
 	})
 	r.Post("/invitations/preview", h.preview)
 	r.With(h.RequireAuth).Post("/invitations/accept", h.accept)
@@ -292,12 +294,34 @@ func (h *Handlers) createInvitation(w http.ResponseWriter, r *http.Request) {
 		httpserver.WriteError(w, r, err)
 		return
 	}
+	writeCreated(w, http.StatusCreated, c)
+}
+
+func writeCreated(w http.ResponseWriter, status int, c app.CreatedInvitation) {
 	w.Header().Set("Cache-Control", "no-store") // the link is a secret shown once
-	httpserver.WriteJSON(w, http.StatusCreated, struct {
+	httpserver.WriteJSON(w, status, struct {
 		invitationDTO
 		URL           string `json:"invitation_url"`
 		EmailDelivery string `json:"email_delivery"`
-	}{toInvitation(c.Invitation), c.URL, "not_applicable"})
+	}{toInvitation(c.Invitation), c.URL, c.Delivery})
+}
+
+func (h *Handlers) resendInvitation(w http.ResponseWriter, r *http.Request) {
+	a, ok := actorOf(w, r)
+	if !ok {
+		return
+	}
+	id, err := ids.Parse(chi.URLParam(r, "invitationId"))
+	if err != nil {
+		httpserver.WriteError(w, r, apperr.NotFound())
+		return
+	}
+	c, err := h.ResendInvitation.Execute(r.Context(), a, id)
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	writeCreated(w, http.StatusOK, c)
 }
 
 func (h *Handlers) revokeInvitation(w http.ResponseWriter, r *http.Request) {

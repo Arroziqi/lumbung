@@ -45,3 +45,10 @@ export function resetLinkFrom(message: Message): string {
   expect(link, 'reset email has no reset link').toBeTruthy();
   return link as string;
 }
+
+/** The invitation link `{WEB_BASE_URL}/invite#t=<token>` from an invitation email. */
+export function inviteLinkFrom(message: Message): string {
+  const link = /https?:\/\/\S+?\/invite#t=[^\s"<>)]+/.exec(message.Text)?.[0];
+  expect(link, 'invitation email has no invitation link').toBeTruthy();
+  return link as string;
+}

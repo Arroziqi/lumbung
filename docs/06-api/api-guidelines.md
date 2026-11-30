@@ -2,7 +2,7 @@
 id: API-GUIDELINES
 title: API Design Guidelines
 status: Accepted
-version: 1.2.0
+version: 1.2.1
 owner: Tech Lead
 last_updated: 2026-11-29
 related: [ADR-0008, API-CONTRACT]
@@ -53,7 +53,7 @@ module. When a module is extracted, its tagged paths move with it.
 | 401 | Not authenticated | `unauthenticated`, `invalid_credentials`, `session_expired` |
 | 403 | Authenticated member, insufficient role/ownership | `forbidden`, `invitation_email_mismatch` |
 | 404 | Not found **or** not a member of the household | `not_found` |
-| 409 | State conflict | `email_taken`, `already_member`, `last_owner`, `category_name_taken`, `category_archived`, `version_conflict`, `invitation_not_pending` |
+| 409 | State conflict | `email_taken`, `already_member`, `last_owner`, `category_name_taken`, `category_archived`, `version_conflict`, `invitation_not_pending`, `invitation_limit` |
 | 422 | Validation failed | `validation_failed` + `errors[]` |
 | 429 | Rate limited | `rate_limited` |
 | 500 | Unexpected | `internal_error` (no details) |
@@ -96,6 +96,7 @@ module. When a module is extracted, its tagged paths move with it.
 | `password_reset_invalid` | 400 | Reset token unknown, expired, used, or superseded |
 | `invitation_email_mismatch` | 403 | Email invitation for another address |
 | `invitation_not_pending` | 409 | Revoke/resend on a non-pending invitation |
+| `invitation_limit` | 409 | The household already has 20 pending invitations (SRS-HH-015) |
 | `category_name_taken` | 409 | Duplicate active category name |
 | `category_archived` | 409 | Using an archived category |
 | `version_conflict` | 409 | Stale `version` on update |

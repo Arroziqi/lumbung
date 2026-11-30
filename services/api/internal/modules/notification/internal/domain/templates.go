@@ -44,3 +44,30 @@ Lumbung
 `, name, link, expires.In(loc).Format("02/01/2006 15:04 MST"))
 	return Message{To: to, Subject: "Atur ulang kata sandi Lumbung", Body: body}
 }
+
+// Invitation is the email of an email invitation (US-005, SRS-NTF-002). It holds the
+// invitation link and nothing else secret; expires is shown in loc (WIB by default).
+func Invitation(to, inviterName, householdName, link string, expires time.Time, loc *time.Location) Message {
+	inviter := strings.TrimSpace(inviterName)
+	if inviter == "" {
+		inviter = "Seseorang"
+	}
+	body := fmt.Sprintf(`Halo,
+
+%s mengundangmu bergabung ke rumah tangga "%s" di Lumbung, aplikasi untuk
+mencatat dan memantau pengeluaran rumah tangga bersama.
+
+Buka tautan berikut untuk bergabung:
+
+%s
+
+Tautan berlaku sampai %s dan hanya bisa dipakai sekali, oleh akun dengan
+alamat email ini. Belum punya akun? Kamu bisa mendaftar dari tautan tersebut.
+
+Jika kamu tidak mengenal pengundang, abaikan email ini.
+
+Salam,
+Lumbung
+`, inviter, householdName, link, expires.In(loc).Format("02/01/2006 15:04 MST"))
+	return Message{To: to, Subject: fmt.Sprintf("Undangan bergabung ke %s di Lumbung", householdName), Body: body}
+}

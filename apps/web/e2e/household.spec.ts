@@ -1,5 +1,6 @@
 import { createHousehold } from './support/household';
 import { formReady, newUser, register } from './support/identity';
+import { inviteLinkFrom, latestEmailTo } from './support/mailpit';
 import { expect, newDevice, test } from './support/test';
 
 // Household journeys of the E2E smoke run (testing strategy §6, §8; ADR-0020).
@@ -73,5 +74,44 @@ test.describe('household', () => {
     await page.reload(); // the owner sees the new member; the link is no longer pending
     await expect(page.getByText('Budi Santoso')).toBeVisible();
     await expect(page.getByText('Tidak ada undangan tertunda.')).toBeVisible();
+  });
+
+  test('E2E-07: invite by email (Mailpit) → accept → joins', async ({ page, browser }, info) => {
+    const ani = newUser(info, 'mailowner');
+    const dede = { ...newUser(info, 'invitee'), fullName: 'Dede Kurnia' };
+
+    await register(page, ani);
+    const householdId = await createHousehold(page, 'Keluarga Ani');
+    await page.goto(`/h/${householdId}/settings/members`);
+    await page.getByLabel('Atau undang lewat email').fill(dede.email); // MT-HH-33, AC-005-1
+    await page.getByRole('button', { name: 'Kirim', exact: true }).click();
+    await expect(page.getByText(`Undangan dikirim ke ${dede.email}.`)).toBeVisible();
+    await expect(page.getByText(dede.email, { exact: true })).toBeVisible(); // pending row
+    await expect(page.getByText(/terkirim/)).toBeVisible();
+
+    const mail = await latestEmailTo(dede.email);
+    expect(mail.Subject).toBe('Undangan bergabung ke Keluarga Ani di Lumbung');
+    expect(mail.Text).toContain('Ani Lestari mengundangmu');
+    const link = inviteLinkFrom(mail);
+
+    const other = await newDevice(browser, info);
+    try {
+      const device = await other.newPage();
+      await device.goto(link); // MT-HH-35, SRS-HH-012: masked hint for email invitations
+      await expect(device.getByRole('heading', { name: 'Keluarga Ani' })).toBeVisible();
+      await expect(device.getByText(/Undangan ini untuk .\*\*\*@mail\.test/)).toBeVisible();
+      await device.getByRole('link', { name: 'Daftar' }).click();
+      await formReady(device);
+      await device.getByLabel('Nama lengkap').fill(dede.fullName);
+      await device.getByLabel('Email', { exact: true }).fill(dede.email);
+      await device.getByLabel('Kata sandi', { exact: true }).fill(dede.password);
+      await device.getByRole('button', { name: 'Daftar' }).click();
+      await expect(device).toHaveURL('/invite');
+      await device.getByRole('button', { name: 'Gabung sebagai Dede Kurnia' }).click();
+      await expect(device).toHaveURL(`/h/${householdId}/overview`);
+      await expect(device.getByRole('banner').getByText('Dede Kurnia · Anggota')).toBeVisible();
+    } finally {
+      await other.close();
+    }
   });
 });

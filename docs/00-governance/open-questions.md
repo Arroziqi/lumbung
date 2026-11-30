@@ -135,8 +135,8 @@ resolved before the named phase. Resolved questions stay here as a record.
   could exhaust it and block password reset emails too.
 - Recommendation: at most 20 `pending` invitations per household (both kinds), and
   resend at most 3 times per hour per invitation (in-process limiter, like identity).
-- **Resolution (2026-11-30, Product Owner): accepted as recommended.** SRS rows and the
-  error code are added with the email invitations PR of M1.
+- **Resolution (2026-11-30, Product Owner): accepted as recommended.** Recorded as
+  SRS-HH-015 (409 `invitation_limit`) and SRS-HH-016 (429 `rate_limited`).
 
 ### OQ-11 — May a user who already has a household create another one?
 - Raised: 2026-11-30 · Blocking: M1 create household · Affects: SRS-HH-001, OQ-07, UX S-04

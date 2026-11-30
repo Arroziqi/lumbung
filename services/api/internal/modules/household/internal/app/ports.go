@@ -69,6 +69,24 @@ type InvitationRepo interface {
 	MarkAccepted(ctx context.Context, invitationID, userID ids.ID, now time.Time) error
 	// IsActiveMember reports whether userID is an active member of householdID.
 	IsActiveMember(ctx context.Context, householdID, userID ids.ID) (bool, error)
+	// CountPendingLocked locks the household row, then counts pending unexpired
+	// invitations (SRS-HH-015). Must run inside a transaction.
+	CountPendingLocked(ctx context.Context, householdID ids.ID, now time.Time) (int, error)
+	// Get returns one invitation of the household, or ErrNotFound.
+	Get(ctx context.Context, householdID, invitationID ids.ID) (domain.Invitation, error)
+	// Reissue replaces the token hash and expiry of a pending invitation (SRS-HH-016).
+	Reissue(ctx context.Context, householdID, invitationID ids.ID, tokenHash string, expiresAt time.Time) error
+	// MarkSent records that the invitation email was accepted by the mail server.
+	MarkSent(ctx context.Context, invitationID ids.ID, at time.Time) error
+}
+
+// Issued is an invitation link to email (domain model §3 InvitationCreated). URL holds
+// the plaintext token: in memory only, never stored or logged.
+type Issued struct {
+	InvitationID, HouseholdID         ids.ID
+	Email, InviterName, HouseholdName string
+	URL                               string
+	ExpiresAt                         time.Time
 }
 
 // Limiter is a rate limiter (cross-cutting concerns §8).
@@ -107,6 +125,8 @@ type Publisher interface {
 	MemberRemoved(ctx context.Context, householdID, userID ids.ID) error
 	// MemberJoined is delivered after commit (domain model §3; no consumer in MVP 1).
 	MemberJoined(ctx context.Context, householdID, userID ids.ID, role actor.Role) error
+	// InvitationIssued asks for the invitation email; delivered after commit (SRS-HH-011).
+	InvitationIssued(ctx context.Context, e Issued) error
 }
 
 // Clock returns the current instant.

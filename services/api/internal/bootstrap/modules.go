@@ -29,22 +29,22 @@ func MigrationSets() []database.MigrationSet {
 // buildModules constructs modules and registers event subscriptions.
 // Sync-in-transaction subscriptions (ADR-0006) must be listed explicitly here.
 func (a *App) buildModules() error {
-	notif, err := notification.New(notification.Deps{SMTPURL: a.Cfg.SMTPURL, MailFrom: a.Cfg.MailFrom, WebBaseURL: a.Cfg.WebBaseURL, Log: a.Log})
-	if err != nil {
-		return err
-	}
 	ident := identity.New(identity.Deps{
 		UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Limiter: a.Limiter,
 		CookieSecure: a.Cfg.CookieSecure, TrustedProxyHops: a.Cfg.TrustedProxyHops,
 	})
-	a.modules = []module{
-		ident,
-		household.New(household.Deps{
-			UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Users: ident.Directory(), Limiter: a.Limiter,
-			WebBaseURL: a.Cfg.WebBaseURL, TrustedProxyHops: a.Cfg.TrustedProxyHops,
-		}),
-		notif,
+	house := household.New(household.Deps{
+		UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Users: ident.Directory(), Limiter: a.Limiter,
+		WebBaseURL: a.Cfg.WebBaseURL, TrustedProxyHops: a.Cfg.TrustedProxyHops,
+	})
+	notif, err := notification.New(notification.Deps{
+		SMTPURL: a.Cfg.SMTPURL, MailFrom: a.Cfg.MailFrom, WebBaseURL: a.Cfg.WebBaseURL, Log: a.Log,
+		Invitations: house.Delivery(),
+	})
+	if err != nil {
+		return err
 	}
+	a.modules = []module{ident, house, notif}
 	for _, m := range a.modules {
 		m.Subscribe(a.Bus)
 	}

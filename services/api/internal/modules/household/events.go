@@ -1,6 +1,10 @@
 package household
 
-import "lumbung/services/api/internal/kernel/ids"
+import (
+	"time"
+
+	"lumbung/services/api/internal/kernel/ids"
+)
 
 // Events published by this module. Each type implements events.Event via EventName().
 // Carry IDs and values only; version by name suffix when the shape breaks.
@@ -37,3 +41,20 @@ type MemberJoined struct {
 
 // EventName implements events.Event.
 func (MemberJoined) EventName() string { return "household.MemberJoined.v1" }
+
+// InvitationCreated asks notification to email an invitation link (domain model §3,
+// SRS-HH-011). It is published for email invitations, on create and on resend, inside
+// the transaction and delivered after commit. URL carries the plaintext token: it exists
+// only in memory and MUST NOT be logged or stored by subscribers (SRS-HH-007).
+type InvitationCreated struct {
+	InvitationID  ids.ID
+	HouseholdID   ids.ID
+	Email         string
+	InviterName   string
+	HouseholdName string
+	URL           string
+	ExpiresAt     time.Time
+}
+
+// EventName implements events.Event.
+func (InvitationCreated) EventName() string { return "household.InvitationCreated.v1" }

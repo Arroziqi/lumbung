@@ -92,7 +92,9 @@
     "not_found": "Data tidak ditemukan. Mungkin sudah diubah orang lain.",
     "invitation_invalid": "Undangan tidak berlaku.",
     "already_member": "Kamu sudah menjadi anggota rumah tangga ini.",
-    "invitation_not_pending": "Undangan ini sudah tidak tertunda."
+    "invitation_not_pending": "Undangan ini sudah tidak tertunda.",
+    "invitation_email_mismatch": "Undangan ini untuk alamat email lain. Masuk dengan akun yang emailnya diundang.",
+    "invitation_limit": "Sudah ada 20 undangan tertunda. Cabut yang tidak dipakai dulu."
   },
   "household": {
     "loading": "Memuat rumah tangga…",
@@ -125,6 +127,10 @@
       },
       "timezone": {
         "invalid_timezone": "Pilih zona waktu yang tersedia."
+      },
+      "email": {
+        "invalid_format": "Format email tidak valid, contoh: nama@email.com.",
+        "too_long": "Email maksimal 254 karakter."
       }
     },
     "onboarding": {
@@ -215,7 +221,8 @@
       "signedOut": "Daftar atau masuk dulu, lalu kamu kembali ke sini untuk bergabung.",
       "register": "Daftar",
       "haveAccount": "Sudah punya akun?",
-      "login": "Masuk"
+      "login": "Masuk",
+      "emailFor": "Undangan ini untuk {email}. Masuk atau daftar dengan alamat email itu."
     },
     "invitations": {
       "title": "Undang anggota",
@@ -232,8 +239,19 @@
       "linkKind": "Tautan undangan",
       "validUntil": "Berlaku sampai {date}",
       "revoke": "Cabut",
-      "revokeFor": "Cabut undangan yang berlaku sampai {date}",
-      "revoked": "Undangan dicabut."
+      "revokeFor": "Cabut undangan untuk {who}",
+      "revoked": "Undangan dicabut.",
+      "emailLabel": "Atau undang lewat email",
+      "send": "Kirim",
+      "sending": "Mengirim…",
+      "emailSent": "Undangan dikirim ke {email}.",
+      "emailResent": "Undangan dikirim ulang ke {email}. Tautan lama tidak berlaku lagi.",
+      "emailFailed": "Undangan untuk {email} dibuat, tapi email gagal dikirim. Coba Kirim ulang sebentar lagi.",
+      "linkReissued": "Tautan baru dibuat. Tautan lama tidak berlaku lagi.",
+      "resend": "Kirim ulang",
+      "resendFor": "Kirim ulang undangan untuk {who}",
+      "sentAt": "terkirim {date}",
+      "notSent": "email belum terkirim"
     }
   }
 }

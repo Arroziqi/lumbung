@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.4.3
+  version: 1.5.0
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -400,6 +400,11 @@ paths:
       tags: [household]
       operationId: createInvitation
       summary: Create a link invitation (no email) or an email invitation (owner)
+      description: |
+        At most 20 pending invitations per household (409 `invitation_limit`, SRS-HH-015).
+        For the `email` kind the email is sent after the invitation is committed; a
+        failed send keeps the invitation (`email_delivery: failed`, `last_sent_at` null)
+        so the owner can resend (SRS-HH-011).
       requestBody:
         required: true
         content:
@@ -440,15 +445,18 @@ paths:
       tags: [household]
       operationId: resendInvitation
       summary: Issue a new token (old one stops working), extend expiry, re-send email for email kind (owner)
+      description: Expiry becomes 72 h from now. At most 3 per hour per invitation (SRS-HH-016).
       responses:
         '200':
           description: Re-issued.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/InvitationCreated' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /invitations/preview:
     post:
@@ -1111,6 +1119,7 @@ components:
             email_delivery:
               type: string
               enum: [sent, failed, not_applicable]
+              description: '`sent` when the mail server accepted the email, `failed` otherwise (the invitation stays; resend later), `not_applicable` for links.' 
     InvitationTokenRequest:
       type: object
       required: [token]

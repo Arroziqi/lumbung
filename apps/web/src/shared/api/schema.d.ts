@@ -282,7 +282,13 @@ export interface paths {
         /** List invitations (owner) */
         get: operations["listInvitations"];
         put?: never;
-        /** Create a link invitation (no email) or an email invitation (owner) */
+        /**
+         * Create a link invitation (no email) or an email invitation (owner)
+         * @description At most 20 pending invitations per household (409 `invitation_limit`, SRS-HH-015).
+         *     For the `email` kind the email is sent after the invitation is committed; a
+         *     failed send keeps the invitation (`email_delivery: failed`, `last_sent_at` null)
+         *     so the owner can resend (SRS-HH-011).
+         */
         post: operations["createInvitation"];
         delete?: never;
         options?: never;
@@ -322,7 +328,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Issue a new token (old one stops working), extend expiry, re-send email for email kind (owner) */
+        /**
+         * Issue a new token (old one stops working), extend expiry, re-send email for email kind (owner)
+         * @description Expiry becomes 72 h from now. At most 3 per hour per invitation (SRS-HH-016).
+         */
         post: operations["resendInvitation"];
         delete?: never;
         options?: never;
@@ -750,7 +759,10 @@ export interface components {
              * @description `{WEB_BASE_URL}/invite#t=<token>`. Shown once; never stored in plaintext.
              */
             invitation_url: string;
-            /** @enum {string} */
+            /**
+             * @description `sent` when the mail server accepted the email, `failed` otherwise (the invitation stays; resend later), `not_applicable` for links.
+             * @enum {string}
+             */
             email_delivery?: "sent" | "failed" | "not_applicable";
         };
         InvitationTokenRequest: {
@@ -1698,9 +1710,11 @@ export interface operations {
                     "application/json": components["schemas"]["InvitationCreated"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     previewInvitation: {
