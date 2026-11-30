@@ -53,7 +53,9 @@ func New(d Deps) *Module {
 	h := &http.Handlers{
 		ListCategories: app.ListCategories{Deps: core}, CreateCategory: app.CreateCategory{Deps: core},
 		UpdateCategory: app.UpdateCategory{Deps: core}, ArchiveCategory: app.ArchiveCategory{Deps: core},
-		Record:      app.RecordTransaction{Deps: core},
+		Record: app.RecordTransaction{Deps: core},
+		List:   app.ListTransactions{Deps: core}, Get: app.GetTransaction{Deps: core},
+		Update: app.UpdateTransaction{Deps: core}, Delete: app.DeleteTransaction{Deps: core},
 		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
 	}
 	return &Module{http: h, seed: app.SeedDefaults{Deps: core}}
@@ -91,6 +93,17 @@ func (p busPublisher) TransactionRecorded(ctx context.Context, e app.Recorded) e
 	return p.bus.Publish(ctx, TransactionRecorded{
 		HouseholdID: e.HouseholdID, TransactionID: e.TransactionID, CategoryID: e.CategoryID, Date: e.Date, TotalAmount: e.Total, Actor: e.Actor,
 	})
+}
+
+func (p busPublisher) TransactionChanged(ctx context.Context, e app.Changed) error {
+	return p.bus.Publish(ctx, TransactionChanged{
+		HouseholdID: e.HouseholdID, TransactionID: e.TransactionID, OldDate: e.OldDate, NewDate: e.NewDate,
+		OldTotal: e.OldTotal, NewTotal: e.NewTotal, Actor: e.Actor,
+	})
+}
+
+func (p busPublisher) TransactionDeleted(ctx context.Context, e app.Recorded) error {
+	return p.bus.Publish(ctx, TransactionDeleted{HouseholdID: e.HouseholdID, TransactionID: e.TransactionID, Date: e.Date, TotalAmount: e.Total, Actor: e.Actor})
 }
 
 // users adapts identity.UserDirectory to the app port.

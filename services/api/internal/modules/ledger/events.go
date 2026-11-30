@@ -22,3 +22,30 @@ type TransactionRecorded struct {
 
 // EventName implements events.Event.
 func (TransactionRecorded) EventName() string { return "ledger.TransactionRecorded.v1" }
+
+// TransactionChanged is published after an edit is committed (SRS-TRX-013). Budgeting
+// reconciles both dates (SRS-BUD-007).
+type TransactionChanged struct {
+	HouseholdID   ids.ID
+	TransactionID ids.ID
+	OldDate       calendar.Date
+	NewDate       calendar.Date
+	OldTotal      money.IDR
+	NewTotal      money.IDR
+	Actor         ids.ID
+}
+
+// EventName implements events.Event.
+func (TransactionChanged) EventName() string { return "ledger.TransactionChanged.v1" }
+
+// TransactionDeleted is published after a soft delete is committed (SRS-TRX-013).
+type TransactionDeleted struct {
+	HouseholdID   ids.ID
+	TransactionID ids.ID
+	Date          calendar.Date
+	TotalAmount   money.IDR
+	Actor         ids.ID
+}
+
+// EventName implements events.Event.
+func (TransactionDeleted) EventName() string { return "ledger.TransactionDeleted.v1" }

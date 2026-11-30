@@ -454,7 +454,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Transaction history with date, category and text filters */
+        /**
+         * Transaction history with date, category and text filters
+         * @description Any member. `from`/`to` are inclusive transaction dates; `from` after `to` is 422. Deleted transactions are never listed (SRS-TRX-009).
+         */
         get: operations["listTransactions"];
         put?: never;
         /**
@@ -486,11 +489,19 @@ export interface paths {
         get: operations["getTransaction"];
         put?: never;
         post?: never;
-        /** Soft-delete a transaction */
+        /**
+         * Soft-delete a transaction
+         * @description The creator or an owner. Sets `deleted_at` and `deleted_by` (SRS-TRX-009).
+         */
         delete: operations["deleteTransaction"];
         options?: never;
         head?: never;
-        /** Update fields; `items`, when present, replaces all items. Requires current `version`. */
+        /**
+         * Update fields; `items`, when present, replaces all items. Requires current `version`.
+         * @description The creator or an owner (SRS-TRX-010; others 403). A stale `version` is 409
+         *     `version_conflict` (SRS-TRX-007). Moving to an archived category is 409
+         *     `category_archived`; keeping an archived category is allowed (SRS-CAT-004).
+         */
         patch: operations["updateTransaction"];
         trace?: never;
     };
@@ -895,6 +906,26 @@ export interface components {
         TransactionList: {
             data: components["schemas"]["Transaction"][];
             meta: components["schemas"]["PageMeta"];
+            summary: components["schemas"]["TransactionListSummary"];
+        };
+        /**
+         * @description Totals computed by the server over all matching transactions, not only this page
+         *     (AC-013-1 day totals, AC-013-4 range total). `days` and `months` cover the dates and
+         *     months that appear on this page.
+         */
+        TransactionListSummary: {
+            total_amount: components["schemas"]["Money"];
+            days: {
+                /** Format: date */
+                date: string;
+                total_amount: components["schemas"]["Money"];
+                count: number;
+            }[];
+            months: {
+                period: components["schemas"]["Period"];
+                total_amount: components["schemas"]["Money"];
+                count: number;
+            }[];
         };
         PutBudgetRequest: {
             amount: number;
@@ -1960,6 +1991,7 @@ export interface operations {
                     "application/json": components["schemas"]["TransactionList"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
         };
@@ -2015,6 +2047,7 @@ export interface operations {
                     "application/json": components["schemas"]["Transaction"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -2037,6 +2070,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
@@ -2066,6 +2100,7 @@ export interface operations {
                     "application/json": components["schemas"]["Transaction"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];

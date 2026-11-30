@@ -1,9 +1,14 @@
 package http
 
 import (
+	"encoding/json"
 	"net/http"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+
+	"lumbung/services/api/internal/kernel/apperr"
+	"lumbung/services/api/internal/kernel/ids"
 	"lumbung/services/api/internal/modules/ledger/internal/app"
 	"lumbung/services/api/internal/modules/ledger/internal/domain"
 	"lumbung/services/api/internal/platform/httpserver"
@@ -119,4 +124,132 @@ func (h *Handlers) record(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Location", "/api/v1/households/"+a.HouseholdID.String()+"/transactions/"+v.ID.String())
 	httpserver.WriteJSON(w, http.StatusCreated, toTransaction(v))
+}
+
+func transactionID(w http.ResponseWriter, r *http.Request) (ids.ID, bool) {
+	id, err := ids.Parse(chi.URLParam(r, "transactionId"))
+	if err != nil {
+		httpserver.WriteError(w, r, apperr.NotFound())
+		return ids.ID{}, false
+	}
+	return id, true
+}
+
+type groupDTO struct {
+	Date        string `json:"date,omitempty"`
+	Period      string `json:"period,omitempty"`
+	TotalAmount int64  `json:"total_amount"`
+	Count       int    `json:"count"`
+}
+
+func (h *Handlers) listTx(w http.ResponseWriter, r *http.Request) {
+	a, ok := actorOf(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	p, err := h.List.Execute(r.Context(), a, domain.FilterInput{
+		From: q.Get("from"), To: q.Get("to"), CategoryID: q.Get("category_id"), Q: q.Get("q"), Page: q.Get("page"), PageSize: q.Get("page_size"),
+	})
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	data := make([]transactionDTO, 0, len(p.Items))
+	for _, v := range p.Items {
+		data = append(data, toTransaction(v))
+	}
+	days := make([]groupDTO, 0, len(p.Days))
+	for _, d := range p.Days {
+		days = append(days, groupDTO{Date: d.Key, TotalAmount: d.Total.Int64(), Count: d.Count})
+	}
+	months := make([]groupDTO, 0, len(p.Months))
+	for _, m := range p.Months {
+		months = append(months, groupDTO{Period: m.Key, TotalAmount: m.Total.Int64(), Count: m.Count})
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{
+		"data":    data,
+		"meta":    map[string]int{"page": p.Page, "page_size": p.PageSize, "total_items": p.TotalItems, "total_pages": p.TotalPages},
+		"summary": map[string]any{"total_amount": p.Total.Int64(), "days": days, "months": months},
+	})
+}
+
+func (h *Handlers) getTx(w http.ResponseWriter, r *http.Request) {
+	a, ok := actorOf(w, r)
+	if !ok {
+		return
+	}
+	id, ok := transactionID(w, r)
+	if !ok {
+		return
+	}
+	v, err := h.Get.Execute(r.Context(), a, id)
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, toTransaction(v))
+}
+
+// updateTx is updateTransaction: absent fields are kept; "description": null clears it.
+func (h *Handlers) updateTx(w http.ResponseWriter, r *http.Request) {
+	a, ok := actorOf(w, r)
+	if !ok {
+		return
+	}
+	id, ok := transactionID(w, r)
+	if !ok {
+		return
+	}
+	var raw map[string]json.RawMessage
+	if err := httpserver.DecodeJSON(r, &raw); err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	var cmd app.UpdateCmd
+	var items []itemInput
+	fields := []struct {
+		name string
+		dst  any
+		set  *bool
+	}{
+		{"version", &cmd.Version, nil}, {"category_id", &cmd.CategoryID, nil}, {"transaction_date", &cmd.Date, nil},
+		{"description", &cmd.Description, &cmd.DescriptionSet}, {"notes", &cmd.Notes, &cmd.NotesSet}, {"items", &items, &cmd.ItemsSet},
+	}
+	for _, f := range fields {
+		v, present := raw[f.name]
+		if !present {
+			continue
+		}
+		if f.set != nil {
+			*f.set = true
+		}
+		if err := json.Unmarshal(v, f.dst); err != nil {
+			httpserver.WriteError(w, r, apperr.Validation(apperr.FieldError{Field: f.name, Code: "invalid_format"}))
+			return
+		}
+	}
+	cmd.Items = toItems(items)
+	v, err := h.Update.Execute(r.Context(), a, id, cmd)
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, toTransaction(v))
+}
+
+func (h *Handlers) deleteTx(w http.ResponseWriter, r *http.Request) {
+	a, ok := actorOf(w, r)
+	if !ok {
+		return
+	}
+	id, ok := transactionID(w, r)
+	if !ok {
+		return
+	}
+	if err := h.Delete.Execute(r.Context(), a, id); err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

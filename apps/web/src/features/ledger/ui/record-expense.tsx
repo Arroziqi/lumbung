@@ -9,7 +9,7 @@ import { Field, Input, Select } from '@/shared/ui/field';
 import { Notice } from '@/shared/ui/notice';
 import { Toast } from '@/shared/ui/toast';
 import { useCategories } from '../api/categories';
-import { useRecordTransaction } from '../api/transactions';
+import { useDeleteTransaction, useRecordTransaction } from '../api/transactions';
 import { formKey, itemSubtotal, newItem, todayIn, toRequest, totalPreview, validateEntry, type EntryErrors, type EntryForm, type EntryItem } from '../model/entry';
 
 const lastCategoryKey = (householdId: string) => `lumbung.lastCategory.${householdId}`;
@@ -25,23 +25,46 @@ function freshForm(householdId: string, timeZone: string, categories: { id: stri
   return { items: [newItem()], categoryId, date: todayIn(timeZone), description: '', notes: '' };
 }
 
+/** A category the form may offer: the active ones, plus the transaction's own if archived. */
+interface Option {
+  id: string;
+  name: string;
+}
+
+interface EntrySheetProps {
+  /** null = closed. */
+  initial: EntryForm | null;
+  title: string;
+  submitLabel: string;
+  timeZone: string;
+  categories: Option[];
+  busy: boolean;
+  /** Saves the form; throws ApiError on failure. */
+  onSubmit: (form: EntryForm) => Promise<void>;
+  onClose: () => void;
+}
+
 /**
- * "+ Catat" and S-06 Form pengeluaran (US-009, US-010). The form opens over the current
- * page (a bottom sheet on phones, a dialog on wider screens; AC-009-6): name and price,
- * category and date; quantity/unit and description/notes are collapsed; "Tambah item
- * lain" adds items to the same receipt (AC-010-6). The total is a BR-002 preview.
+ * S-06 Form pengeluaran (US-009, US-010, US-011): over the current page (a bottom sheet
+ * on phones, a dialog on wider screens; AC-009-6): name and price, category and date;
+ * quantity/unit and description/notes collapsed; "Tambah item lain" adds items to the same
+ * receipt (AC-010-6). The total is a BR-002 preview; the server is authoritative.
  */
-export function RecordExpenseButton({ householdId, timeZone }: { householdId: string; timeZone: string }) {
+export function EntrySheet({ initial, title, submitLabel, timeZone, categories, busy, onSubmit, onClose }: EntrySheetProps) {
   const t = useTranslations('ledger.entry');
   const te = useTranslations('errors');
-  const categories = useCategories(householdId);
-  const record = useRecordTransaction(householdId);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [form, setForm] = useState<EntryForm | null>(null);
+  const [form, setForm] = useState<EntryForm | null>(initial);
   const [errors, setErrors] = useState<EntryErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    setForm(initial); // eslint-disable-line react-hooks/set-state-in-effect -- a new opening starts from the given form
+    setErrors({});
+    setFormError(null);
+    setShowMore(Boolean(initial && (initial.description || initial.notes)));
+  }, [initial]);
 
   useEffect(() => {
     const d = dialog.current;
@@ -49,14 +72,6 @@ export function RecordExpenseButton({ householdId, timeZone }: { householdId: st
     if (form && !d.open) d.showModal?.();
     if (!form && d.open) d.close();
   }, [form]);
-
-  const open = () => {
-    setErrors({});
-    setFormError(null);
-    setShowMore(false);
-    setForm(freshForm(householdId, timeZone, categories.data ?? []));
-  };
-  const close = () => setForm(null);
 
   const setItem = (i: number, patch: Partial<EntryItem>) => {
     if (!form) return;
@@ -82,14 +97,7 @@ export function RecordExpenseButton({ householdId, timeZone }: { householdId: st
     setErrors(found);
     if (Object.keys(found).length) return;
     try {
-      const saved = await record.mutateAsync(toRequest(form));
-      try {
-        window.localStorage.setItem(lastCategoryKey(householdId), form.categoryId);
-      } catch {
-        // storage disabled: the default is the first category next time
-      }
-      close();
-      setToast(t('saved', { total: formatIDR(saved.total_amount) }));
+      await onSubmit(form);
     } catch (err) {
       const fields = err instanceof ApiError ? (err.fields ?? []) : [];
       if (fields.length) {
@@ -101,7 +109,6 @@ export function RecordExpenseButton({ householdId, timeZone }: { householdId: st
     }
   };
 
-  const active = categories.data ?? [];
   const total = form ? totalPreview(form.items) : 0;
   const itemBlock = (it: EntryItem, i: number, count: number) => {
     const sub = itemSubtotal(it);
@@ -151,67 +158,112 @@ export function RecordExpenseButton({ householdId, timeZone }: { householdId: st
   };
 
   return (
-    <>
-      <Button size="sm" onClick={open} disabled={categories.isPending}>{t('open')}</Button>
-      <Toast message={toast} onClose={() => setToast(null)} />
-      <dialog
-        ref={dialog}
-        aria-labelledby="entry-title"
-        onCancel={(e) => { e.preventDefault(); close(); }}
-        className="m-auto w-[min(34rem,calc(100%-2rem))] rounded-md border border-border bg-surface p-0 text-text shadow-1 backdrop:bg-scrim max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none"
-      >
-        {form ? (
-          <form onSubmit={submit} noValidate className="flex max-h-[90dvh] flex-col">
-            <div className="flex items-center justify-between border-b border-border px-4 py-3">
-              <h2 id="entry-title" className="text-heading">{t('title')}</h2>
-              <Button type="button" size="sm" variant="ghost" onClick={close}>{t('close')}</Button>
+    <dialog
+      ref={dialog}
+      aria-labelledby="entry-title"
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      className="m-auto w-[min(34rem,calc(100%-2rem))] rounded-md border border-border bg-surface p-0 text-text shadow-1 backdrop:bg-scrim max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none"
+    >
+      {form ? (
+        <form onSubmit={submit} noValidate className="flex max-h-[90dvh] flex-col">
+          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+            <h2 id="entry-title" className="text-heading">{title}</h2>
+            <Button type="button" size="sm" variant="ghost" onClick={onClose}>{t('close')}</Button>
+          </div>
+          <div className="grid gap-4 overflow-y-auto px-4 py-4">
+            {formError ? <Notice tone="danger">{formError}</Notice> : null}
+            {msg('items') ? <Notice tone="danger">{msg('items')}</Notice> : null}
+            {form.items[0] ? itemBlock(form.items[0], 0, form.items.length) : null}
+            <div className="grid grid-cols-2 gap-3">
+              <Field id="e-category" label={t('category')} error={msg('category_id')}>
+                {(aria) => (
+                  <Select {...aria} value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
+                    {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </Select>
+                )}
+              </Field>
+              <Field id="e-date" label={t('date')} error={msg('transaction_date')}>
+                {(aria) => <Input {...aria} type="date" max={todayIn(timeZone)} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />}
+              </Field>
             </div>
-            <div className="grid gap-4 overflow-y-auto px-4 py-4">
-              {formError ? <Notice tone="danger">{formError}</Notice> : null}
-              {msg('items') ? <Notice tone="danger">{msg('items')}</Notice> : null}
-              {form.items[0] ? itemBlock(form.items[0], 0, form.items.length) : null}
-              <div className="grid grid-cols-2 gap-3">
-                <Field id="e-category" label={t('category')} error={msg('category_id')}>
+            {form.items.slice(1).map((it, j) => itemBlock(it, j + 1, form.items.length))}
+            <Button type="button" variant="ghost" onClick={() => setForm({ ...form, items: [...form.items, newItem()] })}>{t('addItem')}</Button>
+            <details open={showMore} onToggle={(e) => setShowMore((e.currentTarget as HTMLDetailsElement).open)}>
+              <summary className="cursor-pointer text-body-sm font-semibold text-primary-text">{t('moreToggle')}</summary>
+              <div className="mt-3 grid gap-3">
+                <Field id="e-desc" label={t('description')} error={msg('description')}>
+                  {(aria) => <Input {...aria} placeholder={t('descriptionPlaceholder')} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />}
+                </Field>
+                <Field id="e-notes" label={t('notes')} error={msg('notes')}>
                   {(aria) => (
-                    <Select {...aria} value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
-                      {active.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </Select>
+                    <textarea {...aria} rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                      className="w-full rounded-[var(--lb-control-radius)] border-[length:var(--lb-control-border-width)] border-[var(--lb-control-border-color)] bg-[var(--lb-control-bg)] px-[var(--lb-control-padding-x)] py-2 text-[length:var(--lb-control-font-size)] text-text focus:border-[var(--lb-control-border-color-focus)] focus:outline-none" />
                   )}
                 </Field>
-                <Field id="e-date" label={t('date')} error={msg('transaction_date')}>
-                  {(aria) => <Input {...aria} type="date" max={todayIn(timeZone)} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />}
-                </Field>
               </div>
-              {form.items.slice(1).map((it, j) => itemBlock(it, j + 1, form.items.length))}
-              <Button type="button" variant="ghost" onClick={() => setForm({ ...form, items: [...form.items, newItem()] })}>{t('addItem')}</Button>
-              <details open={showMore} onToggle={(e) => setShowMore((e.currentTarget as HTMLDetailsElement).open)}>
-                <summary className="cursor-pointer text-body-sm font-semibold text-primary-text">{t('moreToggle')}</summary>
-                <div className="mt-3 grid gap-3">
-                  <Field id="e-desc" label={t('description')} error={msg('description')}>
-                    {(aria) => <Input {...aria} placeholder={t('descriptionPlaceholder')} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />}
-                  </Field>
-                  <Field id="e-notes" label={t('notes')} error={msg('notes')}>
-                    {(aria) => (
-                      <textarea {...aria} rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                        className="w-full rounded-[var(--lb-control-radius)] border-[length:var(--lb-control-border-width)] border-[var(--lb-control-border-color)] bg-[var(--lb-control-bg)] px-[var(--lb-control-padding-x)] py-2 text-[length:var(--lb-control-font-size)] text-text focus:border-[var(--lb-control-border-color-focus)] focus:outline-none" />
-                    )}
-                  </Field>
-                </div>
-              </details>
+            </details>
+          </div>
+          <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
+            <div>
+              <div className="text-caption text-text-muted">{form.items.length > 1 ? t('totalItems', { count: form.items.length }) : t('total')}</div>
+              <output aria-label={t('total')} className="text-title text-text">{formatIDR(total)}</output>
             </div>
-            <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
-              <div>
-                <div className="text-caption text-text-muted">{form.items.length > 1 ? t('totalItems', { count: form.items.length }) : t('total')}</div>
-                <output aria-label={t('total')} className="text-title text-text">{formatIDR(total)}</output>
-              </div>
-              <Button type="submit" disabled={record.isPending}>{record.isPending ? t('saving') : t('save')}</Button>
-            </div>
-            <datalist id="lumbung-units">
-              {['pcs', 'kg', 'gram', 'liter', 'bungkus', 'ikat', 'buah', 'botol'].map((u) => <option key={u} value={u} />)}
-            </datalist>
-          </form>
-        ) : null}
-      </dialog>
+            <Button type="submit" disabled={busy}>{busy ? t('saving') : submitLabel}</Button>
+          </div>
+          <datalist id="lumbung-units">
+            {['pcs', 'kg', 'gram', 'liter', 'bungkus', 'ikat', 'buah', 'botol'].map((u) => <option key={u} value={u} />)}
+          </datalist>
+        </form>
+      ) : null}
+    </dialog>
+  );
+}
+
+/** "+ Catat" (US-009, US-010): opens S-06 empty; after saving, a toast with "Batalkan". */
+export function RecordExpenseButton({ householdId, timeZone }: { householdId: string; timeZone: string }) {
+  const t = useTranslations('ledger.entry');
+  const categories = useCategories(householdId);
+  const record = useRecordTransaction(householdId);
+  const remove = useDeleteTransaction(householdId);
+  const [initial, setInitial] = useState<EntryForm | null>(null);
+  const [toast, setToast] = useState<{ message: string; undoId?: string } | null>(null);
+
+  const save = async (form: EntryForm) => {
+    const saved = await record.mutateAsync(toRequest(form));
+    try {
+      window.localStorage.setItem(lastCategoryKey(householdId), form.categoryId);
+    } catch {
+      // storage disabled: the default is the first category next time
+    }
+    setInitial(null);
+    setToast({ message: t('saved', { total: formatIDR(saved.total_amount) }), undoId: saved.id });
+  };
+
+  const undo = (id: string) => {
+    remove.mutate(id, {
+      onSuccess: () => setToast({ message: t('undone') }),
+      onError: () => setToast({ message: t('undoFailed') }),
+    });
+  };
+
+  return (
+    <>
+      <Button size="sm" onClick={() => setInitial(freshForm(householdId, timeZone, categories.data ?? []))} disabled={categories.isPending}>{t('open')}</Button>
+      <Toast
+        message={toast?.message ?? null}
+        action={toast?.undoId ? { label: t('undo'), onClick: () => undo(toast.undoId as string) } : undefined}
+        onClose={() => setToast(null)}
+      />
+      <EntrySheet
+        initial={initial}
+        title={t('title')}
+        submitLabel={t('save')}
+        timeZone={timeZone}
+        categories={categories.data ?? []}
+        busy={record.isPending}
+        onSubmit={save}
+        onClose={() => setInitial(null)}
+      />
     </>
   );
 }

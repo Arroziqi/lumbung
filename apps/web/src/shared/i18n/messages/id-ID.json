@@ -96,7 +96,8 @@
     "invitation_email_mismatch": "Undangan ini untuk alamat email lain. Masuk dengan akun yang emailnya diundang.",
     "invitation_limit": "Sudah ada 20 undangan tertunda. Cabut yang tidak dipakai dulu.",
     "category_name_taken": "Nama kategori sudah dipakai kategori aktif.",
-    "category_archived": "Kategori ini sudah diarsipkan. Pilih kategori lain."
+    "category_archived": "Kategori ini sudah diarsipkan. Pilih kategori lain.",
+    "version_conflict": "Data sudah diubah, muat ulang. Perubahanmu belum disimpan."
   },
   "household": {
     "loading": "Memuat rumah tangga…",
@@ -152,7 +153,8 @@
       "emptyLead": "Tekan + Catat untuk mencatat pengeluaran. Ringkasan mingguan tampil di sini nanti."
     },
     "nav": {
-      "label": "Navigasi rumah tangga"
+      "label": "Navigasi rumah tangga",
+      "transactions": "Transaksi"
     },
     "settings": {
       "title": "Pengaturan",
@@ -337,7 +339,70 @@
         "exactly_one_price_required": "Isi harga.",
         "not_found": "Kategori tidak ditemukan. Muat ulang halaman.",
         "too_many_items": "Paling banyak 100 item."
-      }
+      },
+      "undo": "Batalkan",
+      "undone": "Dibatalkan. Transaksi dihapus.",
+      "undoFailed": "Gagal membatalkan. Hapus dari halaman Transaksi."
+    },
+    "history": {
+      "title": "Transaksi",
+      "lead": "Riwayat pengeluaran rumah tangga",
+      "loading": "Memuat transaksi…",
+      "retry": "Coba lagi",
+      "filtersLabel": "Filter transaksi",
+      "search": "Cari transaksi",
+      "searchPlaceholder": "Cari keterangan atau nama barang",
+      "period": "Periode",
+      "rangeAll": "Semua waktu",
+      "rangeThisMonth": "Bulan ini",
+      "rangeLastMonth": "Bulan lalu",
+      "rangeCustom": "Pilih tanggal…",
+      "from": "Dari tanggal",
+      "to": "Sampai tanggal",
+      "badRange": "Tanggal awal harus sebelum tanggal akhir.",
+      "category": "Kategori",
+      "allCategories": "Semua kategori",
+      "archivedOption": "{name} (diarsipkan)",
+      "rangeTotalLabel": "Total periode",
+      "countAll": "{count} transaksi",
+      "countRange": "{count} transaksi · {from} – {to}",
+      "listLabel": "Daftar transaksi",
+      "monthSummary": "{total} · {count} transaksi",
+      "itemCount": "{count} item",
+      "loadMore": "Muat lagi",
+      "loadingMore": "Memuat…",
+      "emptyTitle": "Belum ada transaksi",
+      "emptyLead": "Catat pengeluaran pertama dengan + Catat.",
+      "noMatchTitle": "Tidak ada yang cocok",
+      "noMatchLead": "Coba kata kunci, periode, atau kategori lain.",
+      "clear": "Hapus filter",
+      "deleted": "Transaksi dihapus."
+    },
+    "detail": {
+      "title": "Detail transaksi",
+      "loading": "Memuat transaksi…",
+      "notFoundTitle": "Transaksi tidak ditemukan",
+      "notFoundLead": "Mungkin sudah dihapus.",
+      "back": "Kembali ke Transaksi",
+      "archivedOption": "{name} (diarsipkan)",
+      "item": "Item",
+      "subtotal": "Subtotal",
+      "total": "Total",
+      "itemMeta": "{qty} {unit} × {price}",
+      "fromTotal": "(dari total)",
+      "createdBy": "Dicatat oleh",
+      "source": "Sumber",
+      "web": "Web",
+      "itemCount": "Jumlah item",
+      "edit": "Ubah",
+      "delete": "Hapus",
+      "cancel": "Batal",
+      "editTitle": "Ubah transaksi",
+      "saveChanges": "Simpan perubahan",
+      "saved": "Perubahan disimpan.",
+      "confirmTitle": "Hapus transaksi ini?",
+      "confirmText": "Transaksi hilang dari daftar dan laporan.",
+      "onlyAuthor": "Hanya {name} atau pemilik rumah tangga yang bisa mengubah transaksi ini."
     }
   }
 }

@@ -36,6 +36,7 @@ function Shell({ householdId, back, children, me }: ShellProps & { me: User }) {
   const navLink = 'rounded-sm px-3 py-2 text-label text-text hover:bg-surface-muted aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary-text';
   const overview = `/h/${householdId}/overview`;
   const settings = `/h/${householdId}/settings`;
+  const transactions = `/h/${householdId}/transactions`;
   const te = useTranslations('errors');
   const hh = useHousehold(householdId);
 
@@ -79,6 +80,7 @@ function Shell({ householdId, back, children, me }: ShellProps & { me: User }) {
           </div>
           <nav aria-label={t('nav.label')} className="order-last -mx-3 flex w-full items-center gap-1 sm:order-none sm:mx-0 sm:w-auto">
             <Link className={navLink} href={overview} aria-current={path === overview ? 'page' : undefined}>{t('overview.title')}</Link>
+            <Link className={navLink} href={transactions} aria-current={path.startsWith(transactions) ? 'page' : undefined}>{t('nav.transactions')}</Link>
             <Link className={navLink} href={settings} aria-current={path.startsWith(settings) ? 'page' : undefined}>{t('settings.title')}</Link>
           </nav>
           {hh.data ? <RecordExpenseButton householdId={hh.data.id} timeZone={hh.data.timezone} /> : null}

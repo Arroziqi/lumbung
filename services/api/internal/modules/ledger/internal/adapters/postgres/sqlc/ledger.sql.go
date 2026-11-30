@@ -39,6 +39,43 @@ func (q *Queries) CountCategories(ctx context.Context, householdID uuid.UUID) (i
 	return count, err
 }
 
+const countTransactions = `-- name: CountTransactions :one
+SELECT count(*) AS items, COALESCE(sum(t.total_amount), 0)::bigint AS total
+FROM ledger.transactions t
+WHERE t.household_id = $1 AND t.deleted_at IS NULL
+  AND ($2::date IS NULL OR t.transaction_date >= $2::date)
+  AND ($3::date IS NULL OR t.transaction_date <= $3::date)
+  AND ($4::uuid IS NULL OR t.category_id = $4::uuid)
+  AND ($5::text IS NULL OR lower(t.description) LIKE $5::text
+       OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE $5::text))
+`
+
+type CountTransactionsParams struct {
+	HouseholdID uuid.UUID
+	FromDate    pgtype.Date
+	ToDate      pgtype.Date
+	CategoryID  pgtype.UUID
+	Pattern     pgtype.Text
+}
+
+type CountTransactionsRow struct {
+	Items int64
+	Total int64
+}
+
+func (q *Queries) CountTransactions(ctx context.Context, arg CountTransactionsParams) (CountTransactionsRow, error) {
+	row := q.db.QueryRow(ctx, countTransactions,
+		arg.HouseholdID,
+		arg.FromDate,
+		arg.ToDate,
+		arg.CategoryID,
+		arg.Pattern,
+	)
+	var i CountTransactionsRow
+	err := row.Scan(&i.Items, &i.Total)
+	return i, err
+}
+
 const createCategory = `-- name: CreateCategory :exec
 INSERT INTO ledger.categories (id, household_id, name, icon, color, sort_order, is_default, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
@@ -66,6 +103,75 @@ func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) 
 		arg.IsDefault,
 		arg.CreatedAt,
 	)
+	return err
+}
+
+const dayTotals = `-- name: DayTotals :many
+SELECT t.transaction_date AS day, count(*) AS items, sum(t.total_amount)::bigint AS total
+FROM ledger.transactions t
+WHERE t.household_id = $1 AND t.deleted_at IS NULL
+  AND ($2::date IS NULL OR t.transaction_date >= $2::date)
+  AND ($3::date IS NULL OR t.transaction_date <= $3::date)
+  AND ($4::uuid IS NULL OR t.category_id = $4::uuid)
+  AND ($5::text IS NULL OR lower(t.description) LIKE $5::text
+       OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE $5::text))
+  AND t.transaction_date = ANY($6::date[])
+GROUP BY t.transaction_date
+`
+
+type DayTotalsParams struct {
+	HouseholdID uuid.UUID
+	FromDate    pgtype.Date
+	ToDate      pgtype.Date
+	CategoryID  pgtype.UUID
+	Pattern     pgtype.Text
+	Days        []pgtype.Date
+}
+
+type DayTotalsRow struct {
+	Day   pgtype.Date
+	Items int64
+	Total int64
+}
+
+func (q *Queries) DayTotals(ctx context.Context, arg DayTotalsParams) ([]DayTotalsRow, error) {
+	rows, err := q.db.Query(ctx, dayTotals,
+		arg.HouseholdID,
+		arg.FromDate,
+		arg.ToDate,
+		arg.CategoryID,
+		arg.Pattern,
+		arg.Days,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DayTotalsRow
+	for rows.Next() {
+		var i DayTotalsRow
+		if err := rows.Scan(&i.Day, &i.Items, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteItems = `-- name: DeleteItems :exec
+DELETE FROM ledger.transaction_items WHERE transaction_id = $1 AND household_id = $2
+`
+
+type DeleteItemsParams struct {
+	TransactionID uuid.UUID
+	HouseholdID   uuid.UUID
+}
+
+func (q *Queries) DeleteItems(ctx context.Context, arg DeleteItemsParams) error {
+	_, err := q.db.Exec(ctx, deleteItems, arg.TransactionID, arg.HouseholdID)
 	return err
 }
 
@@ -148,6 +254,101 @@ func (q *Queries) GetCategoryForUpdate(ctx context.Context, arg GetCategoryForUp
 	return i, err
 }
 
+const getTransaction = `-- name: GetTransaction :one
+SELECT t.id, t.household_id, t.category_id, t.transaction_date, t.description, t.notes, t.total_amount, t.version,
+       t.created_by, t.updated_by, t.created_at, t.updated_at
+FROM ledger.transactions t
+WHERE t.id = $1 AND t.household_id = $2 AND t.deleted_at IS NULL
+`
+
+type GetTransactionParams struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+}
+
+type GetTransactionRow struct {
+	ID              uuid.UUID
+	HouseholdID     uuid.UUID
+	CategoryID      uuid.UUID
+	TransactionDate pgtype.Date
+	Description     pgtype.Text
+	Notes           pgtype.Text
+	TotalAmount     int64
+	Version         int32
+	CreatedBy       uuid.UUID
+	UpdatedBy       uuid.UUID
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+}
+
+func (q *Queries) GetTransaction(ctx context.Context, arg GetTransactionParams) (GetTransactionRow, error) {
+	row := q.db.QueryRow(ctx, getTransaction, arg.ID, arg.HouseholdID)
+	var i GetTransactionRow
+	err := row.Scan(
+		&i.ID,
+		&i.HouseholdID,
+		&i.CategoryID,
+		&i.TransactionDate,
+		&i.Description,
+		&i.Notes,
+		&i.TotalAmount,
+		&i.Version,
+		&i.CreatedBy,
+		&i.UpdatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getTransactionForUpdate = `-- name: GetTransactionForUpdate :one
+SELECT t.id, t.household_id, t.category_id, t.transaction_date, t.description, t.notes, t.total_amount, t.version,
+       t.created_by, t.updated_by, t.created_at, t.updated_at
+FROM ledger.transactions t
+WHERE t.id = $1 AND t.household_id = $2 AND t.deleted_at IS NULL
+FOR UPDATE
+`
+
+type GetTransactionForUpdateParams struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+}
+
+type GetTransactionForUpdateRow struct {
+	ID              uuid.UUID
+	HouseholdID     uuid.UUID
+	CategoryID      uuid.UUID
+	TransactionDate pgtype.Date
+	Description     pgtype.Text
+	Notes           pgtype.Text
+	TotalAmount     int64
+	Version         int32
+	CreatedBy       uuid.UUID
+	UpdatedBy       uuid.UUID
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+}
+
+func (q *Queries) GetTransactionForUpdate(ctx context.Context, arg GetTransactionForUpdateParams) (GetTransactionForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getTransactionForUpdate, arg.ID, arg.HouseholdID)
+	var i GetTransactionForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.HouseholdID,
+		&i.CategoryID,
+		&i.TransactionDate,
+		&i.Description,
+		&i.Notes,
+		&i.TotalAmount,
+		&i.Version,
+		&i.CreatedBy,
+		&i.UpdatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const insertItem = `-- name: InsertItem :exec
 INSERT INTO ledger.transaction_items (id, transaction_id, household_id, position, name, quantity, unit, price_basis, unit_price, subtotal, created_at)
 VALUES ($1, $2, $3, $4, $5, ($6::text)::numeric, $7, $8, $9, $10, $11)
@@ -220,6 +421,60 @@ func (q *Queries) InsertTransaction(ctx context.Context, arg InsertTransactionPa
 	return err
 }
 
+const itemsOf = `-- name: ItemsOf :many
+SELECT id, transaction_id, position, name, quantity::text AS quantity, unit, price_basis, unit_price, subtotal
+FROM ledger.transaction_items
+WHERE household_id = $1 AND transaction_id = ANY($2::uuid[])
+ORDER BY transaction_id, position
+`
+
+type ItemsOfParams struct {
+	HouseholdID    uuid.UUID
+	TransactionIds []uuid.UUID
+}
+
+type ItemsOfRow struct {
+	ID            uuid.UUID
+	TransactionID uuid.UUID
+	Position      int16
+	Name          string
+	Quantity      string
+	Unit          string
+	PriceBasis    string
+	UnitPrice     int64
+	Subtotal      int64
+}
+
+func (q *Queries) ItemsOf(ctx context.Context, arg ItemsOfParams) ([]ItemsOfRow, error) {
+	rows, err := q.db.Query(ctx, itemsOf, arg.HouseholdID, arg.TransactionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ItemsOfRow
+	for rows.Next() {
+		var i ItemsOfRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TransactionID,
+			&i.Position,
+			&i.Name,
+			&i.Quantity,
+			&i.Unit,
+			&i.PriceBasis,
+			&i.UnitPrice,
+			&i.Subtotal,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCategories = `-- name: ListCategories :many
 SELECT id, household_id, name, icon, color, sort_order, is_default, archived_at
 FROM ledger.categories
@@ -272,6 +527,166 @@ func (q *Queries) ListCategories(ctx context.Context, arg ListCategoriesParams) 
 	return items, nil
 }
 
+const listTransactions = `-- name: ListTransactions :many
+
+SELECT t.id, t.household_id, t.category_id, t.transaction_date, t.description, t.notes, t.total_amount, t.version,
+       t.created_by, t.updated_by, t.created_at, t.updated_at
+FROM ledger.transactions t
+WHERE t.household_id = $1 AND t.deleted_at IS NULL
+  AND ($2::date IS NULL OR t.transaction_date >= $2::date)
+  AND ($3::date IS NULL OR t.transaction_date <= $3::date)
+  AND ($4::uuid IS NULL OR t.category_id = $4::uuid)
+  AND ($5::text IS NULL OR lower(t.description) LIKE $5::text
+       OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE $5::text))
+ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC
+LIMIT $7 OFFSET $6
+`
+
+type ListTransactionsParams struct {
+	HouseholdID uuid.UUID
+	FromDate    pgtype.Date
+	ToDate      pgtype.Date
+	CategoryID  pgtype.UUID
+	Pattern     pgtype.Text
+	PageOffset  int32
+	PageSize    int32
+}
+
+type ListTransactionsRow struct {
+	ID              uuid.UUID
+	HouseholdID     uuid.UUID
+	CategoryID      uuid.UUID
+	TransactionDate pgtype.Date
+	Description     pgtype.Text
+	Notes           pgtype.Text
+	TotalAmount     int64
+	Version         int32
+	CreatedBy       uuid.UUID
+	UpdatedBy       uuid.UUID
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+}
+
+// Filters shared by the history queries (SRS-TRX-011): household, not deleted, optional
+// inclusive date range, category, and a lower-case LIKE pattern on description or item name.
+func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsParams) ([]ListTransactionsRow, error) {
+	rows, err := q.db.Query(ctx, listTransactions,
+		arg.HouseholdID,
+		arg.FromDate,
+		arg.ToDate,
+		arg.CategoryID,
+		arg.Pattern,
+		arg.PageOffset,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTransactionsRow
+	for rows.Next() {
+		var i ListTransactionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.HouseholdID,
+			&i.CategoryID,
+			&i.TransactionDate,
+			&i.Description,
+			&i.Notes,
+			&i.TotalAmount,
+			&i.Version,
+			&i.CreatedBy,
+			&i.UpdatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const monthTotals = `-- name: MonthTotals :many
+SELECT to_char(t.transaction_date, 'YYYY-MM')::text AS period, count(*) AS items, sum(t.total_amount)::bigint AS total
+FROM ledger.transactions t
+WHERE t.household_id = $1 AND t.deleted_at IS NULL
+  AND ($2::date IS NULL OR t.transaction_date >= $2::date)
+  AND ($3::date IS NULL OR t.transaction_date <= $3::date)
+  AND ($4::uuid IS NULL OR t.category_id = $4::uuid)
+  AND ($5::text IS NULL OR lower(t.description) LIKE $5::text
+       OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE $5::text))
+  AND to_char(t.transaction_date, 'YYYY-MM') = ANY($6::text[])
+GROUP BY 1
+`
+
+type MonthTotalsParams struct {
+	HouseholdID uuid.UUID
+	FromDate    pgtype.Date
+	ToDate      pgtype.Date
+	CategoryID  pgtype.UUID
+	Pattern     pgtype.Text
+	Periods     []string
+}
+
+type MonthTotalsRow struct {
+	Period string
+	Items  int64
+	Total  int64
+}
+
+func (q *Queries) MonthTotals(ctx context.Context, arg MonthTotalsParams) ([]MonthTotalsRow, error) {
+	rows, err := q.db.Query(ctx, monthTotals,
+		arg.HouseholdID,
+		arg.FromDate,
+		arg.ToDate,
+		arg.CategoryID,
+		arg.Pattern,
+		arg.Periods,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MonthTotalsRow
+	for rows.Next() {
+		var i MonthTotalsRow
+		if err := rows.Scan(&i.Period, &i.Items, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const softDeleteTransaction = `-- name: SoftDeleteTransaction :exec
+UPDATE ledger.transactions SET deleted_at = $1, deleted_by = $2, updated_at = $1
+WHERE id = $3 AND household_id = $4 AND deleted_at IS NULL
+`
+
+type SoftDeleteTransactionParams struct {
+	DeletedAt   pgtype.Timestamptz
+	DeletedBy   pgtype.UUID
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+}
+
+func (q *Queries) SoftDeleteTransaction(ctx context.Context, arg SoftDeleteTransactionParams) error {
+	_, err := q.db.Exec(ctx, softDeleteTransaction,
+		arg.DeletedAt,
+		arg.DeletedBy,
+		arg.ID,
+		arg.HouseholdID,
+	)
+	return err
+}
+
 const updateCategory = `-- name: UpdateCategory :exec
 UPDATE ledger.categories
 SET name = $1, icon = $2, color = $3, sort_order = $4, updated_at = $5
@@ -299,4 +714,46 @@ func (q *Queries) UpdateCategory(ctx context.Context, arg UpdateCategoryParams) 
 		arg.HouseholdID,
 	)
 	return err
+}
+
+const updateTransaction = `-- name: UpdateTransaction :execrows
+UPDATE ledger.transactions
+SET category_id = $1, transaction_date = $2, description = $3, notes = $4,
+    total_amount = $5, item_count = $6, version = version + 1, updated_by = $7, updated_at = $8
+WHERE id = $9 AND household_id = $10 AND version = $11 AND deleted_at IS NULL
+`
+
+type UpdateTransactionParams struct {
+	CategoryID      uuid.UUID
+	TransactionDate pgtype.Date
+	Description     pgtype.Text
+	Notes           pgtype.Text
+	TotalAmount     int64
+	ItemCount       int16
+	UpdatedBy       uuid.UUID
+	UpdatedAt       pgtype.Timestamptz
+	ID              uuid.UUID
+	HouseholdID     uuid.UUID
+	Version         int32
+}
+
+// SRS-TRX-007: only the version the client read is updated; version moves by one.
+func (q *Queries) UpdateTransaction(ctx context.Context, arg UpdateTransactionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateTransaction,
+		arg.CategoryID,
+		arg.TransactionDate,
+		arg.Description,
+		arg.Notes,
+		arg.TotalAmount,
+		arg.ItemCount,
+		arg.UpdatedBy,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.HouseholdID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
