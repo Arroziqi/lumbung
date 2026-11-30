@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	_ "time/tzdata" // IANA zones in the binary, so timezone validation does not depend on the host (SRS-HH-001)
 
 	"lumbung/services/api/internal/bootstrap"
 	"lumbung/services/api/internal/platform/auth"

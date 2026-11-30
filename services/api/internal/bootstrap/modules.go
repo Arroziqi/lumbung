@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"github.com/go-chi/chi/v5"
 
+	"lumbung/services/api/internal/modules/household"
 	"lumbung/services/api/internal/modules/identity"
 	"lumbung/services/api/internal/modules/notification"
 	"lumbung/services/api/internal/platform/database"
@@ -21,6 +22,7 @@ func MigrationSets() []database.MigrationSet {
 	return []database.MigrationSet{
 		database.PlatformMigrations(),
 		identity.Migrations(),
+		household.Migrations(),
 	}
 }
 
@@ -36,6 +38,7 @@ func (a *App) buildModules() error {
 			UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Limiter: a.Limiter,
 			CookieSecure: a.Cfg.CookieSecure, TrustedProxyHops: a.Cfg.TrustedProxyHops,
 		}),
+		household.New(household.Deps{UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens}),
 		notif,
 	}
 	for _, m := range a.modules {
