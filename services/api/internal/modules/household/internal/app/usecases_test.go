@@ -136,7 +136,18 @@ type publisher struct {
 	created []Created
 	removed []ids.ID
 	joined  []ids.ID
+	issued  []Issued
+	// onIssue simulates the email subscriber (after commit in production).
+	onIssue func(Issued)
 	err     error
+}
+
+func (p *publisher) InvitationIssued(_ context.Context, e Issued) error {
+	p.issued = append(p.issued, e)
+	if p.onIssue != nil {
+		p.onIssue(e)
+	}
+	return nil
 }
 
 func (p *publisher) MemberJoined(_ context.Context, _, uid ids.ID, _ actor.Role) error {

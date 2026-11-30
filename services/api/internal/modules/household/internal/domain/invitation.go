@@ -3,7 +3,10 @@ package domain
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"net/mail"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"lumbung/services/api/internal/kernel/actor"
 	"lumbung/services/api/internal/kernel/apperr"
@@ -74,4 +77,52 @@ func HashToken(token string) string {
 // (BR-012), so a token's history is not revealed.
 func InvitationInvalid() error {
 	return apperr.BadRequest("invitation_invalid", "invitation is not valid")
+}
+
+// MaxPendingInvitations is SRS-HH-015 (OQ-10).
+const MaxPendingInvitations = 20
+
+const maxEmail = 254
+
+// NormalizeEmail trims an invitee address and checks its format and length. The case
+// is kept for display; matching is case-insensitive (SRS-HH-009).
+func NormalizeEmail(field, s string) (string, *apperr.FieldError) {
+	s = strings.TrimSpace(s)
+	switch {
+	case s == "":
+		return "", &apperr.FieldError{Field: field, Code: "required"}
+	case utf8.RuneCountInString(s) > maxEmail:
+		return "", &apperr.FieldError{Field: field, Code: "too_long"}
+	}
+	a, err := mail.ParseAddress(s)
+	if err != nil || a.Address != s || a.Name != "" || !strings.Contains(s[strings.LastIndex(s, "@")+1:], ".") {
+		return "", &apperr.FieldError{Field: field, Code: "invalid_format"}
+	}
+	return s, nil
+}
+
+// EmailMatches is SRS-HH-009: an email invitation is for exactly one address, compared
+// without regard to case. Link invitations match anyone.
+func (i Invitation) EmailMatches(userEmail string) bool {
+	return i.Kind != KindEmail || (i.Email != nil && strings.EqualFold(strings.TrimSpace(*i.Email), strings.TrimSpace(userEmail)))
+}
+
+// MaskEmail shows an address without revealing it, e.g. "b***@mail.com" (preview hint).
+func MaskEmail(email string) string {
+	at := strings.LastIndex(email, "@")
+	if at <= 0 {
+		return "***"
+	}
+	first, _ := utf8.DecodeRuneInString(email)
+	return string(first) + "***" + email[at:]
+}
+
+// InvitationLimit is SRS-HH-015.
+func InvitationLimit() error {
+	return apperr.Conflict("invitation_limit", "the household already has the maximum number of pending invitations")
+}
+
+// InvitationEmailMismatch is SRS-HH-009: the email invitation is for another address.
+func InvitationEmailMismatch() error {
+	return &apperr.Error{Kind: apperr.KindForbidden, Code: "invitation_email_mismatch", Message: "this invitation is for another email address"}
 }

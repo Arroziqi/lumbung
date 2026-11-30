@@ -46,6 +46,7 @@ type Deps struct {
 type Module struct {
 	http     *http.Handlers
 	resolver Resolver
+	delivery InvitationDelivery
 }
 
 // New constructs the module.
@@ -62,14 +63,18 @@ func New(d Deps) *Module {
 		ChangeRole: app.ChangeMemberRole{Deps: core}, Remove: app.RemoveMember{Deps: core},
 		CreateInvitation: app.CreateInvitation{Deps: core}, ListInvitations: app.ListInvitations{Deps: core},
 		RevokeInvitation: app.RevokeInvitation{Deps: core}, Preview: app.PreviewInvitation{Deps: core}, Accept: app.AcceptInvitation{Deps: core},
+		ResendInvitation: app.ResendInvitation{Deps: core},
 		TrustedProxyHops: d.TrustedProxyHops,
 		RequireAuth:      auth.Require(d.Tokens), RequireMember: auth.RequireMember(res),
 	}
-	return &Module{http: h, resolver: res}
+	return &Module{http: h, resolver: res, delivery: delivery{app.RecordInvitationSent{Deps: core}}}
 }
 
 // Resolver returns the membership resolver for other modules' household-scoped routes.
 func (m *Module) Resolver() Resolver { return m.resolver }
+
+// Delivery returns the contract notification uses to record sent invitation emails.
+func (m *Module) Delivery() InvitationDelivery { return m.delivery }
 
 // Routes mounts the module's HTTP endpoints under /api/v1.
 func (m *Module) Routes(r chi.Router) { m.http.Routes(r) }
@@ -89,6 +94,13 @@ type busPublisher struct{ bus *events.Bus }
 
 func (p busPublisher) HouseholdCreated(ctx context.Context, e app.Created) error {
 	return p.bus.Publish(ctx, HouseholdCreated{HouseholdID: e.HouseholdID, CreatedBy: e.CreatedBy, Timezone: e.Timezone})
+}
+
+func (p busPublisher) InvitationIssued(ctx context.Context, e app.Issued) error {
+	return p.bus.Publish(ctx, InvitationCreated{
+		InvitationID: e.InvitationID, HouseholdID: e.HouseholdID, Email: e.Email, InviterName: e.InviterName,
+		HouseholdName: e.HouseholdName, URL: e.URL, ExpiresAt: e.ExpiresAt,
+	})
 }
 
 func (p busPublisher) MemberJoined(ctx context.Context, householdID, userID ids.ID, role actor.Role) error {

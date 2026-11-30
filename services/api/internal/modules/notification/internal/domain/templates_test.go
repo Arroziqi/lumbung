@@ -31,3 +31,23 @@ func TestPasswordReset(t *testing.T) {
 		t.Error("empty name must fall back")
 	}
 }
+
+// US-005, SRS-NTF-002: Indonesian, names the inviter and household, holds the link and
+// its validity.
+func TestInvitation(t *testing.T) {
+	t.Parallel()
+	wib := time.FixedZone("WIB", 7*3600)
+	exp := time.Date(2026, 12, 3, 1, 0, 0, 0, time.UTC)
+	m := Invitation("budi@mail.com", "Ani Lestari", "Keluarga Ani", "http://x/invite#t=tok", exp, wib)
+	for _, want := range []string{"Ani Lestari mengundangmu", `"Keluarga Ani"`, "http://x/invite#t=tok", "03/12/2026 08:00 WIB", "sekali"} {
+		if !strings.Contains(m.Body, want) {
+			t.Errorf("body misses %q:\n%s", want, m.Body)
+		}
+	}
+	if m.To != "budi@mail.com" || m.Subject != "Undangan bergabung ke Keluarga Ani di Lumbung" {
+		t.Fatalf("message = %+v", m)
+	}
+	if !strings.Contains(Invitation("a@b.co", " ", "R", "l", exp, wib).Body, "Seseorang mengundangmu") {
+		t.Fatal("blank inviter name")
+	}
+}

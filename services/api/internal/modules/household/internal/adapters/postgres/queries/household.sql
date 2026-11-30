@@ -91,3 +91,24 @@ WHERE id = @id AND status = 'pending';
 SELECT EXISTS (
     SELECT 1 FROM household.members WHERE household_id = @household_id AND user_id = @user_id AND removed_at IS NULL
 );
+
+-- name: LockHousehold :exec
+-- SRS-HH-015: serialize invitation creation per household before counting.
+SELECT id FROM household.households WHERE id = @id FOR UPDATE;
+
+-- name: CountPendingInvitations :one
+SELECT count(*) FROM household.invitations
+WHERE household_id = @household_id AND status = 'pending' AND expires_at > @now;
+
+-- name: GetInvitation :one
+SELECT id, household_id, kind, email, role, status, invited_by, expires_at, last_sent_at, created_at
+FROM household.invitations
+WHERE id = @id AND household_id = @household_id;
+
+-- name: ReissueInvitation :exec
+UPDATE household.invitations SET token_hash = @token_hash, expires_at = @expires_at
+WHERE id = @id AND household_id = @household_id AND status = 'pending';
+
+-- name: MarkInvitationSent :exec
+UPDATE household.invitations SET last_sent_at = @sent_at
+WHERE id = @id AND status = 'pending';

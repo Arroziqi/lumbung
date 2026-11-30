@@ -52,6 +52,23 @@ func (q *Queries) AddMember(ctx context.Context, arg AddMemberParams) error {
 	return err
 }
 
+const countPendingInvitations = `-- name: CountPendingInvitations :one
+SELECT count(*) FROM household.invitations
+WHERE household_id = $1 AND status = 'pending' AND expires_at > $2
+`
+
+type CountPendingInvitationsParams struct {
+	HouseholdID uuid.UUID
+	Now         pgtype.Timestamptz
+}
+
+func (q *Queries) CountPendingInvitations(ctx context.Context, arg CountPendingInvitationsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingInvitations, arg.HouseholdID, arg.Now)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createHousehold = `-- name: CreateHousehold :exec
 INSERT INTO household.households (id, name, timezone, created_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $5)
@@ -139,6 +156,48 @@ func (q *Queries) GetHouseholdForMember(ctx context.Context, arg GetHouseholdFor
 		&i.Currency,
 		&i.CreatedAt,
 		&i.Role,
+	)
+	return i, err
+}
+
+const getInvitation = `-- name: GetInvitation :one
+SELECT id, household_id, kind, email, role, status, invited_by, expires_at, last_sent_at, created_at
+FROM household.invitations
+WHERE id = $1 AND household_id = $2
+`
+
+type GetInvitationParams struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+}
+
+type GetInvitationRow struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+	Kind        string
+	Email       pgtype.Text
+	Role        string
+	Status      string
+	InvitedBy   uuid.UUID
+	ExpiresAt   pgtype.Timestamptz
+	LastSentAt  pgtype.Timestamptz
+	CreatedAt   pgtype.Timestamptz
+}
+
+func (q *Queries) GetInvitation(ctx context.Context, arg GetInvitationParams) (GetInvitationRow, error) {
+	row := q.db.QueryRow(ctx, getInvitation, arg.ID, arg.HouseholdID)
+	var i GetInvitationRow
+	err := row.Scan(
+		&i.ID,
+		&i.HouseholdID,
+		&i.Kind,
+		&i.Email,
+		&i.Role,
+		&i.Status,
+		&i.InvitedBy,
+		&i.ExpiresAt,
+		&i.LastSentAt,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -449,6 +508,16 @@ func (q *Queries) ListMembers(ctx context.Context, householdID uuid.UUID) ([]Lis
 	return items, nil
 }
 
+const lockHousehold = `-- name: LockHousehold :exec
+SELECT id FROM household.households WHERE id = $1 FOR UPDATE
+`
+
+// SRS-HH-015: serialize invitation creation per household before counting.
+func (q *Queries) LockHousehold(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockHousehold, id)
+	return err
+}
+
 const lockOwners = `-- name: LockOwners :many
 SELECT id, user_id FROM household.members
 WHERE household_id = $1 AND role = 'owner' AND removed_at IS NULL
@@ -480,6 +549,43 @@ func (q *Queries) LockOwners(ctx context.Context, householdID uuid.UUID) ([]Lock
 		return nil, err
 	}
 	return items, nil
+}
+
+const markInvitationSent = `-- name: MarkInvitationSent :exec
+UPDATE household.invitations SET last_sent_at = $1
+WHERE id = $2 AND status = 'pending'
+`
+
+type MarkInvitationSentParams struct {
+	SentAt pgtype.Timestamptz
+	ID     uuid.UUID
+}
+
+func (q *Queries) MarkInvitationSent(ctx context.Context, arg MarkInvitationSentParams) error {
+	_, err := q.db.Exec(ctx, markInvitationSent, arg.SentAt, arg.ID)
+	return err
+}
+
+const reissueInvitation = `-- name: ReissueInvitation :exec
+UPDATE household.invitations SET token_hash = $1, expires_at = $2
+WHERE id = $3 AND household_id = $4 AND status = 'pending'
+`
+
+type ReissueInvitationParams struct {
+	TokenHash   string
+	ExpiresAt   pgtype.Timestamptz
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+}
+
+func (q *Queries) ReissueInvitation(ctx context.Context, arg ReissueInvitationParams) error {
+	_, err := q.db.Exec(ctx, reissueInvitation,
+		arg.TokenHash,
+		arg.ExpiresAt,
+		arg.ID,
+		arg.HouseholdID,
+	)
+	return err
 }
 
 const removeMember = `-- name: RemoveMember :exec

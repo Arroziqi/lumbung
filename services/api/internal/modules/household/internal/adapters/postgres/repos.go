@@ -245,3 +245,34 @@ func (r *Invitations) MarkAccepted(ctx context.Context, invitationID, userID ids
 func (r *Invitations) IsActiveMember(ctx context.Context, householdID, userID ids.ID) (bool, error) {
 	return r.q(ctx).IsActiveMember(ctx, sqlc.IsActiveMemberParams{HouseholdID: householdID, UserID: userID})
 }
+
+// CountPendingLocked locks the household row and counts pending unexpired invitations.
+func (r *Invitations) CountPendingLocked(ctx context.Context, householdID ids.ID, now time.Time) (int, error) {
+	if err := r.q(ctx).LockHousehold(ctx, householdID); err != nil {
+		return 0, err
+	}
+	n, err := r.q(ctx).CountPendingInvitations(ctx, sqlc.CountPendingInvitationsParams{HouseholdID: householdID, Now: ts(now)})
+	return int(n), err
+}
+
+// Get returns one invitation of the household.
+func (r *Invitations) Get(ctx context.Context, householdID, invitationID ids.ID) (domain.Invitation, error) {
+	x, err := r.q(ctx).GetInvitation(ctx, sqlc.GetInvitationParams{ID: invitationID, HouseholdID: householdID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Invitation{}, app.ErrNotFound
+	}
+	if err != nil {
+		return domain.Invitation{}, err
+	}
+	return invitation(x.ID, x.HouseholdID, x.Kind, x.Email, x.Role, x.Status, x.InvitedBy, x.ExpiresAt, x.LastSentAt, x.CreatedAt), nil
+}
+
+// Reissue replaces the token hash and expiry of a pending invitation.
+func (r *Invitations) Reissue(ctx context.Context, householdID, invitationID ids.ID, tokenHash string, expiresAt time.Time) error {
+	return r.q(ctx).ReissueInvitation(ctx, sqlc.ReissueInvitationParams{ID: invitationID, HouseholdID: householdID, TokenHash: tokenHash, ExpiresAt: ts(expiresAt)})
+}
+
+// MarkSent records a successful send.
+func (r *Invitations) MarkSent(ctx context.Context, invitationID ids.ID, at time.Time) error {
+	return r.q(ctx).MarkInvitationSent(ctx, sqlc.MarkInvitationSentParams{ID: invitationID, SentAt: ts(at)})
+}

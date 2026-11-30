@@ -67,6 +67,28 @@ func (s *invStore) MarkAccepted(_ context.Context, id, _ ids.ID, _ time.Time) er
 	n.Status = domain.StatusAccepted
 	return nil
 }
+func (s *invStore) CountPendingLocked(_ context.Context, hid ids.ID, now time.Time) (int, error) {
+	n := 0
+	for _, r := range s.rows {
+		if r.HouseholdID == hid && r.Usable(now) {
+			n++
+		}
+	}
+	return n, nil
+}
+func (s *invStore) Get(ctx context.Context, hid, id ids.ID) (domain.Invitation, error) {
+	return s.ForUpdate(ctx, hid, id)
+}
+func (s *invStore) Reissue(_ context.Context, _, id ids.ID, hash string, exp time.Time) error {
+	n, _ := s.find(func(n NewInvitation) bool { return n.ID == id })
+	n.TokenHash, n.ExpiresAt = hash, exp
+	return nil
+}
+func (s *invStore) MarkSent(_ context.Context, id ids.ID, at time.Time) error {
+	n, _ := s.find(func(n NewInvitation) bool { return n.ID == id })
+	n.LastSentAt = &at
+	return nil
+}
 func (s *invStore) IsActiveMember(ctx context.Context, hid, uid ids.ID) (bool, error) {
 	_, err := s.r.ForMember(ctx, hid, uid)
 	return err == nil, nil
@@ -97,16 +119,16 @@ func TestCreateAndListInvitations(t *testing.T) {
 	if _, err := (CreateInvitation{f.d}).Execute(ctx, f.owner, CreateInvitationCmd{ExpiresInHours: &h}); kindCode(err) != "validation_failed" {
 		t.Fatalf("200 h: %v", err)
 	}
-	email := "budi@mail.test"
-	if _, err := (CreateInvitation{f.d}).Execute(ctx, f.owner, CreateInvitationCmd{Email: &email}); kindCode(err) != "validation_failed" {
-		t.Fatalf("email kind before it exists: %v", err)
+	bad := "budi"
+	if _, err := (CreateInvitation{f.d}).Execute(ctx, f.owner, CreateInvitationCmd{Email: &bad}); kindCode(err) != "validation_failed" {
+		t.Fatalf("bad email: %v", err)
 	}
 	got, err := CreateInvitation{f.d}.Execute(ctx, f.owner, CreateInvitationCmd{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	token := strings.TrimPrefix(got.URL, "http://localhost:3000/invite#t=")
-	if token == got.URL || got.Kind != "link" || got.Status != "pending" || !got.ExpiresAt.Equal(c.t.Add(72*time.Hour)) || got.InvitedBy != f.owner.UserID {
+	if token == got.URL || got.Kind != "link" || got.Delivery != DeliveryNotApplicable || got.Status != "pending" || !got.ExpiresAt.Equal(c.t.Add(72*time.Hour)) || got.InvitedBy != f.owner.UserID {
 		t.Fatalf("created = %+v", got)
 	}
 	if s.rows[0].TokenHash != domain.HashToken(token) || strings.Contains(s.rows[0].TokenHash, token) {
@@ -204,5 +226,110 @@ func TestInvitationRateLimit(t *testing.T) {
 	}
 	if _, err := (PreviewInvitation{f.d}).Execute(context.Background(), strings.Repeat("z", 43), netip.Addr{}); kindCode(err) != "invitation_invalid" {
 		t.Fatalf("unknown IP has its own bucket: %v", err)
+	}
+}
+
+func tokenIn(url string) string { return url[strings.Index(url, "#t=")+3:] }
+
+// US-005: AC-005-1 (email sent), AC-005-2 (send fails, invitation stays), AC-005-3
+// (other address), AC-005-4 (resend), SRS-HH-012 (email hint), SRS-HH-016 (limit).
+func TestEmailInvitations(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f, _, c := withInvitations(t)
+	budi, cici := ids.New(), ids.New()
+	dir := f.d.Users.(directory)
+	dir[budi] = UserInfo{FullName: "Budi", Email: "BUDI@mail.test"}
+	dir[cici] = UserInfo{FullName: "Cici", Email: "cici@mail.test"}
+	sending := true
+	f.p.onIssue = func(e Issued) {
+		if sending {
+			_ = (RecordInvitationSent{f.d}).Execute(ctx, e.InvitationID)
+		}
+	}
+
+	email := " budi@mail.test "
+	got, err := CreateInvitation{f.d}.Execute(ctx, f.owner, CreateInvitationCmd{Email: &email})
+	if err != nil || got.Kind != "email" || *got.Email != "budi@mail.test" || got.Delivery != DeliverySent || got.LastSentAt == nil {
+		t.Fatalf("created = %+v, %v", got, err)
+	}
+	mail := f.p.issued[0]
+	if mail.Email != "budi@mail.test" || mail.InviterName != "Ani Lestari" || mail.HouseholdName != "Keluarga Ani" || mail.URL != got.URL || !mail.ExpiresAt.Equal(got.ExpiresAt) {
+		t.Fatalf("issued = %+v", mail)
+	}
+	p, err := PreviewInvitation{f.d}.Execute(ctx, tokenIn(got.URL), ip)
+	if err != nil || p.Kind != "email" || p.EmailHint == nil || *p.EmailHint != "b***@mail.test" {
+		t.Fatalf("preview = %+v, %v", p, err)
+	}
+
+	if _, err := (AcceptInvitation{f.d}).Execute(ctx, cici, tokenIn(got.URL), ip); kindCode(err) != "invitation_email_mismatch" {
+		t.Fatalf("other address: %v", err)
+	}
+
+	// Resend: new token, old one stops working, expiry 72 h from now.
+	c.t = c.t.Add(10 * time.Hour)
+	re, err := ResendInvitation{f.d}.Execute(ctx, f.owner, got.ID)
+	if err != nil || re.URL == got.URL || re.Delivery != DeliverySent || !re.ExpiresAt.Equal(c.t.Truncate(time.Microsecond).Add(72*time.Hour)) || len(f.p.issued) != 2 {
+		t.Fatalf("resend = %+v, %v", re, err)
+	}
+	if _, err := (PreviewInvitation{f.d}).Execute(ctx, tokenIn(got.URL), ip); kindCode(err) != "invitation_invalid" {
+		t.Fatalf("old token after resend: %v", err)
+	}
+
+	// The provider fails: the invitation stays, delivery failed (AC-005-2).
+	sending = false
+	c.t = c.t.Add(time.Minute)
+	re2, err := ResendInvitation{f.d}.Execute(ctx, f.owner, got.ID)
+	if err != nil || re2.Delivery != DeliveryFailed {
+		t.Fatalf("failed resend = %+v, %v", re2, err)
+	}
+	other := "dede@mail.test"
+	failed, err := CreateInvitation{f.d}.Execute(ctx, f.owner, CreateInvitationCmd{Email: &other})
+	if err != nil || failed.Delivery != DeliveryFailed || failed.LastSentAt != nil {
+		t.Fatalf("failed create = %+v, %v", failed, err)
+	}
+
+	// SRS-HH-016: 3 resends per hour per invitation.
+	if _, err := (ResendInvitation{f.d}).Execute(ctx, f.owner, got.ID); err != nil {
+		t.Fatalf("third resend: %v", err)
+	}
+	if _, err := (ResendInvitation{f.d}).Execute(ctx, f.owner, got.ID); kindCode(err) != "rate_limited" {
+		t.Fatalf("fourth resend: %v", err)
+	}
+
+	// Accepted with a matching address in another letter case (SRS-HH-009).
+	sending = true
+	c.t = c.t.Add(2 * time.Hour)
+	fresh, _ := ResendInvitation{f.d}.Execute(ctx, f.owner, got.ID)
+	if m, err := (AcceptInvitation{f.d}).Execute(ctx, budi, tokenIn(fresh.URL), ip); err != nil || m.Household.ID != f.hid {
+		t.Fatalf("accept = %+v, %v", m, err)
+	}
+	if _, err := (ResendInvitation{f.d}).Execute(ctx, f.owner, got.ID); kindCode(err) != "invitation_not_pending" {
+		t.Fatalf("resend accepted: %v", err)
+	}
+	if _, err := (ResendInvitation{f.d}).Execute(ctx, f.member, got.ID); kindCode(err) != "forbidden" {
+		t.Fatalf("member resends: %v", err)
+	}
+	if _, err := (ResendInvitation{f.d}).Execute(ctx, f.owner, ids.New()); kindCode(err) != "not_found" {
+		t.Fatalf("unknown: %v", err)
+	}
+}
+
+// SRS-HH-015: at most 20 pending unexpired invitations.
+func TestInvitationLimit(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f, _, c := withInvitations(t)
+	for i := 0; i < 20; i++ {
+		if _, err := (CreateInvitation{f.d}).Execute(ctx, f.owner, CreateInvitationCmd{}); err != nil {
+			t.Fatalf("invitation %d: %v", i+1, err)
+		}
+	}
+	if _, err := (CreateInvitation{f.d}).Execute(ctx, f.owner, CreateInvitationCmd{}); kindCode(err) != "invitation_limit" {
+		t.Fatalf("21st: %v", err)
+	}
+	c.t = c.t.Add(73 * time.Hour) // expired ones no longer count
+	if _, err := (CreateInvitation{f.d}).Execute(ctx, f.owner, CreateInvitationCmd{}); err != nil {
+		t.Fatalf("after expiry: %v", err)
 	}
 }

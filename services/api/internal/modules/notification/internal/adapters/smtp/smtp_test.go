@@ -8,6 +8,7 @@ import (
 	"net"
 	"strings"
 	"testing"
+	"time"
 
 	"lumbung/services/api/internal/modules/notification/internal/domain"
 )
@@ -114,5 +115,30 @@ func TestDisabled_LogsWithoutBody(t *testing.T) {
 	_ = d.Send(context.Background(), domain.Message{To: "a@b.co", Subject: "S", Body: "secret-link"})
 	if strings.Contains(buf.String(), "secret-link") || strings.Contains(buf.String(), "a@b.co") || !strings.Contains(buf.String(), "SMTP_URL") {
 		t.Fatalf("log = %s", buf.String())
+	}
+}
+
+// A server that accepts the connection but never answers must not hold the caller
+// beyond the context deadline (invitation email is sent during the request).
+func TestSend_HonoursDeadline(t *testing.T) {
+	t.Parallel()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	go func() {
+		c, err := ln.Accept()
+		if err == nil {
+			t.Cleanup(func() { _ = c.Close() }) // silent: no 220 greeting
+		}
+	}()
+	m, _ := New("smtp://"+ln.Addr().String(), "a@b.co")
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	err = m.Send(ctx, domain.Message{To: "a@b.co", Body: "x"})
+	if err == nil || time.Since(start) > 2*time.Second {
+		t.Fatalf("Send = %v after %v; want an error near the deadline", err, time.Since(start))
 	}
 }

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -63,5 +64,48 @@ func TestHashToken(t *testing.T) {
 	}
 	if e := InvitationInvalid(); errCode(e) != "invitation_invalid" {
 		t.Fatalf("InvitationInvalid code = %s", errCode(e))
+	}
+}
+
+func TestNormalizeInviteEmail(t *testing.T) {
+	t.Parallel()
+	tests := []struct{ in, want, code string }{
+		{" Budi@Mail.com ", "Budi@Mail.com", ""},
+		{"", "", "required"},
+		{"budi", "", "invalid_format"},
+		{"budi@mail", "", "invalid_format"},
+		{"Budi <budi@mail.com>", "", "invalid_format"},
+		{strings.Repeat("b", 250) + "@m.com", "", "too_long"},
+	}
+	for _, tt := range tests {
+		got, err := NormalizeEmail("email", tt.in)
+		if got != tt.want || code(err) != tt.code {
+			t.Errorf("NormalizeEmail(%q) = %q, %q; want %q, %q", tt.in, got, code(err), tt.want, tt.code)
+		}
+	}
+}
+
+// SRS-HH-009, AC-005-3.
+func TestEmailMatches(t *testing.T) {
+	t.Parallel()
+	e := "Budi@Mail.com"
+	email := Invitation{Kind: KindEmail, Email: &e}
+	if !email.EmailMatches("budi@mail.com") || !email.EmailMatches(" BUDI@MAIL.COM ") || email.EmailMatches("cici@mail.com") {
+		t.Fatal("email invitations match their address only, case-insensitively")
+	}
+	if !(Invitation{Kind: KindLink}).EmailMatches("anyone@mail.com") || (Invitation{Kind: KindEmail}).EmailMatches("x@mail.com") {
+		t.Fatal("links match anyone; an email invitation without email matches nobody")
+	}
+}
+
+func TestMaskEmail(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{"budi@mail.com": "b***@mail.com", "élan@x.id": "é***@x.id", "nope": "***", "@x.id": "***"} {
+		if got := MaskEmail(in); got != want {
+			t.Errorf("MaskEmail(%q) = %q; want %q", in, got, want)
+		}
+	}
+	if errCode(InvitationLimit()) != "invitation_limit" {
+		t.Fatal("limit code")
 	}
 }

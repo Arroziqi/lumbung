@@ -36,6 +36,8 @@ type env struct {
 	mu      sync.Mutex
 	created []household.HouseholdCreated
 	failTx  bool // makes the sync-in-tx subscriber fail
+	mails   []household.InvitationCreated
+	mailErr bool // the fake mail server refuses
 }
 
 func newEnv(t *testing.T) *env {
@@ -67,6 +69,20 @@ func newEnv(t *testing.T) *env {
 		Limiter: ratelimit.New(clock.System{}), WebBaseURL: "http://web.test", TrustedProxyHops: 0,
 	})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	// Stands in for notification: one send after commit, success recorded (SRS-HH-011).
+	bus.Subscribe(household.InvitationCreated{}.EventName(), "test.mail", events.AfterCommit, func(ctx context.Context, ev events.Event) error {
+		if database.InTx(ctx) {
+			t.Error("the invitation email must be sent after commit")
+		}
+		e.mu.Lock()
+		fail := e.mailErr
+		e.mails = append(e.mails, ev.(household.InvitationCreated))
+		e.mu.Unlock()
+		if fail {
+			return nil // logged by notification; nothing recorded
+		}
+		return m.Delivery().InvitationSent(ctx, ev.(household.InvitationCreated).InvitationID)
+	})
 	e.h = httptest.NewServer(httpserver.NewRouter(log, 10*time.Second, pool, m.Routes))
 	t.Cleanup(e.h.Close)
 	return e
@@ -291,6 +307,10 @@ func TestHousehold_AuthorizationMatrix(t *testing.T) {
 		{"non-member revokes", w.ciciTok, "DELETE", h + "/invitations/" + w.unknownMID, nil, 404, "not_found"},
 		{"anonymous revokes", "", "DELETE", h + "/invitations/" + w.unknownMID, nil, 401, "unauthenticated"},
 		{"owner revokes unknown", w.aniTok, "DELETE", h + "/invitations/" + w.unknownMID, nil, 404, "not_found"},
+		{"member resends", w.budiTok, "POST", h + "/invitations/" + w.unknownMID + "/resend", nil, 403, "forbidden"},
+		{"non-member resends", w.ciciTok, "POST", h + "/invitations/" + w.unknownMID + "/resend", nil, 404, "not_found"},
+		{"anonymous resends", "", "POST", h + "/invitations/" + w.unknownMID + "/resend", nil, 401, "unauthenticated"},
+		{"owner resends unknown", w.aniTok, "POST", h + "/invitations/" + w.unknownMID + "/resend", nil, 404, "not_found"},
 		{"anonymous accepts", "", "POST", "/invitations/accept", map[string]any{"token": strings.Repeat("a", 43)}, 401, "unauthenticated"},
 		{"anyone previews an unknown token", "", "POST", "/invitations/preview", map[string]any{"token": strings.Repeat("a", 43)}, 400, "invitation_invalid"},
 
@@ -436,7 +456,7 @@ func TestHousehold_InviteByLink(t *testing.T) {
 	if err := e.pool.QueryRow(context.Background(), `SELECT token_hash FROM household.invitations WHERE id = $1`, inv.ID).Scan(&stored); err != nil || strings.Contains(stored, tok) || len(stored) != 64 {
 		t.Fatalf("token_hash = %q, %v (SRS-HH-007)", stored, err)
 	}
-	status(t, e.do("POST", h+"/invitations", w.aniTok, map[string]any{"email": "budi@mail.test"}), 422, "validation_failed")
+	status(t, e.do("POST", h+"/invitations", w.aniTok, map[string]any{"email": "budi"}), 422, "validation_failed")
 
 	list := decode[struct{ Data []invitationCreated }](t, e.do("GET", h+"/invitations?status=pending", w.aniTok, nil)).Data
 	if len(list) != 1 || list[0].ID != inv.ID || list[0].URL != "" {
@@ -506,6 +526,89 @@ func TestHousehold_InviteByLink(t *testing.T) {
 	}
 }
 
+type invitationRow struct {
+	ID, Kind, Status string
+	Email            *string
+	LastSentAt       *time.Time `json:"last_sent_at"`
+}
+
+// US-005 end to end: AC-005-1..4, SRS-HH-009, 011, 012, 015, 016.
+func TestHousehold_InviteByEmail(t *testing.T) {
+	w := newWorld(t)
+	e := w.e
+	h := "/households/" + w.hid
+	dede, dedeTok := e.named("Dede")
+	_, ciciTok := w.cici, w.ciciTok
+	dedeEmail := strings.ToUpper(dede.String()) + "@MAIL.TEST" // other letter case
+
+	rec := e.do("POST", h+"/invitations", w.aniTok, map[string]any{"email": dedeEmail})
+	status(t, rec, 201, "")
+	inv := decode[invitationCreated](t, rec)
+	if inv.Kind != "email" || inv.Delivery != "sent" {
+		t.Fatalf("created = %+v (AC-005-1)", inv)
+	}
+	e.mu.Lock()
+	mail := e.mails[0]
+	e.mu.Unlock()
+	if mail.Email != dedeEmail || mail.URL != inv.URL || mail.InviterName != "Ani Lestari" || mail.HouseholdName != "Keluarga Ani" {
+		t.Fatalf("mail = %+v", mail)
+	}
+	rows := decode[struct{ Data []invitationRow }](t, e.do("GET", h+"/invitations?status=pending", w.aniTok, nil)).Data
+	if len(rows) != 1 || rows[0].Email == nil || *rows[0].Email != dedeEmail || rows[0].LastSentAt == nil {
+		t.Fatalf("pending = %+v", rows)
+	}
+	pv := e.do("POST", "/invitations/preview", "", map[string]any{"token": tokenOf(t, inv.URL)})
+	status(t, pv, 200, "")
+	if !strings.Contains(pv.Body.String(), `"kind":"email"`) || !strings.Contains(pv.Body.String(), `"email_hint":"`) || strings.Contains(pv.Body.String(), dede.String()[1:]) {
+		t.Fatalf("preview = %s (masked hint only)", pv.Body.String())
+	}
+
+	status(t, e.do("POST", "/invitations/accept", ciciTok, map[string]any{"token": tokenOf(t, inv.URL)}), 403, "invitation_email_mismatch") // AC-005-3
+
+	re := e.do("POST", h+"/invitations/"+inv.ID+"/resend", w.aniTok, nil) // AC-005-4
+	status(t, re, 200, "")
+	again := decode[invitationCreated](t, re)
+	if again.ID != inv.ID || again.URL == inv.URL || again.Delivery != "sent" {
+		t.Fatalf("resend = %+v", again)
+	}
+	status(t, e.do("POST", "/invitations/accept", dedeTok, map[string]any{"token": tokenOf(t, inv.URL)}), 400, "invitation_invalid")
+
+	// The mail server refuses (AC-005-2): the invitation stays, delivery failed.
+	e.mu.Lock()
+	e.mailErr = true
+	e.mu.Unlock()
+	failed := decode[invitationCreated](t, e.do("POST", h+"/invitations", w.aniTok, map[string]any{"email": "fajar@mail.test"}))
+	if failed.Delivery != "failed" {
+		t.Fatalf("failed create = %+v", failed)
+	}
+	failedRe := decode[invitationCreated](t, e.do("POST", h+"/invitations/"+inv.ID+"/resend", w.aniTok, nil))
+	if failedRe.Delivery != "failed" {
+		t.Fatalf("failed resend = %+v (last_sent_at is from the earlier send)", failedRe)
+	}
+	e.mu.Lock()
+	e.mailErr = false
+	e.mu.Unlock()
+
+	// SRS-HH-016: the third resend this hour was the one above; the fourth is refused.
+	status(t, e.do("POST", h+"/invitations/"+inv.ID+"/resend", w.aniTok, nil), 200, "")
+	status(t, e.do("POST", h+"/invitations/"+inv.ID+"/resend", w.aniTok, nil), 429, "rate_limited")
+
+	// The latest token works for the invited address (SRS-HH-009).
+	latest := e.mails[len(e.mails)-1]
+	acc := e.do("POST", "/invitations/accept", dedeTok, map[string]any{"token": tokenOf(t, latest.URL)})
+	status(t, acc, 200, "")
+	revoked := decode[invitationCreated](t, e.do("POST", h+"/invitations", w.aniTok, map[string]any{}))
+	status(t, e.do("DELETE", h+"/invitations/"+revoked.ID, w.aniTok, nil), 204, "")
+	status(t, e.do("POST", h+"/invitations/"+revoked.ID+"/resend", w.aniTok, nil), 409, "invitation_not_pending")
+
+	// SRS-HH-015: 20 pending, unexpired invitations at most (both kinds).
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO household.invitations (id, household_id, kind, token_hash, invited_by, expires_at)
+		SELECT gen_random_uuid(), $1, 'link', md5(random()::text) || md5(random()::text), $2, now() + interval '1 day' FROM generate_series(1, 19)`, w.hid, w.ani); err != nil {
+		t.Fatal(err)
+	}
+	status(t, e.do("POST", h+"/invitations", w.aniTok, map[string]any{}), 409, "invitation_limit")
+}
+
 // Every household operation implemented so far has a contract-checked response.
 func TestHousehold_ContractCoverage(t *testing.T) {
 	if os.Getenv("TEST_DATABASE_URL") == "" {
@@ -515,8 +618,9 @@ func TestHousehold_ContractCoverage(t *testing.T) {
 	t.Run("matrix", TestHousehold_AuthorizationMatrix)
 	t.Run("members", TestHousehold_MembersRolesSettings)
 	t.Run("invitations", TestHousehold_InviteByLink)
+	t.Run("email", TestHousehold_InviteByEmail)
 	for _, op := range []string{"listMyHouseholds", "createHousehold", "getHousehold", "updateHousehold", "listMembers", "changeMemberRole", "removeMember",
-		"listInvitations", "createInvitation", "revokeInvitation", "previewInvitation", "acceptInvitation"} {
+		"listInvitations", "createInvitation", "revokeInvitation", "resendInvitation", "previewInvitation", "acceptInvitation"} {
 		if !contracttest.Covered(op) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}

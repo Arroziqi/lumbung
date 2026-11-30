@@ -2,7 +2,7 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.5.0
+version: 1.5.1
 owner: Tech Lead
 last_updated: 2026-11-30
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
@@ -174,8 +174,10 @@ Last-owner rule (BR-013): in one transaction, `SELECT id FROM household.members
 WHERE household_id = $1 AND role = 'owner' AND removed_at IS NULL FOR UPDATE`, then
 validate, then write.
 
-Resend (AC-005-4) replaces `token_hash` and `expires_at` on the same row and sets
-`last_sent_at`.
+Resend (AC-005-4) replaces `token_hash` and `expires_at` on the same row.
+`last_sent_at` is set only when the mail server accepted the email (create or resend).
+Creating an invitation locks the household row (`SELECT … FOR UPDATE`) before counting
+pending ones, so the limit of 20 (SRS-HH-015) holds under concurrent requests.
 
 ## 5. ledger
 
@@ -399,13 +401,14 @@ them. (A later hardening step MAY revoke those privileges from the app role.)
 | Households of a user (oldest membership first) | household | `ix_members_user` |
 | Members of a household; lock its owner rows (BR-013) | household | `uq_members_active` (`household_id` prefix) |
 | Invitation by token (preview, accept) | household | `uq_invitations_token` |
-| Invitations of a household, newest first | household | `ix_invitations_household` |
+| Invitations of a household, newest first; pending count (SRS-HH-015) | household | `ix_invitations_household` |
 
 ## 8. Change log
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
 | 1.0.0 | 2026-11-24 | Initial schema from brainstorming. |
+| 1.5.1 | 2026-11-30 | Notes: when `last_sent_at` is set; household row lock for the invitation limit (no DDL change). |
 | 1.5.0 | 2026-11-30 | household migration 0003 (invitations); named FK `fk_invitations_household`; query catalog rows for invitations. |
 | 1.4.1 | 2026-11-30 | Query catalog: member list and owner lock (no DDL change). |
 | 1.4.0 | 2026-11-30 | household migration 0002 (households, members); named FK `fk_members_household`; query catalog rows for membership reads. |

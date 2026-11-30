@@ -24,3 +24,15 @@ type resolver struct{ uc app.ResolveMembership }
 func (r resolver) Resolve(ctx context.Context, userID, householdID ids.ID) (actor.Actor, bool, error) {
 	return r.uc.Execute(ctx, userID, householdID)
 }
+
+// InvitationDelivery lets notification record that an invitation email was accepted by
+// the mail server (sets last_sent_at; SRS-HH-011, AC-005-2).
+type InvitationDelivery interface {
+	InvitationSent(ctx context.Context, invitationID ids.ID) error
+}
+
+type delivery struct{ uc app.RecordInvitationSent }
+
+func (d delivery) InvitationSent(ctx context.Context, invitationID ids.ID) error {
+	return d.uc.Execute(ctx, invitationID)
+}
