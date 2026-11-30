@@ -90,6 +90,7 @@ export function InvitePage() {
   return (
     <AuthCard title={p.household_name} lead={t('lead', { inviter: p.inviter_name })}>
       <p className="text-caption text-text-muted">{t('meta', { date: formatJoined(p.expires_at) })}</p>
+      {p.kind === 'email' && p.email_hint ? <Notice tone="info">{t('emailFor', { email: p.email_hint })}</Notice> : null}
       {error ? <Notice tone="danger">{error}</Notice> : null}
       {user ? (
         <>

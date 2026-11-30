@@ -1,39 +1,88 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
+import { z } from 'zod';
 import { ApiError } from '@/shared/api/problem';
 import { Button } from '@/shared/ui/button';
+import { Field, Input } from '@/shared/ui/field';
 import { Notice } from '@/shared/ui/notice';
-import { useCreateLinkInvitation, usePendingInvitations, useRevokeInvitation, type Household } from '../api/households';
+import {
+  useCreateInvitation,
+  usePendingInvitations,
+  useResendInvitation,
+  useRevokeInvitation,
+  type Household,
+  type InvitationCreated,
+} from '../api/households';
 import { formatJoined } from '../model/schemas';
 
+const emailSchema = z.string().trim().min(1, 'required').max(254, 'too_long').pipe(z.email('invalid_format'));
+
 /**
- * S-13 "Undang anggota" and "Undangan tertunda" (owner, US-004): create a link shown
- * once (AC-004-1), copy it, and revoke pending ones (AC-004-2). Email invitations
- * follow (US-005).
+ * S-13 "Undang anggota" and "Undangan tertunda" (owner): a link shown once (US-004,
+ * AC-004-1) or an email invitation (US-005, AC-005-1/2); pending invitations can be sent
+ * again with a new token (AC-005-4) or revoked (AC-004-2).
  */
 export function InviteSection({ household }: { household: Household }) {
   const t = useTranslations('household.invitations');
   const te = useTranslations('errors');
-  const create = useCreateLinkInvitation(household.id);
+  const tf = useTranslations('household.fieldErrors');
+  const create = useCreateInvitation(household.id);
+  const resend = useResendInvitation(household.id);
   const revoke = useRevokeInvitation(household.id);
   const pending = usePendingInvitations(household.id, true);
   const [url, setUrl] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
+  const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ tone: 'success' | 'danger' | 'info'; text: string } | null>(null);
+  const date = (iso: string) => formatJoined(iso, household.timezone);
 
   const fail = (e: unknown) => {
     const code = e instanceof ApiError ? e.code : 'unknown';
     setNotice({ tone: 'danger', text: te.has(code) ? te(code) : te('unknown') });
   };
 
+  /** Shows the outcome of a new or reissued invitation. */
+  const show = (inv: InvitationCreated, resent: boolean) => {
+    if (inv.kind === 'link') {
+      setUrl(inv.invitation_url);
+      if (resent) setNotice({ tone: 'success', text: t('linkReissued') });
+      return;
+    }
+    setUrl(null);
+    setNotice(inv.email_delivery === 'sent'
+      ? { tone: 'success', text: t(resent ? 'emailResent' : 'emailSent', { email: inv.email ?? '' }) }
+      : { tone: 'danger', text: t('emailFailed', { email: inv.email ?? '' }) });
+  };
+
   const makeLink = async () => {
     setNotice(null);
     try {
-      setUrl((await create.mutateAsync()).invitation_url);
+      show(await create.mutateAsync(undefined), false);
     } catch (e) {
       fail(e);
     }
+  };
+
+  const sendEmail = async (e: FormEvent) => {
+    e.preventDefault();
+    setNotice(null);
+    const parsed = emailSchema.safeParse(email);
+    if (!parsed.success) return setEmailError(fieldMessage(parsed.error.issues[0]?.message));
+    try {
+      show(await create.mutateAsync(parsed.data), false);
+      setEmail('');
+    } catch (err) {
+      const field = err instanceof ApiError ? err.fields?.find((f) => f.field === 'email') : undefined;
+      if (field) return setEmailError(fieldMessage(field.code));
+      fail(err);
+    }
+  };
+
+  const fieldMessage = (code?: string) => {
+    const key = `email.${code}`;
+    return tf.has(key) ? tf(key) : code && tf.has(code) ? tf(code) : tf('invalid');
   };
 
   const copy = async () => {
@@ -43,6 +92,15 @@ export function InviteSection({ household }: { household: Household }) {
       setNotice({ tone: 'success', text: t('copied') });
     } catch {
       setNotice({ tone: 'danger', text: t('copyFailed') });
+    }
+  };
+
+  const doResend = async (id: string) => {
+    setNotice(null);
+    try {
+      show(await resend.mutateAsync(id), true);
+    } catch (e) {
+      fail(e);
     }
   };
 
@@ -56,6 +114,7 @@ export function InviteSection({ household }: { household: Household }) {
     }
   };
 
+  const busy = create.isPending || resend.isPending || revoke.isPending;
   return (
     <>
       <section className="grid gap-3 rounded-md border border-border bg-surface p-4 shadow-1 sm:p-6" aria-labelledby="invite-title">
@@ -69,9 +128,20 @@ export function InviteSection({ household }: { household: Household }) {
             <Button variant="secondary" className="w-fit" onClick={() => void copy()}>{t('copy')}</Button>
           </div>
         ) : null}
-        <Button variant="secondary" onClick={() => void makeLink()} disabled={create.isPending}>
-          {create.isPending ? t('creating') : t('create')}
+        <Button variant="secondary" onClick={() => void makeLink()} disabled={busy}>
+          {create.isPending && !email ? t('creating') : t('create')}
         </Button>
+        <form className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end" onSubmit={sendEmail} noValidate>
+          <Field id="invite-email" label={t('emailLabel')} error={emailError ?? undefined}>
+            {(aria) => (
+              <Input {...aria} type="email" autoComplete="off" placeholder="nama@email.com" value={email}
+                onChange={(e) => { setEmail(e.target.value); setEmailError(null); }} />
+            )}
+          </Field>
+          <Button type="submit" disabled={busy} className={emailError ? 'sm:mb-6' : undefined}>
+            {create.isPending && email ? t('sending') : t('send')}
+          </Button>
+        </form>
       </section>
       <section className="grid gap-2 rounded-md border border-border bg-surface p-4 shadow-1 sm:p-6" aria-labelledby="pending-title">
         <h2 id="pending-title" className="text-heading text-text">{t('pendingTitle')}</h2>
@@ -83,18 +153,28 @@ export function InviteSection({ household }: { household: Household }) {
           <p className="text-body-sm text-text-muted">{t('none')}</p>
         ) : (
           <ul className="grid divide-y divide-border">
-            {pending.data.map((i) => (
-              <li key={i.id} className="flex items-center gap-3 py-3">
-                <span className="grid min-w-0 flex-1">
-                  <span className="truncate text-label text-text">{i.email ?? t('linkKind')}</span>
-                  <span className="text-caption text-text-muted">{t('validUntil', { date: formatJoined(i.expires_at, household.timezone) })}</span>
-                </span>
-                <Button size="sm" variant="danger" onClick={() => void doRevoke(i.id)} disabled={revoke.isPending}
-                  aria-label={t('revokeFor', { date: formatJoined(i.expires_at, household.timezone) })}>
-                  {t('revoke')}
-                </Button>
-              </li>
-            ))}
+            {pending.data.map((i) => {
+              const who = i.email ?? t('linkKind');
+              return (
+                <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+                  <span className="grid min-w-0 flex-1 basis-48">
+                    <span className="truncate text-label text-text">{who}</span>
+                    <span className="text-caption text-text-muted">
+                      {t('validUntil', { date: date(i.expires_at) })}
+                      {i.kind === 'email' ? ` · ${i.last_sent_at ? t('sentAt', { date: date(i.last_sent_at) }) : t('notSent')}` : ''}
+                    </span>
+                  </span>
+                  <span className="flex gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => void doResend(i.id)} disabled={busy} aria-label={t('resendFor', { who })}>
+                      {t('resend')}
+                    </Button>
+                    <Button size="sm" variant="danger" onClick={() => void doRevoke(i.id)} disabled={busy} aria-label={t('revokeFor', { who })}>
+                      {t('revoke')}
+                    </Button>
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

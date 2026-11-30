@@ -111,12 +111,28 @@ export function usePendingInvitations(householdId: string, enabled: boolean) {
   });
 }
 
-/** US-004: a link invitation; the URL is returned only once (AC-004-1). */
-export function useCreateLinkInvitation(householdId: string) {
+/**
+ * US-004 / US-005: a link invitation, or an email invitation when `email` is given. The
+ * URL is returned only once (AC-004-1); `email_delivery` says whether the email went out.
+ */
+export function useCreateInvitation(householdId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async () =>
-      unwrap(await api.POST('/households/{householdId}/invitations', { params: { path: { householdId } }, body: { expires_in_hours: 72 } })), // the default (SRS-HH-008)
+    mutationFn: async (email?: string) =>
+      unwrap(await api.POST('/households/{householdId}/invitations', {
+        params: { path: { householdId } },
+        body: { expires_in_hours: 72, ...(email ? { email } : {}) }, // 72 h is the default (SRS-HH-008)
+      })),
+    onSettled: () => qc.invalidateQueries({ queryKey: invitationKeys.list(householdId) }),
+  });
+}
+
+/** AC-005-4: new token (old one stops working), new expiry, email sent again. */
+export function useResendInvitation(householdId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (invitationId: string) =>
+      unwrap(await api.POST('/households/{householdId}/invitations/{invitationId}/resend', { params: { path: { householdId, invitationId } } })),
     onSettled: () => qc.invalidateQueries({ queryKey: invitationKeys.list(householdId) }),
   });
 }
