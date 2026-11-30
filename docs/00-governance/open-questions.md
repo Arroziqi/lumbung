@@ -28,7 +28,7 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-09 | Production host for the Go API | Open (deferred 2026-11-29) | — API runs locally until decided |
 | OQ-10 | Limits on invitations | Resolved 2026-11-30 | ≤ 20 pending invitations per household; resend ≤ 3/hour per invitation |
 | OQ-11 | Second household for a user who already has one | Resolved 2026-11-30 | API allows it; web opens the first household; onboarding only with no household |
-| OQ-12 | TV-011 "4 rollover revision batches" vs §4 "same value → no revision" | Open | Recommendation: keep §4; TV-011 has 4 rollovers but 3 revision batches |
+| OQ-12 | TV-011 "4 rollover revision batches" vs §4 "same value → no revision" | Resolved 2026-11-30 | Keep §4: revisions only for changed targets; TV-011 = 4 rollovers, 3 revision batches |
 
 ---
 
@@ -162,3 +162,5 @@ resolved before the named phase. Resolved questions stay here as a record.
 - Recommendation: (a). History then only shows real changes, and the domain tests
   already follow §4. If accepted, TV-011's wording becomes "4 rollovers, 3 revision
   batches (the first changes nothing)".
+- **Resolution (2026-11-30, Product Owner): (a).** TV-011 reworded in the budget engine
+  spec (1.0.1).
