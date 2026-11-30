@@ -55,6 +55,9 @@ func (s *cats) ForUpdate(_ context.Context, hid, id ids.ID) (domain.Category, er
 	}
 	return c, nil
 }
+func (s *cats) ForShare(ctx context.Context, hid, id ids.ID) (domain.Category, error) {
+	return s.ForUpdate(ctx, hid, id)
+}
 func (s *cats) Update(_ context.Context, c domain.Category, _ time.Time) error {
 	if s.taken(c) {
 		return ErrNameTaken

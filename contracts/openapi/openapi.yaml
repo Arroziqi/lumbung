@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.5.1
+  version: 1.5.2
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -649,6 +649,12 @@ paths:
       tags: [ledger]
       operationId: recordTransaction
       summary: Record an expense (quick entry = one item, detailed entry = many items)
+      description: |
+        Any member. Amounts are computed by the server (BR-002); client totals are ignored.
+        `category_id` must be a category of this household (422 field code `not_found`
+        otherwise) and active (409 `category_archived`). Item field errors use the path
+        `items[i].field`; a missing or double price is `items[i].price`
+        `exactly_one_price_required`.
       requestBody:
         required: true
         content:
@@ -679,6 +685,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Transaction' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }

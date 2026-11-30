@@ -2,7 +2,7 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.6.0
+version: 1.6.1
 owner: Tech Lead
 last_updated: 2026-11-30
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
@@ -290,8 +290,11 @@ CREATE CONSTRAINT TRIGGER trg_items_totals
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger.check_transaction_totals();
 ```
 
-Migrations: `0002_create_categories.sql` (categories — M2); transactions and items follow
-in the next M2 migration.
+Migrations: `0002_create_categories.sql` (categories — M2), `0003_create_transactions.sql`
+(transactions, items, totals trigger — M2). Item quantity is written as a decimal string
+cast to `NUMERIC(18,3)`; amounts are computed by the application (BR-002) and re-checked
+at commit by `trg_items_totals`. Recording locks the category `FOR SHARE`, so a concurrent
+archive cannot slip in (SRS-CAT-004).
 
 Default categories (seeded by the `HouseholdCreated` handler, `is_default = true`). The
 handler runs inside the household's create transaction and does nothing for a household
@@ -414,6 +417,7 @@ them. (A later hardening step MAY revoke those privileges from the app role.)
 | Version | Date | Change |
 | ------- | ---- | ------ |
 | 1.0.0 | 2026-11-24 | Initial schema from brainstorming. |
+| 1.6.1 | 2026-11-30 | ledger migration 0003 (transactions, items, totals trigger). |
 | 1.6.0 | 2026-11-30 | ledger migration 0002 (categories); seeding note. |
 | 1.5.1 | 2026-11-30 | Notes: when `last_sent_at` is set; household row lock for the invitation limit (no DDL change). |
 | 1.5.0 | 2026-11-30 | household migration 0003 (invitations); named FK `fk_invitations_household`; query catalog rows for invitations. |

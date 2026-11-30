@@ -120,3 +120,44 @@ func (r *Categories) Count(ctx context.Context, householdID ids.ID) (int, error)
 	n, err := r.q(ctx).CountCategories(ctx, householdID)
 	return int(n), err
 }
+
+// ForShare reads one category and locks it against a concurrent archive (SRS-CAT-004).
+func (r *Categories) ForShare(ctx context.Context, householdID, categoryID ids.ID) (domain.Category, error) {
+	x, err := r.q(ctx).GetCategoryForShare(ctx, sqlc.GetCategoryForShareParams{ID: categoryID, HouseholdID: householdID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Category{}, app.ErrNotFound
+	}
+	if err != nil {
+		return domain.Category{}, err
+	}
+	return category(x.ID, x.HouseholdID, x.Name, x.Icon, x.Color, x.SortOrder, x.IsDefault, x.ArchivedAt), nil
+}
+
+// Transactions implements app.TransactionRepo.
+type Transactions struct{ *Categories }
+
+// Transactions returns the transaction repository (same database access).
+func (r *Categories) Transactions() *Transactions { return &Transactions{r} }
+
+// Insert stores the header and its items in the caller's transaction (SRS-TRX-006). The
+// deferred trigger trg_items_totals re-checks total and item count at commit.
+func (r *Transactions) Insert(ctx context.Context, t domain.Transaction) error {
+	q := r.q(ctx)
+	if err := q.InsertTransaction(ctx, sqlc.InsertTransactionParams{
+		ID: t.ID, HouseholdID: t.HouseholdID, CategoryID: t.CategoryID, Description: text(t.Description),
+		TransactionDate: pgtype.Date{Time: t.Date.Time(), Valid: true}, Notes: text(t.Notes), TotalAmount: t.Total.Int64(),
+		ItemCount: int16(len(t.Items)), CreatedBy: t.CreatedBy, CreatedAt: ts(t.CreatedAt), //nolint:gosec // 1–100 items, validated
+	}); err != nil {
+		return err
+	}
+	for _, it := range t.Items {
+		if err := q.InsertItem(ctx, sqlc.InsertItemParams{
+			ID: it.ID, TransactionID: t.ID, HouseholdID: t.HouseholdID, Position: int16(it.Position), Name: it.Name, //nolint:gosec // position ≤ 100
+			Quantity: it.Quantity.String(), Unit: it.Unit, PriceBasis: it.PriceBasis, UnitPrice: it.UnitPrice.Int64(),
+			Subtotal: it.Subtotal.Int64(), CreatedAt: ts(t.CreatedAt),
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}

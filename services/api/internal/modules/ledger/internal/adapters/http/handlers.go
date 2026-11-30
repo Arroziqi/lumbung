@@ -25,6 +25,7 @@ type Handlers struct {
 	CreateCategory  app.CreateCategory
 	UpdateCategory  app.UpdateCategory
 	ArchiveCategory app.ArchiveCategory
+	Record          app.RecordTransaction
 	RequireAuth     func(http.Handler) http.Handler
 	// RequireMember resolves the actor; non-members get 404 (SRS-HH-013).
 	RequireMember func(http.Handler) http.Handler
@@ -38,6 +39,10 @@ func (h *Handlers) Routes(r chi.Router) {
 		r.Post("/", h.create)
 		r.Patch("/{categoryId}", h.update)
 		r.Delete("/{categoryId}", h.archive)
+	})
+	r.Route("/households/{householdId}/transactions", func(r chi.Router) {
+		r.Use(h.RequireAuth, h.RequireMember)
+		r.Post("/", h.record)
 	})
 }
 
