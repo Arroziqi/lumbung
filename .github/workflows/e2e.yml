@@ -1,0 +1,86 @@
+# E2E smoke (docs/08-quality/testing-strategy.md §6/§8, ADR-0018, ADR-0020).
+# Real API + PostgreSQL + Mailpit + production web build, Chromium only.
+# Playwright (apps/web/playwright.config.ts) starts the API (`go run ./cmd/api`) and
+# `next start`; this workflow provides the services, the toolchains and the web build.
+name: e2e
+on:
+  push:
+    branches: [main]
+    paths: ['apps/web/**', 'services/api/**', 'contracts/**', '.github/workflows/e2e.yml']
+  pull_request:
+    paths: ['apps/web/**', 'services/api/**', 'contracts/**', '.github/workflows/e2e.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/web
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: lumbung
+          POSTGRES_PASSWORD: lumbung
+          POSTGRES_DB: lumbung_e2e
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lumbung"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      # ADR-0020: Mailpit as a service container (same binary as the local native install).
+      mailpit:
+        image: axllent/mailpit:v1.34.0
+        ports: ['1025:1025', '8025:8025']
+    env:
+      E2E_DATABASE_URL: postgres://lumbung:lumbung@localhost:5432/lumbung_e2e?sslmode=disable
+      E2E_SMTP_URL: smtp://localhost:1025
+      E2E_MAILPIT_URL: http://localhost:8025
+      E2E_API_PORT: '8082'
+      E2E_WEB_PORT: '3002'
+      E2E_SKIP_BUILD: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: services/api/go.mod
+          cache-dependency-path: services/api/go.sum
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Compile the API (warms the build cache before Playwright starts it)
+        working-directory: services/api
+        run: go build -o /dev/null ./cmd/api
+      - name: Build the web app (the /api/v1 rewrite points at the E2E API)
+        run: pnpm build
+        env:
+          API_ORIGIN: http://localhost:8082
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('apps/web/pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: E2E smoke
+        run: pnpm e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 7
