@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { BRAND } from '@/shared/config';
 import { LogoMark } from '@/shared/ui/logo';
 
-/** Public-screen frame (prototype authFrame: S-01, S-02, S-17, S-18). */
+/** Public-screen frame (prototype authFrame: S-01, S-02, S-04, S-17, S-18). */
 export function AuthCard({ title, lead, children }: { title: string; lead?: string; children?: ReactNode }) {
   return (
     <main className="grid min-h-dvh place-items-center bg-bg p-4 sm:p-6">

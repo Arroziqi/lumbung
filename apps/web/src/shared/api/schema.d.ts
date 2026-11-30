@@ -169,7 +169,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Households the current user belongs to */
+        /**
+         * Households the current user belongs to
+         * @description Active memberships, oldest membership first; the web app opens the first one (OQ-11).
+         */
         get: operations["listMyHouseholds"];
         put?: never;
         post?: never;
@@ -188,7 +191,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create a household; caller becomes owner; default categories are created */
+        /**
+         * Create a household; caller becomes owner; default categories are created
+         * @description The owner membership is stored in the same transaction (SRS-HH-002). Default
+         *     categories are created by the ledger module inside that transaction through the
+         *     sync-in-tx `HouseholdCreated` event (SRS-HH-003); they exist from milestone M2.
+         */
         post: operations["createHousehold"];
         delete?: never;
         options?: never;

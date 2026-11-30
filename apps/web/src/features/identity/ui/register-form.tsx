@@ -11,7 +11,7 @@ import { Field, Input } from '@/shared/ui/field';
 import { Notice } from '@/shared/ui/notice';
 import { useRegister } from '../api/auth';
 import { registerSchema, type RegisterInput } from '../model/schemas';
-import { AuthCard } from './auth-card';
+import { AuthCard } from '@/shared/ui/auth-card';
 import { applyFieldErrors, useFieldMessage } from './use-field-message';
 
 /** S-02 Daftar (US-001). `email_taken` is shown on the email field (AC-001-2). */

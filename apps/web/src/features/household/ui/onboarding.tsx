@@ -1,0 +1,87 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { useEffect, useState } from 'react';
+import { useForm, type Path } from 'react-hook-form';
+import { ApiError } from '@/shared/api/problem';
+import { AuthCard } from '@/shared/ui/auth-card';
+import { Button } from '@/shared/ui/button';
+import { Field, Input, Select } from '@/shared/ui/field';
+import { Notice } from '@/shared/ui/notice';
+import { useCreateHousehold, useMyHouseholds } from '../api/households';
+import { createHouseholdSchema, DEFAULT_TIMEZONE, householdHome, TIMEZONES, type CreateHouseholdInput } from '../model/schemas';
+
+/**
+ * S-04 Onboarding (US-003): create a household. Shown only to a user without a
+ * household; others go to their first household (OQ-11). The "Punya undangan?" card
+ * arrives with link invitations.
+ */
+export function Onboarding({ fullName }: { fullName: string }) {
+  const t = useTranslations('household');
+  const te = useTranslations('errors');
+  const router = useRouter();
+  const mine = useMyHouseholds();
+  const create = useCreateHousehold();
+  const [formError, setFormError] = useState<string | null>(null);
+  const { register, handleSubmit, setError, formState } = useForm<CreateHouseholdInput>({
+    defaultValues: { name: '', timezone: DEFAULT_TIMEZONE },
+  });
+
+  const first = mine.data?.[0];
+  useEffect(() => {
+    if (first) router.replace(householdHome(first.id));
+  }, [first, router]);
+
+  const fieldMessage = (field: string, code?: string) => {
+    if (!code) return undefined;
+    const specific = `fieldErrors.${field}.${code}`;
+    return t.has(specific) ? t(specific) : t.has(`fieldErrors.${code}`) ? t(`fieldErrors.${code}`) : t('fieldErrors.invalid');
+  };
+
+  const onSubmit = handleSubmit(async (values) => {
+    setFormError(null);
+    const parsed = createHouseholdSchema.safeParse(values);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) setError(issue.path[0] as Path<CreateHouseholdInput>, { message: issue.message });
+      return;
+    }
+    try {
+      const h = await create.mutateAsync(parsed.data);
+      router.replace(householdHome(h.id));
+    } catch (e) {
+      const err = e instanceof ApiError ? e : new ApiError(undefined, 0);
+      const fields = err.fields ?? [];
+      for (const f of fields) setError(f.field as Path<CreateHouseholdInput>, { message: f.code });
+      if (!fields.length) setFormError(te.has(err.code) ? te(err.code) : te('unknown'));
+    }
+  });
+
+  if (mine.isPending || first) {
+    return <main className="grid min-h-dvh place-items-center bg-bg text-body text-text-muted" aria-busy="true">{t('loading')}</main>;
+  }
+
+  const { errors } = formState;
+  return (
+    <AuthCard title={t('onboarding.hello', { name: fullName })} lead={t('onboarding.lead')}>
+      {mine.isError ? <Notice tone="danger">{te('internal_error')}</Notice> : null}
+      {formError ? <Notice tone="danger">{formError}</Notice> : null}
+      <form className="grid gap-4" onSubmit={onSubmit} noValidate aria-labelledby="create-household-title">
+        <h2 id="create-household-title" className="text-title text-text">{t('onboarding.createTitle')}</h2>
+        <Field id="name" label={t('fields.name')} error={fieldMessage('name', errors.name?.message)}>
+          {(aria) => <Input {...aria} autoComplete="off" placeholder={t('fields.namePlaceholder')} {...register('name')} />}
+        </Field>
+        <Field id="timezone" label={t('fields.timezone')} error={fieldMessage('timezone', errors.timezone?.message)}>
+          {(aria) => (
+            <Select {...aria} {...register('timezone')}>
+              {TIMEZONES.map((tz) => <option key={tz} value={tz}>{t(`timezones.${tz.replace('/', '_')}`)}</option>)}
+            </Select>
+          )}
+        </Field>
+        <Button type="submit" disabled={formState.isSubmitting}>
+          {formState.isSubmitting ? t('onboarding.submitting') : t('onboarding.submit')}
+        </Button>
+      </form>
+    </AuthCard>
+  );
+}

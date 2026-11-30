@@ -10,7 +10,7 @@ import { Field, Input } from '@/shared/ui/field';
 import { Notice } from '@/shared/ui/notice';
 import { useResetPassword } from '../api/auth';
 import { resetSchema, tokenFromHash, type ResetInput } from '../model/schemas';
-import { AuthCard } from './auth-card';
+import { AuthCard } from '@/shared/ui/auth-card';
 import { applyFieldErrors, useFieldMessage } from './use-field-message';
 
 type State = 'loading' | 'form' | 'invalid' | 'done';

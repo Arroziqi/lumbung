@@ -11,7 +11,7 @@ import { Field, Input } from '@/shared/ui/field';
 import { Notice } from '@/shared/ui/notice';
 import { useLogin } from '../api/auth';
 import { loginSchema, type LoginInput } from '../model/schemas';
-import { AuthCard } from './auth-card';
+import { AuthCard } from '@/shared/ui/auth-card';
 import { applyFieldErrors, useFieldMessage } from './use-field-message';
 
 /** S-01 Masuk (US-002). Wrong email and wrong password show the same message (AC-002-2). */

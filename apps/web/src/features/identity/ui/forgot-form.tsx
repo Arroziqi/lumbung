@@ -10,7 +10,7 @@ import { Field, Input } from '@/shared/ui/field';
 import { Notice } from '@/shared/ui/notice';
 import { useRequestReset } from '../api/auth';
 import { forgotSchema, type ForgotInput } from '../model/schemas';
-import { AuthCard } from './auth-card';
+import { AuthCard } from '@/shared/ui/auth-card';
 import { applyFieldErrors, useFieldMessage } from './use-field-message';
 
 /** S-17 Lupa kata sandi (US-022): always the same confirmation (AC-022-1, AC-022-2). */
