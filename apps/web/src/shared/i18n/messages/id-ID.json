@@ -86,7 +86,10 @@
     "password_reset_invalid": "Tautan tidak berlaku.",
     "internal_error": "Terjadi kesalahan di server. Coba lagi.",
     "network_error": "Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.",
-    "unknown": "Terjadi kesalahan. Coba lagi."
+    "unknown": "Terjadi kesalahan. Coba lagi.",
+    "last_owner": "Kamu satu-satunya pemilik. Jadikan anggota lain pemilik dulu.",
+    "forbidden": "Hanya pemilik yang bisa melakukan ini.",
+    "not_found": "Data tidak ditemukan. Mungkin sudah diubah orang lain."
   },
   "household": {
     "loading": "Memuat rumah tangga…",
@@ -132,6 +135,62 @@
       "title": "Ringkasan",
       "emptyTitle": "Belum ada transaksi",
       "emptyLead": "Rumah tangga sudah siap. Pencatatan pengeluaran akan tersedia di sini."
+    },
+    "nav": {
+      "label": "Navigasi rumah tangga"
+    },
+    "settings": {
+      "title": "Pengaturan",
+      "members": "Anggota & undangan",
+      "household": "Rumah tangga",
+      "ownerOnly": "Hanya pemilik yang bisa mengubah pengaturan ini.",
+      "timezoneHelp": "Menentukan kapan hari dan minggu berganti. Target yang sudah lewat tidak dihitung ulang.",
+      "save": "Simpan",
+      "saving": "Menyimpan…",
+      "saved": "Pengaturan disimpan."
+    },
+    "leave": {
+      "title": "Keluar dari rumah tangga",
+      "lead": "Transaksi yang sudah kamu catat tetap ada di rumah tangga ini.",
+      "action": "Keluar dari {name}",
+      "confirmTitle": "Keluar dari rumah tangga?",
+      "confirmText": "Kamu tidak bisa melihat data rumah tangga ini lagi kecuali diundang ulang.",
+      "confirm": "Keluar"
+    },
+    "members": {
+      "title": "Anggota & undangan",
+      "count": "Anggota ({count})",
+      "loading": "Memuat anggota…",
+      "retry": "Coba lagi",
+      "you": "{name} (kamu)",
+      "joined": "Bergabung {date}",
+      "promote": "Jadikan pemilik",
+      "demote": "Jadikan anggota",
+      "remove": "Keluarkan",
+      "promoteFor": "Jadikan {name} pemilik",
+      "demoteFor": "Jadikan {name} anggota",
+      "removeFor": "Keluarkan {name}",
+      "cancel": "Batal",
+      "promoted": "{name} sekarang pemilik.",
+      "demoted": "Peran {name} diubah menjadi anggota.",
+      "removed": "{name} dikeluarkan.",
+      "confirm": {
+        "promote": {
+          "title": "Jadikan {name} pemilik?",
+          "text": "Pemilik bisa mengubah pengaturan, anggota, kategori, dan anggaran.",
+          "action": "Jadikan pemilik"
+        },
+        "demote": {
+          "title": "Jadikan {name} anggota?",
+          "text": "Anggota tetap bisa mencatat dan melihat pengeluaran, tapi tidak bisa mengubah pengaturan.",
+          "action": "Jadikan anggota"
+        },
+        "remove": {
+          "title": "Keluarkan {name}?",
+          "text": "Anggota yang dikeluarkan langsung kehilangan akses; transaksinya tetap tersimpan.",
+          "action": "Keluarkan"
+        }
+      }
     }
   }
 }

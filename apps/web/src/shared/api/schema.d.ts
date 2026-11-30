@@ -233,7 +233,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Active members of the household with their roles */
+        /**
+         * Active members of the household with their roles
+         * @description Oldest membership first. `id` is the membership ID used by the member operations.
+         */
         get: operations["listMembers"];
         put?: never;
         post?: never;
@@ -256,7 +259,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove a member (owner) or leave (own membership). Fails with `last_owner`. */
+        /**
+         * Remove a member (owner) or leave (own membership). Fails with `last_owner`.
+         * @description The removed user loses access at the next request (404). Their past transactions stay.
+         */
         delete: operations["removeMember"];
         options?: never;
         head?: never;
@@ -1539,6 +1545,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
@@ -1571,9 +1578,11 @@ export interface operations {
                     "application/json": components["schemas"]["Member"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     listInvitations: {

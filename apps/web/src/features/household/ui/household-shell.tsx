@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { ApiError } from '@/shared/api/problem';
@@ -8,14 +9,14 @@ import { BRAND } from '@/shared/config';
 import { Button } from '@/shared/ui/button';
 import { LogoMark } from '@/shared/ui/logo';
 import { Notice } from '@/shared/ui/notice';
+import { SessionGate, useLogout, type User } from '@/features/identity';
 import { useHousehold, type Household } from '../api/households';
 
 interface ShellProps {
   householdId: string;
-  userName: string;
-  onLogout: () => void;
-  loggingOut?: boolean;
-  children: (household: Household) => ReactNode;
+  /** Page title; sub-pages of Pengaturan get a back link. */
+  back?: { href: string; label: string };
+  children: (household: Household, me: User) => ReactNode;
 }
 
 /**
@@ -23,8 +24,17 @@ interface ShellProps {
  * added as their screens land (M2–M4). A household the user is not a member of is
  * reported as not found (SRS-HH-013).
  */
-export function HouseholdShell({ householdId, userName, onLogout, loggingOut, children }: ShellProps) {
+export function HouseholdShell(props: ShellProps) {
+  return <SessionGate>{(me) => <Shell {...props} me={me} />}</SessionGate>;
+}
+
+function Shell({ householdId, back, children, me }: ShellProps & { me: User }) {
   const t = useTranslations('household');
+  const logout = useLogout();
+  const path = usePathname();
+  const navLink = 'rounded-sm px-3 py-2 text-label text-text hover:bg-surface-muted aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary-text';
+  const overview = `/h/${householdId}/overview`;
+  const settings = `/h/${householdId}/settings`;
   const te = useTranslations('errors');
   const hh = useHousehold(householdId);
 
@@ -49,14 +59,15 @@ export function HouseholdShell({ householdId, userName, onLogout, loggingOut, ch
       </section>
     );
   } else {
-    body = children(hh.data);
+    body = children(hh.data, me);
   }
 
   const role = hh.data ? t(`roles.${hh.data.my_role}`) : '';
+  const userName = me.full_name;
   return (
     <div className="min-h-dvh bg-bg">
       <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
           <Link href={`/h/${householdId}/overview`} className="flex items-center gap-2" aria-label={`${BRAND} — ${t('overview.title')}`}>
             <LogoMark size={32} />
             <span className="hidden text-title text-text sm:inline">{BRAND}</span>
@@ -65,10 +76,17 @@ export function HouseholdShell({ householdId, userName, onLogout, loggingOut, ch
             {hh.data ? <p className="truncate text-label text-text">{hh.data.name}</p> : null}
             <p className="truncate text-caption text-text-muted">{role ? `${userName} · ${role}` : userName}</p>
           </div>
-          <Button variant="ghost" size="sm" onClick={onLogout} disabled={loggingOut}>{t('logout')}</Button>
+          <nav aria-label={t('nav.label')} className="order-last -mx-3 flex w-full items-center gap-1 sm:order-none sm:mx-0 sm:w-auto">
+            <Link className={navLink} href={overview} aria-current={path === overview ? 'page' : undefined}>{t('overview.title')}</Link>
+            <Link className={navLink} href={settings} aria-current={path.startsWith(settings) ? 'page' : undefined}>{t('settings.title')}</Link>
+          </nav>
+          <Button variant="ghost" size="sm" onClick={() => logout.mutate()} disabled={logout.isPending}>{t('logout')}</Button>
         </div>
       </header>
-      <main className="mx-auto grid max-w-5xl gap-4 p-4 sm:p-6">{body}</main>
+      <main className="mx-auto grid max-w-3xl gap-4 p-4 sm:p-6">
+        {back ? <Link className="w-fit text-body-sm font-semibold text-primary-text hover:underline" href={back.href}>← {back.label}</Link> : null}
+        {body}
+      </main>
     </div>
   );
 }

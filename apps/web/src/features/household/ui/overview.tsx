@@ -12,11 +12,11 @@ export function OverviewEmpty({ household }: { household: Household }) {
   return (
     <>
       <div className="grid gap-1">
-        <h1 className="text-heading text-text">{t('title')}</h1>
+        <h1 className="text-title text-text">{t('title')}</h1>
         <p className="text-body-sm text-text-muted">{household.name}</p>
       </div>
       <section className="grid justify-items-center gap-2 rounded-md border border-border bg-surface p-8 text-center shadow-1">
-        <h2 className="text-title text-text">{t('emptyTitle')}</h2>
+        <h2 className="text-heading text-text">{t('emptyTitle')}</h2>
         <p className="max-w-sm text-body text-text-muted">{t('emptyLead')}</p>
       </section>
     </>
