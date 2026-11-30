@@ -142,7 +142,24 @@ Needs a second member: invite Budi with a link as in §2.4 (MT-HH-22..26), regis
 | MT-HH-31 | Optional, with `psql lumbung_dev`: `SELECT token_hash, status FROM household.invitations ORDER BY created_at DESC LIMIT 3;` | 64 hex characters, not the token from the link (SRS-HH-007); statuses match what you did. |
 | MT-HH-32 | Optional: make a link expire with `UPDATE household.invitations SET expires_at = now() - interval '1 minute' WHERE status = 'pending';` then open it. | "Undangan tidak berlaku" (AC-006-3); in **Undangan tertunda** it is gone. |
 
-Not yet: default categories (AC-003-2, from M2); email invitations (US-005, next M1 PR).
+### 2.5 Invite by email (US-005)
+
+Mailpit must run (§0 step 2); emails appear at <http://localhost:8025>.
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-HH-33 | As Ani: **Anggota & undangan** → *Atau undang lewat email* `dede@mail.test` → **Kirim**. | "Undangan dikirim ke dede@mail.test."; pending row "dede@mail.test · Berlaku sampai … · terkirim <today>" (AC-005-1). |
+| MT-HH-34 | Open Mailpit. | Email "Undangan bergabung ke Keluarga Ani di Lumbung", in Bahasa Indonesia, naming Ani Lestari, with a `/invite#t=…` link and its expiry, nothing else secret (SRS-NTF-002). |
+| MT-HH-35 | Open that link in a private window. | Invitation card with "Undangan ini untuk d***@mail.test…" (SRS-HH-012). |
+| MT-HH-36 | Log in there as Budi (another address) and press **Gabung**. | "Undangan ini untuk alamat email lain…"; Budi does not join (AC-005-3). |
+| MT-HH-37 | As Ani press **Kirim ulang** on Dede's row. Open the first email's link. Then the new email's link. | "Undangan dikirim ulang… Tautan lama tidak berlaku lagi."; first link: "Undangan tidak berlaku"; new link works (AC-005-4). |
+| MT-HH-38 | Register Dede with `DEDE@Mail.test` (other letter case) from the new link and press **Gabung**. | Dede joins as Anggota (SRS-HH-009 is case-insensitive). |
+| MT-HH-39 | Stop Mailpit (Ctrl+C). As Ani invite `eka@mail.test`. Start Mailpit again. | "…email gagal dikirim. Coba Kirim ulang sebentar lagi."; the row shows "email belum terkirim"; the API log has "invitation email failed" with the invitation ID and no link. **Kirim ulang** now sends it (AC-005-2). |
+| MT-HH-40 | Press **Kirim ulang** on one row 4 times within an hour. | The 4th: "Terlalu banyak percobaan…" (SRS-HH-016). |
+| MT-HH-41 | Optional: with `psql lumbung_dev` add pending invitations until there are 20 (or create 20 links), then create one more. | "Sudah ada 20 undangan tertunda. Cabut yang tidak dipakai dulu." (SRS-HH-015). |
+| MT-HH-42 | *Atau undang lewat email* `salah` → **Kirim**. | "Format email tidak valid, contoh: nama@email.com." |
+
+Not yet: default categories (AC-003-2, from M2).
 
 ### Run log
 
