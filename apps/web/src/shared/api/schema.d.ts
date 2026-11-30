@@ -435,7 +435,14 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Frequent item names and prices for the entry form (SRS-TRX-014) */
+        /**
+         * Frequent item names and prices for the entry form (SRS-TRX-014)
+         * @description Any member. Source: items of transactions that are not deleted, dated within the
+         *     last 180 days (household timezone). Names are grouped ignoring case and repeated
+         *     spaces; the most recent spelling is shown. `q` matches anywhere in the name; names
+         *     starting with `q` come first, then by times used, then by most recent use. Category
+         *     and line totals: most frequent first, ties broken by the most recent use.
+         */
         get: operations["listItemSuggestions"];
         put?: never;
         post?: never;
@@ -1960,7 +1967,9 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     listTransactions: {

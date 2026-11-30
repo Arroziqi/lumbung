@@ -363,3 +363,16 @@ func (r *Transactions) Update(ctx context.Context, t domain.Transaction, expecte
 func (r *Transactions) SoftDelete(ctx context.Context, householdID, id, by ids.ID, at time.Time) error {
 	return r.q(ctx).SoftDeleteTransaction(ctx, sqlc.SoftDeleteTransactionParams{ID: id, HouseholdID: householdID, DeletedAt: ts(at), DeletedBy: pgtype.UUID{Bytes: by, Valid: true}})
 }
+
+// ItemUses returns the items of live transactions since a date, newest first (SRS-TRX-014).
+func (r *Transactions) ItemUses(ctx context.Context, householdID ids.ID, since calendar.Date) ([]domain.ItemUse, error) {
+	rows, err := r.q(ctx).SuggestionRows(ctx, sqlc.SuggestionRowsParams{HouseholdID: householdID, Since: date(since)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.ItemUse, 0, len(rows))
+	for _, x := range rows {
+		out = append(out, domain.ItemUse{Name: x.Name, CategoryID: x.CategoryID, Subtotal: money.IDR(x.Subtotal)})
+	}
+	return out, nil
+}

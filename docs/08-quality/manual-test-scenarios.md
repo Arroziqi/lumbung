@@ -211,7 +211,21 @@ named "Minyak goreng".
 | MT-LG-28 | As Budi (member) open a transaction Ani recorded. | "Hanya Ani atau pemilik rumah tangga yang bisa mengubah transaksi ini."; no Ubah/Hapus (AC-011-3, AC-012-3). As Ani (owner), Budi's transactions can be changed. |
 | MT-LG-29 | Archive a category used by a transaction, open it, **Ubah**. | The category shows "(diarsipkan)" and saving other changes works; picking another archived category is refused (SRS-CAT-004). |
 
-Not yet: name and price suggestions (last M2 PR); report and overview updates (M4).
+### 3.4 Name and price suggestions (AC-009-5)
+
+Record before: Telur Rp28.000 in Belanja Dapur twice, Telur Rp30.000 once, Teh Rp10.000 in
+Makan & Minum.
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-LG-30 | **+ Catat**. | Under *Nama barang* a single scrollable row of up to 5 pills, the most used first (Telur, Teh). Under *Harga* the household's frequent prices. |
+| MT-LG-31 | Type `te`. | Names starting with "te" first, then by how often they were bought. |
+| MT-LG-32 | Tap **Telur**. | Name "Telur", *Kategori* switches to Belanja Dapur, the cursor moves to *Harga*; price pills Rp28.000, Rp30.000 (most frequent first); name pills disappear (AC-009-5). |
+| MT-LG-33 | Tap **Rp28.000**. | *Harga* 28000, "= Rp28.000"; price pills disappear while a price is filled. |
+| MT-LG-34 | **+ Tambah item lain**, name `Kerupuk` (never bought). | Price pills show the household's frequent prices. |
+| MT-LG-35 | Archive Belanja Dapur, then pick Telur again. | Name filled; the category stays as it was (an archived category is not suggested). |
+
+Not yet: report and overview updates (M4).
 
 ### Run log
 

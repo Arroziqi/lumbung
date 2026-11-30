@@ -125,3 +125,11 @@ DELETE FROM ledger.transaction_items WHERE transaction_id = @transaction_id AND 
 -- name: SoftDeleteTransaction :exec
 UPDATE ledger.transactions SET deleted_at = @deleted_at, deleted_by = @deleted_by, updated_at = @deleted_at
 WHERE id = @id AND household_id = @household_id AND deleted_at IS NULL;
+
+-- name: SuggestionRows :many
+-- SRS-TRX-014: every item of the household's live transactions since @since (180 days).
+SELECT i.name, t.category_id, i.subtotal, t.transaction_date, t.created_at
+FROM ledger.transaction_items i
+JOIN ledger.transactions t ON t.id = i.transaction_id AND t.household_id = i.household_id
+WHERE i.household_id = @household_id AND t.deleted_at IS NULL AND t.transaction_date >= @since
+ORDER BY t.transaction_date DESC, t.created_at DESC, i.position;

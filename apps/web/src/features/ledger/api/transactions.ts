@@ -93,3 +93,17 @@ export function useDeleteTransaction(householdId: string) {
     onSuccess: changed,
   });
 }
+
+export type ItemSuggestion = components['schemas']['ItemSuggestion'];
+
+/** AC-009-5 / SRS-TRX-014: frequent names and prices for the entry form. */
+export function useItemSuggestions(householdId: string, q: string, enabled = true) {
+  return useQuery({
+    queryKey: [...transactionKeys.all(householdId), 'suggestions', q.trim().toLowerCase()] as const,
+    queryFn: async () =>
+      unwrap(await api.GET('/households/{householdId}/item-suggestions', { params: { path: { householdId }, query: { q: q.trim() || undefined, limit: 5 } } })),
+    enabled,
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
+  });
+}

@@ -342,7 +342,9 @@
       },
       "undo": "Batalkan",
       "undone": "Dibatalkan. Transaksi dihapus.",
-      "undoFailed": "Gagal membatalkan. Hapus dari halaman Transaksi."
+      "undoFailed": "Gagal membatalkan. Hapus dari halaman Transaksi.",
+      "nameSuggestions": "Saran nama barang",
+      "priceSuggestions": "Saran harga"
     },
     "history": {
       "title": "Transaksi",
