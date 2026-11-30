@@ -42,3 +42,86 @@ VALUES (@id, @household_id, @category_id, 'expense', 'web', @description, @trans
 -- name: InsertItem :exec
 INSERT INTO ledger.transaction_items (id, transaction_id, household_id, position, name, quantity, unit, price_basis, unit_price, subtotal, created_at)
 VALUES (@id, @transaction_id, @household_id, @position, @name, (@quantity::text)::numeric, @unit, @price_basis, @unit_price, @subtotal, @created_at);
+
+-- Filters shared by the history queries (SRS-TRX-011): household, not deleted, optional
+-- inclusive date range, category, and a lower-case LIKE pattern on description or item name.
+
+-- name: ListTransactions :many
+SELECT t.id, t.household_id, t.category_id, t.transaction_date, t.description, t.notes, t.total_amount, t.version,
+       t.created_by, t.updated_by, t.created_at, t.updated_at
+FROM ledger.transactions t
+WHERE t.household_id = @household_id AND t.deleted_at IS NULL
+  AND (sqlc.narg('from_date')::date IS NULL OR t.transaction_date >= sqlc.narg('from_date')::date)
+  AND (sqlc.narg('to_date')::date IS NULL OR t.transaction_date <= sqlc.narg('to_date')::date)
+  AND (sqlc.narg('category_id')::uuid IS NULL OR t.category_id = sqlc.narg('category_id')::uuid)
+  AND (sqlc.narg('pattern')::text IS NULL OR lower(t.description) LIKE sqlc.narg('pattern')::text
+       OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE sqlc.narg('pattern')::text))
+ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC
+LIMIT @page_size OFFSET @page_offset;
+
+-- name: CountTransactions :one
+SELECT count(*) AS items, COALESCE(sum(t.total_amount), 0)::bigint AS total
+FROM ledger.transactions t
+WHERE t.household_id = @household_id AND t.deleted_at IS NULL
+  AND (sqlc.narg('from_date')::date IS NULL OR t.transaction_date >= sqlc.narg('from_date')::date)
+  AND (sqlc.narg('to_date')::date IS NULL OR t.transaction_date <= sqlc.narg('to_date')::date)
+  AND (sqlc.narg('category_id')::uuid IS NULL OR t.category_id = sqlc.narg('category_id')::uuid)
+  AND (sqlc.narg('pattern')::text IS NULL OR lower(t.description) LIKE sqlc.narg('pattern')::text
+       OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE sqlc.narg('pattern')::text));
+
+-- name: DayTotals :many
+SELECT t.transaction_date AS day, count(*) AS items, sum(t.total_amount)::bigint AS total
+FROM ledger.transactions t
+WHERE t.household_id = @household_id AND t.deleted_at IS NULL
+  AND (sqlc.narg('from_date')::date IS NULL OR t.transaction_date >= sqlc.narg('from_date')::date)
+  AND (sqlc.narg('to_date')::date IS NULL OR t.transaction_date <= sqlc.narg('to_date')::date)
+  AND (sqlc.narg('category_id')::uuid IS NULL OR t.category_id = sqlc.narg('category_id')::uuid)
+  AND (sqlc.narg('pattern')::text IS NULL OR lower(t.description) LIKE sqlc.narg('pattern')::text
+       OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE sqlc.narg('pattern')::text))
+  AND t.transaction_date = ANY(@days::date[])
+GROUP BY t.transaction_date;
+
+-- name: MonthTotals :many
+SELECT to_char(t.transaction_date, 'YYYY-MM')::text AS period, count(*) AS items, sum(t.total_amount)::bigint AS total
+FROM ledger.transactions t
+WHERE t.household_id = @household_id AND t.deleted_at IS NULL
+  AND (sqlc.narg('from_date')::date IS NULL OR t.transaction_date >= sqlc.narg('from_date')::date)
+  AND (sqlc.narg('to_date')::date IS NULL OR t.transaction_date <= sqlc.narg('to_date')::date)
+  AND (sqlc.narg('category_id')::uuid IS NULL OR t.category_id = sqlc.narg('category_id')::uuid)
+  AND (sqlc.narg('pattern')::text IS NULL OR lower(t.description) LIKE sqlc.narg('pattern')::text
+       OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE sqlc.narg('pattern')::text))
+  AND to_char(t.transaction_date, 'YYYY-MM') = ANY(@periods::text[])
+GROUP BY 1;
+
+-- name: ItemsOf :many
+SELECT id, transaction_id, position, name, quantity::text AS quantity, unit, price_basis, unit_price, subtotal
+FROM ledger.transaction_items
+WHERE household_id = @household_id AND transaction_id = ANY(@transaction_ids::uuid[])
+ORDER BY transaction_id, position;
+
+-- name: GetTransaction :one
+SELECT t.id, t.household_id, t.category_id, t.transaction_date, t.description, t.notes, t.total_amount, t.version,
+       t.created_by, t.updated_by, t.created_at, t.updated_at
+FROM ledger.transactions t
+WHERE t.id = @id AND t.household_id = @household_id AND t.deleted_at IS NULL;
+
+-- name: GetTransactionForUpdate :one
+SELECT t.id, t.household_id, t.category_id, t.transaction_date, t.description, t.notes, t.total_amount, t.version,
+       t.created_by, t.updated_by, t.created_at, t.updated_at
+FROM ledger.transactions t
+WHERE t.id = @id AND t.household_id = @household_id AND t.deleted_at IS NULL
+FOR UPDATE;
+
+-- name: UpdateTransaction :execrows
+-- SRS-TRX-007: only the version the client read is updated; version moves by one.
+UPDATE ledger.transactions
+SET category_id = @category_id, transaction_date = @transaction_date, description = @description, notes = @notes,
+    total_amount = @total_amount, item_count = @item_count, version = version + 1, updated_by = @updated_by, updated_at = @updated_at
+WHERE id = @id AND household_id = @household_id AND version = @version AND deleted_at IS NULL;
+
+-- name: DeleteItems :exec
+DELETE FROM ledger.transaction_items WHERE transaction_id = @transaction_id AND household_id = @household_id;
+
+-- name: SoftDeleteTransaction :exec
+UPDATE ledger.transactions SET deleted_at = @deleted_at, deleted_by = @deleted_by, updated_at = @deleted_at
+WHERE id = @id AND household_id = @household_id AND deleted_at IS NULL;

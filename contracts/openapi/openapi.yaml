@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.5.2
+  version: 1.6.0
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -627,6 +627,7 @@ paths:
       tags: [ledger]
       operationId: listTransactions
       summary: Transaction history with date, category and text filters
+      description: Any member. `from`/`to` are inclusive transaction dates; `from` after `to` is 422. Deleted transactions are never listed (SRS-TRX-009).
       parameters:
         - { name: from, in: query, schema: { type: string, format: date } }
         - { name: to, in: query, schema: { type: string, format: date } }
@@ -643,6 +644,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TransactionList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
     post:
@@ -704,11 +706,16 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Transaction' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
       tags: [ledger]
       operationId: updateTransaction
       summary: Update fields; `items`, when present, replaces all items. Requires current `version`.
+      description: |
+        The creator or an owner (SRS-TRX-010; others 403). A stale `version` is 409
+        `version_conflict` (SRS-TRX-007). Moving to an archived category is 409
+        `category_archived`; keeping an archived category is allowed (SRS-CAT-004).
       requestBody:
         required: true
         content:
@@ -720,6 +727,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Transaction' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -728,8 +736,10 @@ paths:
       tags: [ledger]
       operationId: deleteTransaction
       summary: Soft-delete a transaction
+      description: The creator or an owner. Sets `deleted_at` and `deleted_by` (SRS-TRX-009).
       responses:
         '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
@@ -1269,12 +1279,40 @@ components:
         avatar_url: { type: [string, 'null'] }
     TransactionList:
       type: object
-      required: [data, meta]
+      required: [data, meta, summary]
       properties:
         data:
           type: array
           items: { $ref: '#/components/schemas/Transaction' }
         meta: { $ref: '#/components/schemas/PageMeta' }
+        summary: { $ref: '#/components/schemas/TransactionListSummary' }
+    TransactionListSummary:
+      type: object
+      description: |
+        Totals computed by the server over all matching transactions, not only this page
+        (AC-013-1 day totals, AC-013-4 range total). `days` and `months` cover the dates and
+        months that appear on this page.
+      required: [total_amount, days, months]
+      properties:
+        total_amount: { $ref: '#/components/schemas/Money' }
+        days:
+          type: array
+          items:
+            type: object
+            required: [date, total_amount, count]
+            properties:
+              date: { type: string, format: date }
+              total_amount: { $ref: '#/components/schemas/Money' }
+              count: { type: integer }
+        months:
+          type: array
+          items:
+            type: object
+            required: [period, total_amount, count]
+            properties:
+              period: { $ref: '#/components/schemas/Period' }
+              total_amount: { $ref: '#/components/schemas/Money' }
+              count: { type: integer }
 
     # ── budgeting ──
     PutBudgetRequest:

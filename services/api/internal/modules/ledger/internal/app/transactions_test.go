@@ -6,14 +6,71 @@ import (
 	"time"
 
 	"lumbung/services/api/internal/kernel/actor"
+	"lumbung/services/api/internal/kernel/calendar"
 	"lumbung/services/api/internal/kernel/ids"
+	"lumbung/services/api/internal/kernel/money"
 	"lumbung/services/api/internal/modules/ledger/internal/domain"
 )
 
-type txs struct{ rows []domain.Transaction }
+type txs struct {
+	rows    []domain.Transaction
+	deleted map[ids.ID]bool
+}
 
 func (s *txs) Insert(_ context.Context, t domain.Transaction) error {
 	s.rows = append(s.rows, t)
+	return nil
+}
+func (s *txs) live(hid ids.ID) []domain.Transaction {
+	var out []domain.Transaction
+	for _, t := range s.rows {
+		if t.HouseholdID == hid && !s.deleted[t.ID] {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+func (s *txs) List(_ context.Context, hid ids.ID, _ domain.Filter) ([]domain.Transaction, error) {
+	return s.live(hid), nil
+}
+func (s *txs) Totals(_ context.Context, hid ids.ID, _ domain.Filter) (int, money.IDR, error) {
+	var sum money.IDR
+	for _, t := range s.live(hid) {
+		sum += t.Total
+	}
+	return len(s.live(hid)), sum, nil
+}
+func (s *txs) DayTotals(context.Context, ids.ID, domain.Filter, []calendar.Date) ([]GroupTotal, error) {
+	return []GroupTotal{{Key: "2026-11-30", Count: 1, Total: 1}}, nil
+}
+func (s *txs) MonthTotals(context.Context, ids.ID, domain.Filter, []string) ([]GroupTotal, error) {
+	return []GroupTotal{{Key: "2026-11", Count: 1, Total: 1}}, nil
+}
+func (s *txs) Get(_ context.Context, hid, id ids.ID) (domain.Transaction, error) {
+	for _, t := range s.live(hid) {
+		if t.ID == id {
+			return t, nil
+		}
+	}
+	return domain.Transaction{}, ErrNotFound
+}
+func (s *txs) ForUpdate(ctx context.Context, hid, id ids.ID) (domain.Transaction, error) {
+	return s.Get(ctx, hid, id)
+}
+func (s *txs) Update(_ context.Context, t domain.Transaction, expected int, _ bool) (bool, error) {
+	for i, x := range s.rows {
+		if x.ID == t.ID {
+			if x.Version != expected {
+				return false, nil
+			}
+			s.rows[i] = t
+			return true, nil
+		}
+	}
+	return false, nil
+}
+func (s *txs) SoftDelete(_ context.Context, _, id, _ ids.ID, _ time.Time) error {
+	s.deleted[id] = true
 	return nil
 }
 
@@ -27,7 +84,20 @@ func (d dir) Users(_ context.Context, userIDs []ids.ID) (map[ids.ID]UserInfo, er
 	return out, nil
 }
 
-type pub struct{ recorded []Recorded }
+type pub struct {
+	recorded []Recorded
+	changed  []Changed
+	deleted  []Recorded
+}
+
+func (p *pub) TransactionChanged(_ context.Context, e Changed) error {
+	p.changed = append(p.changed, e)
+	return nil
+}
+func (p *pub) TransactionDeleted(_ context.Context, e Recorded) error {
+	p.deleted = append(p.deleted, e)
+	return nil
+}
 
 func (p *pub) TransactionRecorded(_ context.Context, e Recorded) error {
 	p.recorded = append(p.recorded, e)
@@ -39,7 +109,7 @@ func i64(v int64) *int64 { return &v }
 func recordSetup(t *testing.T) (*Deps, *txs, *pub, actor.Actor, domain.Category) {
 	t.Helper()
 	d, s, owner, _ := setup()
-	tx, p := &txs{}, &pub{}
+	tx, p := &txs{deleted: map[ids.ID]bool{}}, &pub{}
 	d.Transactions, d.Events, d.Users = tx, p, dir{owner.UserID: {FullName: "Ani Lestari"}}
 	owner.Timezone, _ = time.LoadLocation("Asia/Jakarta")
 	if err := (SeedDefaults{d}).Execute(context.Background(), owner.HouseholdID); err != nil {
@@ -113,5 +183,89 @@ func TestRecordTransaction_Rules(t *testing.T) {
 	}
 	if len(tx.rows) != 1 {
 		t.Fatalf("stored %d; only the member's valid one", len(tx.rows))
+	}
+}
+
+func ip(v int) *int { return &v }
+
+// US-011 (AC-011-1..3), US-012 (AC-012-1, 012-3), SRS-TRX-007..010, SRS-CAT-004.
+func TestEditAndDelete(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	d, tx, p, owner, makan := recordSetup(t)
+	member := owner
+	member.UserID, member.Role = ids.New(), actor.RoleMember
+	other := member
+	other.UserID = ids.New()
+	d.Users = dir{owner.UserID: {FullName: "Ani"}, member.UserID: {FullName: "Budi"}, other.UserID: {FullName: "Cici"}}
+	mine, err := RecordTransaction{d}.Execute(ctx, member, RecordCmd{CategoryID: makan.ID.String(), Header: domain.HeaderInput{Date: "2026-11-29"},
+		Items: []domain.ItemInput{{Name: "Teh", Quantity: "1", LineTotal: i64(10000)}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := GetTransaction{d}.Execute(ctx, other, mine.ID)
+	if err != nil || got.CanModify || got.CreatedBy.FullName != "Budi" {
+		t.Fatalf("other member sees %+v, %v", got, err)
+	}
+	if _, err := (UpdateTransaction{d}).Execute(ctx, other, mine.ID, UpdateCmd{Version: ip(1), Date: sp("2026-11-28")}); codeOf(err) != "forbidden" {
+		t.Fatalf("other member edits: %v (AC-011-3)", err)
+	}
+	if err := (DeleteTransaction{d}).Execute(ctx, other, mine.ID); codeOf(err) != "forbidden" {
+		t.Fatalf("other member deletes: %v (AC-012-3)", err)
+	}
+	if _, err := (UpdateTransaction{d}).Execute(ctx, member, mine.ID, UpdateCmd{}); codeOf(err) != "validation_failed" {
+		t.Fatalf("no version: %v", err)
+	}
+
+	// AC-011-1: change the price; total recalculated, version moves, event carries old/new.
+	up, err := UpdateTransaction{d}.Execute(ctx, member, mine.ID, UpdateCmd{Version: ip(1), ItemsSet: true,
+		Items: []domain.ItemInput{{Name: "Teh", Quantity: "2", UnitPrice: i64(6000)}}, DescriptionSet: true, Description: sp(" Teh sore ")})
+	if err != nil || up.Total != 12000 || up.Version != 2 || *up.Description != "Teh sore" || len(p.changed) != 1 || p.changed[0].OldTotal != 10000 || p.changed[0].NewTotal != 12000 {
+		t.Fatalf("update = %+v, %v, events %+v", up, err, p.changed)
+	}
+	// AC-011-2: a stale version.
+	if _, err := (UpdateTransaction{d}).Execute(ctx, owner, mine.ID, UpdateCmd{Version: ip(1), Date: sp("2026-11-28")}); codeOf(err) != "version_conflict" {
+		t.Fatalf("stale: %v", err)
+	}
+	// An owner may edit anyone's; keeping an archived category is fine, moving to one is not.
+	if err := (ArchiveCategory{d}).Execute(ctx, owner, makan.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (UpdateTransaction{d}).Execute(ctx, owner, mine.ID, UpdateCmd{Version: ip(2), Date: sp("2026-11-28"), CategoryID: sp(makan.ID.String())}); err != nil {
+		t.Fatalf("keep archived category: %v", err)
+	}
+	other2, _ := CreateCategory{d}.Execute(ctx, owner, CategoryInput{Name: sp("Arisan")})
+	_ = ArchiveCategory{d}.Execute(ctx, owner, other2.ID)
+	if _, err := (UpdateTransaction{d}).Execute(ctx, owner, mine.ID, UpdateCmd{Version: ip(3), CategoryID: sp(other2.ID.String())}); codeOf(err) != "category_archived" {
+		t.Fatalf("move to archived: %v", err)
+	}
+	if _, err := (UpdateTransaction{d}).Execute(ctx, owner, mine.ID, UpdateCmd{Version: ip(3), Date: sp("2026-12-01")}); codeOf(err) != "validation_failed" {
+		t.Fatalf("future date: %v", err)
+	}
+
+	page, err := ListTransactions{d}.Execute(ctx, other, domain.FilterInput{})
+	if err != nil || page.TotalItems != 1 || page.Total != 12000 || len(page.Items) != 1 || len(page.Days) != 1 || len(page.Months) != 1 {
+		t.Fatalf("page = %+v, %v", page, err)
+	}
+
+	// AC-012-1: the owner deletes it; it is gone everywhere, the event carries the amount.
+	if err := (DeleteTransaction{d}).Execute(ctx, owner, mine.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (GetTransaction{d}).Execute(ctx, member, mine.ID); codeOf(err) != "not_found" {
+		t.Fatalf("after delete: %v", err)
+	}
+	if err := (DeleteTransaction{d}).Execute(ctx, owner, mine.ID); codeOf(err) != "not_found" {
+		t.Fatalf("delete twice: %v", err)
+	}
+	if len(p.deleted) != 1 || p.deleted[0].Total != 12000 || !tx.deleted[mine.ID] {
+		t.Fatalf("deleted events %+v", p.deleted)
+	}
+	if page, _ := (ListTransactions{d}).Execute(ctx, owner, domain.FilterInput{}); page.TotalItems != 0 || len(page.Items) != 0 {
+		t.Fatalf("list after delete = %+v", page)
+	}
+	if _, err := (ListTransactions{d}).Execute(ctx, owner, domain.FilterInput{Page: "0"}); codeOf(err) != "validation_failed" {
+		t.Fatalf("bad filter: %v", err)
 	}
 }

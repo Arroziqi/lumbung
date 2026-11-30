@@ -36,6 +36,28 @@ type CategoryRepo interface {
 type TransactionRepo interface {
 	// Insert stores the header and its items (one database transaction, SRS-TRX-006).
 	Insert(ctx context.Context, t domain.Transaction) error
+	// List returns one page of the history, newest first, with items (SRS-TRX-011).
+	List(ctx context.Context, householdID ids.ID, f domain.Filter) ([]domain.Transaction, error)
+	// Totals counts and sums all transactions matching f.
+	Totals(ctx context.Context, householdID ids.ID, f domain.Filter) (count int, total money.IDR, err error)
+	// DayTotals and MonthTotals group the matching transactions of the given days/periods.
+	DayTotals(ctx context.Context, householdID ids.ID, f domain.Filter, days []calendar.Date) ([]GroupTotal, error)
+	MonthTotals(ctx context.Context, householdID ids.ID, f domain.Filter, periods []string) ([]GroupTotal, error)
+	// Get returns one transaction that is not deleted, with items, or ErrNotFound.
+	Get(ctx context.Context, householdID, id ids.ID) (domain.Transaction, error)
+	// ForUpdate locks one transaction that is not deleted, with items, or ErrNotFound.
+	ForUpdate(ctx context.Context, householdID, id ids.ID) (domain.Transaction, error)
+	// Update saves t if its stored version is still expectedVersion (false otherwise).
+	// When replaceItems is set, the items are rewritten (SRS-TRX-008).
+	Update(ctx context.Context, t domain.Transaction, expectedVersion int, replaceItems bool) (bool, error)
+	SoftDelete(ctx context.Context, householdID, id, by ids.ID, at time.Time) error
+}
+
+// GroupTotal is a count and sum for one day ("YYYY-MM-DD") or month ("YYYY-MM").
+type GroupTotal struct {
+	Key   string
+	Count int
+	Total money.IDR
 }
 
 // UserInfo is what members see of a transaction's author (identity.UserDirectory).
@@ -59,6 +81,16 @@ type Recorded struct {
 // Publisher publishes ledger events; delivered after commit (SRS-TRX-013).
 type Publisher interface {
 	TransactionRecorded(ctx context.Context, e Recorded) error
+	TransactionChanged(ctx context.Context, e Changed) error
+	TransactionDeleted(ctx context.Context, e Recorded) error
+}
+
+// Changed is what subscribers of TransactionChanged need (SRS-TRX-013): budgeting
+// reconciles both the old and the new date (SRS-BUD-007).
+type Changed struct {
+	HouseholdID, TransactionID, Actor ids.ID
+	OldDate, NewDate                  calendar.Date
+	OldTotal, NewTotal                money.IDR
 }
 
 // UnitOfWork runs fn in one database transaction (joining an outer one if present).

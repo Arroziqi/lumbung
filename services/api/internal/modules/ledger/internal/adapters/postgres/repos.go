@@ -6,13 +6,17 @@ package postgres
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"lumbung/services/api/internal/kernel/calendar"
 	"lumbung/services/api/internal/kernel/ids"
+	"lumbung/services/api/internal/kernel/money"
+	"lumbung/services/api/internal/kernel/quantity"
 	"lumbung/services/api/internal/modules/ledger/internal/adapters/postgres/sqlc"
 	"lumbung/services/api/internal/modules/ledger/internal/app"
 	"lumbung/services/api/internal/modules/ledger/internal/domain"
@@ -160,4 +164,202 @@ func (r *Transactions) Insert(ctx context.Context, t domain.Transaction) error {
 		}
 	}
 	return nil
+}
+
+func date(d calendar.Date) pgtype.Date { return pgtype.Date{Time: d.Time(), Valid: true} }
+
+func dateOf(d pgtype.Date) calendar.Date {
+	return calendar.NewDate(d.Time.Year(), d.Time.Month(), d.Time.Day())
+}
+
+func filterArgs(f domain.Filter) (from, to pgtype.Date, cat pgtype.UUID, pattern pgtype.Text) {
+	if f.From != nil {
+		from = date(*f.From)
+	}
+	if f.To != nil {
+		to = date(*f.To)
+	}
+	if f.CategoryID != nil {
+		cat = pgtype.UUID{Bytes: *f.CategoryID, Valid: true}
+	}
+	return from, to, cat, text(f.Pattern)
+}
+
+// header has the field names and order of the sqlc rows of ListTransactions,
+// GetTransaction and GetTransactionForUpdate, so they convert to it directly.
+type header struct {
+	ID              ids.ID
+	HouseholdID     ids.ID
+	CategoryID      ids.ID
+	TransactionDate pgtype.Date
+	Description     pgtype.Text
+	Notes           pgtype.Text
+	TotalAmount     int64
+	Version         int32
+	CreatedBy       ids.ID
+	UpdatedBy       ids.ID
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+}
+
+func (h header) transaction() domain.Transaction {
+	return domain.Transaction{
+		ID: h.ID, HouseholdID: h.HouseholdID, CategoryID: h.CategoryID, Date: dateOf(h.TransactionDate),
+		Description: textPtr(h.Description), Notes: textPtr(h.Notes), Total: money.IDR(h.TotalAmount), Version: int(h.Version),
+		CreatedBy: h.CreatedBy, UpdatedBy: h.UpdatedBy, CreatedAt: h.CreatedAt.Time.UTC(), UpdatedAt: h.UpdatedAt.Time.UTC(),
+	}
+}
+
+// withItems loads the items of ts (one query) in position order.
+func (r *Transactions) withItems(ctx context.Context, householdID ids.ID, ts []domain.Transaction) ([]domain.Transaction, error) {
+	if len(ts) == 0 {
+		return ts, nil
+	}
+	idx := make(map[ids.ID]int, len(ts))
+	txIDs := make([]ids.ID, 0, len(ts))
+	for i, t := range ts {
+		idx[t.ID] = i
+		txIDs = append(txIDs, t.ID)
+	}
+	rows, err := r.q(ctx).ItemsOf(ctx, sqlc.ItemsOfParams{HouseholdID: householdID, TransactionIds: txIDs})
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range rows {
+		q, err := quantity.Parse(trimZeros(x.Quantity))
+		if err != nil {
+			return nil, err
+		}
+		i := idx[x.TransactionID]
+		ts[i].Items = append(ts[i].Items, domain.Item{
+			ID: x.ID, Position: int(x.Position), Name: x.Name, Quantity: q, Unit: x.Unit, PriceBasis: x.PriceBasis,
+			UnitPrice: money.IDR(x.UnitPrice), Subtotal: money.IDR(x.Subtotal),
+		})
+	}
+	return ts, nil
+}
+
+// trimZeros turns NUMERIC text such as "0.500" into "0.5" for quantity.Parse.
+func trimZeros(s string) string {
+	if !strings.Contains(s, ".") {
+		return s
+	}
+	s = strings.TrimRight(s, "0")
+	return strings.TrimSuffix(s, ".")
+}
+
+// List returns one page, newest first (uses ix_transactions_household_date).
+func (r *Transactions) List(ctx context.Context, householdID ids.ID, f domain.Filter) ([]domain.Transaction, error) {
+	from, to, cat, pattern := filterArgs(f)
+	rows, err := r.q(ctx).ListTransactions(ctx, sqlc.ListTransactionsParams{
+		HouseholdID: householdID, FromDate: from, ToDate: to, CategoryID: cat, Pattern: pattern,
+		PageSize: int32(f.PageSize), PageOffset: int32((f.Page - 1) * f.PageSize), //nolint:gosec // validated: size ≤ 100, page ≤ 1e6
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Transaction, 0, len(rows))
+	for _, x := range rows {
+		out = append(out, header(x).transaction())
+	}
+	return r.withItems(ctx, householdID, out)
+}
+
+// Totals counts and sums all matching transactions.
+func (r *Transactions) Totals(ctx context.Context, householdID ids.ID, f domain.Filter) (int, money.IDR, error) {
+	from, to, cat, pattern := filterArgs(f)
+	x, err := r.q(ctx).CountTransactions(ctx, sqlc.CountTransactionsParams{HouseholdID: householdID, FromDate: from, ToDate: to, CategoryID: cat, Pattern: pattern})
+	return int(x.Items), money.IDR(x.Total), err
+}
+
+// DayTotals groups the matching transactions of days by date.
+func (r *Transactions) DayTotals(ctx context.Context, householdID ids.ID, f domain.Filter, days []calendar.Date) ([]app.GroupTotal, error) {
+	from, to, cat, pattern := filterArgs(f)
+	ds := make([]pgtype.Date, 0, len(days))
+	for _, d := range days {
+		ds = append(ds, date(d))
+	}
+	rows, err := r.q(ctx).DayTotals(ctx, sqlc.DayTotalsParams{HouseholdID: householdID, FromDate: from, ToDate: to, CategoryID: cat, Pattern: pattern, Days: ds})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]app.GroupTotal, 0, len(rows))
+	for _, x := range rows {
+		out = append(out, app.GroupTotal{Key: dateOf(x.Day).String(), Count: int(x.Items), Total: money.IDR(x.Total)})
+	}
+	return out, nil
+}
+
+// MonthTotals groups the matching transactions of periods by month.
+func (r *Transactions) MonthTotals(ctx context.Context, householdID ids.ID, f domain.Filter, periods []string) ([]app.GroupTotal, error) {
+	from, to, cat, pattern := filterArgs(f)
+	rows, err := r.q(ctx).MonthTotals(ctx, sqlc.MonthTotalsParams{HouseholdID: householdID, FromDate: from, ToDate: to, CategoryID: cat, Pattern: pattern, Periods: periods})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]app.GroupTotal, 0, len(rows))
+	for _, x := range rows {
+		out = append(out, app.GroupTotal{Key: x.Period, Count: int(x.Items), Total: money.IDR(x.Total)})
+	}
+	return out, nil
+}
+
+func (r *Transactions) one(ctx context.Context, householdID ids.ID, h header, err error) (domain.Transaction, error) {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Transaction{}, app.ErrNotFound
+	}
+	if err != nil {
+		return domain.Transaction{}, err
+	}
+	ts, err := r.withItems(ctx, householdID, []domain.Transaction{h.transaction()})
+	if err != nil {
+		return domain.Transaction{}, err
+	}
+	return ts[0], nil
+}
+
+// Get returns one transaction that is not deleted.
+func (r *Transactions) Get(ctx context.Context, householdID, id ids.ID) (domain.Transaction, error) {
+	x, err := r.q(ctx).GetTransaction(ctx, sqlc.GetTransactionParams{ID: id, HouseholdID: householdID})
+	return r.one(ctx, householdID, header(x), err)
+}
+
+// ForUpdate locks one transaction that is not deleted.
+func (r *Transactions) ForUpdate(ctx context.Context, householdID, id ids.ID) (domain.Transaction, error) {
+	x, err := r.q(ctx).GetTransactionForUpdate(ctx, sqlc.GetTransactionForUpdateParams{ID: id, HouseholdID: householdID})
+	return r.one(ctx, householdID, header(x), err)
+}
+
+// Update saves the header if the version still matches, and rewrites items when asked.
+func (r *Transactions) Update(ctx context.Context, t domain.Transaction, expectedVersion int, replaceItems bool) (bool, error) {
+	q := r.q(ctx)
+	n, err := q.UpdateTransaction(ctx, sqlc.UpdateTransactionParams{
+		ID: t.ID, HouseholdID: t.HouseholdID, CategoryID: t.CategoryID, TransactionDate: date(t.Date),
+		Description: text(t.Description), Notes: text(t.Notes), TotalAmount: t.Total.Int64(), ItemCount: int16(len(t.Items)), //nolint:gosec // 1–100 items
+		UpdatedBy: t.UpdatedBy, UpdatedAt: ts(t.UpdatedAt), Version: int32(expectedVersion), //nolint:gosec // versions stay small
+	})
+	if err != nil || n == 0 {
+		return false, err
+	}
+	if !replaceItems {
+		return true, nil
+	}
+	if err := q.DeleteItems(ctx, sqlc.DeleteItemsParams{TransactionID: t.ID, HouseholdID: t.HouseholdID}); err != nil {
+		return false, err
+	}
+	for _, it := range t.Items {
+		if err := q.InsertItem(ctx, sqlc.InsertItemParams{
+			ID: it.ID, TransactionID: t.ID, HouseholdID: t.HouseholdID, Position: int16(it.Position), Name: it.Name, //nolint:gosec // position ≤ 100
+			Quantity: it.Quantity.String(), Unit: it.Unit, PriceBasis: it.PriceBasis, UnitPrice: it.UnitPrice.Int64(),
+			Subtotal: it.Subtotal.Int64(), CreatedAt: ts(t.UpdatedAt),
+		}); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// SoftDelete sets deleted_at and deleted_by (SRS-TRX-009).
+func (r *Transactions) SoftDelete(ctx context.Context, householdID, id, by ids.ID, at time.Time) error {
+	return r.q(ctx).SoftDeleteTransaction(ctx, sqlc.SoftDeleteTransactionParams{ID: id, HouseholdID: householdID, DeletedAt: ts(at), DeletedBy: pgtype.UUID{Bytes: by, Valid: true}})
 }

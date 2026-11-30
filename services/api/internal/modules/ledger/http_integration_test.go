@@ -65,7 +65,11 @@ func newEnv(t *testing.T) *env {
 		e.mu.Unlock()
 		return nil
 	})
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	logOut := io.Discard
+	if os.Getenv("TEST_LOG") != "" { // TEST_LOG=1 shows server logs, e.g. the cause of a 500
+		logOut = os.Stderr
+	}
+	log := slog.New(slog.NewTextHandler(logOut, nil))
 	e.h = httptest.NewServer(httpserver.NewRouter(log, 10*time.Second, pool, func(r chi.Router) {
 		house.Routes(r)
 		led.Routes(r)
@@ -101,6 +105,22 @@ func (e *env) do(method, path, bearer string, body any) *httptest.ResponseRecord
 	e.h.Config.Handler.ServeHTTP(rec, req)
 	contracttest.Check(e.t, req, raw, rec)
 	return rec
+}
+
+// send posts without a contract check and asserts the status (want 0 = any); used for
+// bulk setup and concurrent calls.
+func (e *env) send(t *testing.T, method, path, bearer string, body any, want int) int {
+	t.Helper()
+	raw, _ := json.Marshal(body)
+	req := httptest.NewRequest(method, "/api/v1"+path, bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+bearer)
+	rec := httptest.NewRecorder()
+	e.h.Config.Handler.ServeHTTP(rec, req)
+	if want != 0 && rec.Code != want {
+		t.Errorf("%s %s = %d; want %d: %s", method, path, rec.Code, want, rec.Body.String())
+	}
+	return rec.Code
 }
 
 func status(t *testing.T, rec *httptest.ResponseRecorder, want int, code string) {
@@ -216,6 +236,7 @@ func TestLedger_AuthorizationMatrix(t *testing.T) {
 	e, base := w.e, "/households/"+w.hid+"/categories"
 	first := decode[struct{ Data []category }](t, e.do("GET", base, w.ownerTok, nil)).Data[0].ID
 	unknown := ids.New().String()
+	ownerTx := decode[struct{ ID string }](t, e.do("POST", "/households/"+w.hid+"/transactions", w.ownerTok, quick(first, today()))).ID
 	tests := []struct {
 		who, token, method, path string
 		body                     any
@@ -242,6 +263,20 @@ func TestLedger_AuthorizationMatrix(t *testing.T) {
 		{"member records (SRS §4)", w.memberTok, "POST", "/households/" + w.hid + "/transactions", quick(first, today()), 201, ""},
 		{"non-member records", w.xTok, "POST", "/households/" + w.hid + "/transactions", quick(first, today()), 404, "not_found"},
 		{"anonymous records", "", "POST", "/households/" + w.hid + "/transactions", quick(first, today()), 401, "unauthenticated"},
+		{"member lists transactions", w.memberTok, "GET", "/households/" + w.hid + "/transactions", nil, 200, ""},
+		{"non-member lists transactions", w.xTok, "GET", "/households/" + w.hid + "/transactions", nil, 404, "not_found"},
+		{"anonymous lists transactions", "", "GET", "/households/" + w.hid + "/transactions", nil, 401, "unauthenticated"},
+		{"member reads owner's", w.memberTok, "GET", "/households/" + w.hid + "/transactions/" + ownerTx, nil, 200, ""},
+		{"member edits owner's (AC-011-3)", w.memberTok, "PATCH", "/households/" + w.hid + "/transactions/" + ownerTx, map[string]any{"version": 1, "notes": "x"}, 403, "forbidden"},
+		{"member deletes owner's (AC-012-3)", w.memberTok, "DELETE", "/households/" + w.hid + "/transactions/" + ownerTx, nil, 403, "forbidden"},
+		{"non-member reads", w.xTok, "GET", "/households/" + w.hid + "/transactions/" + ownerTx, nil, 404, "not_found"},
+		{"non-member edits", w.xTok, "PATCH", "/households/" + w.hid + "/transactions/" + ownerTx, map[string]any{"version": 1}, 404, "not_found"},
+		{"non-member deletes", w.xTok, "DELETE", "/households/" + w.hid + "/transactions/" + ownerTx, nil, 404, "not_found"},
+		{"anonymous reads", "", "GET", "/households/" + w.hid + "/transactions/" + ownerTx, nil, 401, "unauthenticated"},
+		{"anonymous edits", "", "PATCH", "/households/" + w.hid + "/transactions/" + ownerTx, map[string]any{"version": 1}, 401, "unauthenticated"},
+		{"anonymous deletes", "", "DELETE", "/households/" + w.hid + "/transactions/" + ownerTx, nil, 401, "unauthenticated"},
+		{"unknown transaction", w.ownerTok, "GET", "/households/" + w.hid + "/transactions/" + unknown, nil, 404, "not_found"},
+		{"malformed transaction id", w.ownerTok, "GET", "/households/" + w.hid + "/transactions/abc", nil, 404, "not_found"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.who, func(t *testing.T) { status(t, e.do(tt.method, tt.path, tt.token, tt.body), tt.want, tt.code) })
@@ -366,6 +401,184 @@ func TestLedger_RecordTransaction(t *testing.T) {
 	}
 }
 
+type page struct {
+	Data []transaction
+	Meta struct {
+		Page       int `json:"page"`
+		PageSize   int `json:"page_size"`
+		TotalItems int `json:"total_items"`
+		TotalPages int `json:"total_pages"`
+	}
+	Summary struct {
+		TotalAmount int64 `json:"total_amount"`
+		Days        []struct {
+			Date        string
+			TotalAmount int64 `json:"total_amount"`
+			Count       int
+		}
+		Months []struct {
+			Period      string
+			TotalAmount int64 `json:"total_amount"`
+			Count       int
+		}
+	}
+}
+
+func entry(categoryID, date, name string, amount int, desc string) map[string]any {
+	b := map[string]any{"category_id": categoryID, "transaction_date": date, "items": []any{map[string]any{"name": name, "quantity": "1", "line_total": amount}}}
+	if desc != "" {
+		b["description"] = desc
+	}
+	return b
+}
+
+// US-013 (AC-013-1..4), SRS-TRX-011: paging, filters, search, server totals.
+func TestLedger_History(t *testing.T) {
+	w := newWorld(t)
+	e, base := w.e, "/households/"+w.hid+"/transactions"
+	cats := decode[struct{ Data []category }](t, e.do("GET", "/households/"+w.hid+"/categories", w.ownerTok, nil)).Data
+	makan, dapur := cats[0].ID, cats[1].ID
+	// 45 transactions: 28 Oct .. 11 Dec 2026 is too far in the future, so use 2025 dates:
+	// one per day from 2025-10-20, alternating categories; amounts 1000 × (n+1).
+	start := time.Date(2025, 10, 20, 0, 0, 0, 0, time.UTC)
+	var all int64
+	for n := 0; n < 45; n++ {
+		cat := makan
+		if n%2 == 1 {
+			cat = dapur
+		}
+		amount := 1000 * (n + 1)
+		all += int64(amount)
+		name := "Teh"
+		if n == 10 {
+			name = "Minyak goreng"
+		}
+		desc := ""
+		if n == 20 {
+			desc = "Belanja MINYAK curah"
+		}
+		e.send(t, "POST", base, w.memberTok, entry(cat, start.AddDate(0, 0, n).Format(time.DateOnly), name, amount, desc), 201)
+	}
+	// Two on the same day, to see day grouping.
+	e.send(t, "POST", base, w.ownerTok, entry(makan, "2025-12-03", "Kopi", 500, ""), 201)
+	all += 500
+
+	p := decode[page](t, e.do("GET", base, w.memberTok, nil)) // AC-013-1
+	if len(p.Data) != 20 || p.Meta.TotalItems != 46 || p.Meta.TotalPages != 3 || p.Summary.TotalAmount != all {
+		t.Fatalf("first page: %d items, meta %+v, total %d", len(p.Data), p.Meta, p.Summary.TotalAmount)
+	}
+	if p.Data[0].TransactionDate != "2025-12-03" || p.Data[0].Items[0].Name != "Kopi" || p.Data[1].TransactionDate != "2025-12-03" {
+		t.Fatalf("newest first, then created_at: %s %s", p.Data[0].TransactionDate, p.Data[1].TransactionDate)
+	}
+	if p.Summary.Days[0].Date != "2025-12-03" || p.Summary.Days[0].Count != 2 || p.Summary.Days[0].TotalAmount != 45000+500 {
+		t.Fatalf("day totals: %+v", p.Summary.Days[0])
+	}
+	if len(p.Summary.Months) != 1 || p.Summary.Months[0].Period != "2025-11" && p.Summary.Months[0].Period != "2025-12" {
+		t.Logf("months on page 1: %+v", p.Summary.Months)
+	}
+	p3 := decode[page](t, e.do("GET", base+"?page=3", w.memberTok, nil))
+	if len(p3.Data) != 6 || p3.Data[5].TransactionDate != "2025-10-20" {
+		t.Fatalf("last page: %d, last %s", len(p3.Data), p3.Data[len(p3.Data)-1].TransactionDate)
+	}
+
+	// AC-013-2: Nov 2025 + Belanja Dapur.
+	nov := decode[page](t, e.do("GET", base+"?from=2025-11-01&to=2025-11-30&category_id="+dapur+"&page_size=100", w.memberTok, nil))
+	var novSum int64
+	for _, x := range nov.Data {
+		if x.Category.ID != dapur || x.TransactionDate < "2025-11-01" || x.TransactionDate > "2025-11-30" {
+			t.Fatalf("out of filter: %+v", x)
+		}
+		novSum += x.TotalAmount
+	}
+	if nov.Meta.TotalItems != 15 || nov.Summary.TotalAmount != novSum || len(nov.Summary.Months) != 1 || nov.Summary.Months[0].Count != 15 {
+		t.Fatalf("Nov dapur: %d items, total %d vs %d, months %+v", nov.Meta.TotalItems, nov.Summary.TotalAmount, novSum, nov.Summary.Months)
+	}
+
+	// AC-013-3: search item name and description, case-insensitive; wildcards are literal.
+	found := decode[page](t, e.do("GET", base+"?q=minyak", w.memberTok, nil))
+	if found.Meta.TotalItems != 2 {
+		t.Fatalf("q=minyak found %d", found.Meta.TotalItems)
+	}
+	if none := decode[page](t, e.do("GET", base+"?q=%25", w.memberTok, nil)); none.Meta.TotalItems != 0 || len(none.Summary.Days) != 0 {
+		t.Fatalf("q=%% must match a literal percent sign only: %d", none.Meta.TotalItems)
+	}
+
+	// AC-013-4: 28 Oct – 3 Nov across two months, grouped by month then day, range total.
+	r := decode[page](t, e.do("GET", base+"?from=2025-10-28&to=2025-11-03", w.memberTok, nil))
+	if r.Meta.TotalItems != 7 || len(r.Summary.Months) != 2 || r.Summary.Months[0].Period != "2025-11" || r.Summary.Months[0].Count != 3 || r.Summary.Months[1].Count != 4 || len(r.Summary.Days) != 7 {
+		t.Fatalf("range: %d items, months %+v, days %d", r.Meta.TotalItems, r.Summary.Months, len(r.Summary.Days))
+	}
+	var rSum int64
+	for _, x := range r.Data {
+		rSum += x.TotalAmount
+	}
+	if r.Summary.TotalAmount != rSum {
+		t.Fatalf("range total %d vs %d", r.Summary.TotalAmount, rSum)
+	}
+
+	status(t, e.do("GET", base+"?from=2025-11-04&to=2025-11-03", w.memberTok, nil), 422, "validation_failed")
+	status(t, e.do("GET", base+"?page_size=101", w.memberTok, nil), 422, "validation_failed")
+	if empty := decode[page](t, e.do("GET", base+"?from=2000-01-01&to=2000-01-02", w.memberTok, nil)); len(empty.Data) != 0 || empty.Meta.TotalPages != 0 {
+		t.Fatalf("empty = %+v", empty.Meta)
+	}
+}
+
+// US-011, US-012: get, edit with optimistic concurrency, delete; SRS-TRX-007..010.
+func TestLedger_EditDelete(t *testing.T) {
+	w := newWorld(t)
+	e, base := w.e, "/households/"+w.hid+"/transactions"
+	cats := decode[struct{ Data []category }](t, e.do("GET", "/households/"+w.hid+"/categories", w.ownerTok, nil)).Data
+	created := decode[transaction](t, e.do("POST", base, w.memberTok, entry(cats[0].ID, today(), "Teh", 10000, "")))
+	path := base + "/" + created.ID
+
+	got := e.do("GET", path, w.ownerTok, nil)
+	status(t, got, 200, "")
+	if g := decode[transaction](t, got); g.ID != created.ID || !g.CanModify || g.Version != 1 {
+		t.Fatalf("get = %+v", g)
+	}
+	// AC-011-1: the creator changes the price; total recalculated; version 2.
+	upd := e.do("PATCH", path, w.memberTok, map[string]any{"version": 1, "items": []any{map[string]any{"name": "Teh", "quantity": "2", "unit_price": 6000}}, "description": "Teh sore"})
+	status(t, upd, 200, "")
+	if u := decode[transaction](t, upd); u.TotalAmount != 12000 || u.Version != 2 || len(u.Items) != 1 || u.Items[0].PriceBasis != "unit" {
+		t.Fatalf("updated = %+v", u)
+	}
+	status(t, e.do("PATCH", path, w.ownerTok, map[string]any{"version": 1, "description": "x"}), 409, "version_conflict") // AC-011-2
+	status(t, e.do("PATCH", path, w.ownerTok, map[string]any{"description": "x"}), 422, "validation_failed")
+	status(t, e.do("PATCH", path, w.ownerTok, map[string]any{"version": 2, "items": []any{}}), 422, "validation_failed")
+
+	// Two owners' edits race on version 2: exactly one wins.
+	var wg sync.WaitGroup
+	codes := make([]int, 2)
+	for i, tok := range []string{w.ownerTok, w.memberTok} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			codes[i] = e.send(t, "PATCH", path, tok, map[string]any{"version": 2, "notes": "balapan"}, 0)
+		}()
+	}
+	wg.Wait()
+	if (codes[0] != 200 || codes[1] != 409) && (codes[0] != 409 || codes[1] != 200) {
+		t.Fatalf("concurrent edits = %v; want one 200 and one 409", codes)
+	}
+	var items int
+	var total int64
+	if err := e.pool.QueryRow(context.Background(), `SELECT t.total_amount, (SELECT count(*) FROM ledger.transaction_items i WHERE i.transaction_id = t.id) FROM ledger.transactions t WHERE t.id = $1`, created.ID).Scan(&total, &items); err != nil || total != 12000 || items != 1 {
+		t.Fatalf("after edits: total %d items %d, %v", total, items, err)
+	}
+
+	// AC-012-1, AC-012-2: delete; row kept with deleted_at/deleted_by; gone from reads.
+	status(t, e.do("DELETE", path, w.ownerTok, nil), 204, "")
+	status(t, e.do("GET", path, w.ownerTok, nil), 404, "not_found")
+	status(t, e.do("DELETE", path, w.ownerTok, nil), 404, "not_found")
+	var deletedBy *string
+	if err := e.pool.QueryRow(context.Background(), `SELECT deleted_by::text FROM ledger.transactions WHERE id = $1 AND deleted_at IS NOT NULL`, created.ID).Scan(&deletedBy); err != nil || deletedBy == nil {
+		t.Fatalf("soft delete: %v, %v", deletedBy, err)
+	}
+	if p := decode[page](t, e.do("GET", base, w.ownerTok, nil)); p.Meta.TotalItems != 0 {
+		t.Fatalf("deleted still listed: %d", p.Meta.TotalItems)
+	}
+}
+
 func TestLedger_ContractCoverage(t *testing.T) {
 	if os.Getenv("TEST_DATABASE_URL") == "" {
 		t.Skip("TEST_DATABASE_URL not set; the subtests that cover the operations skip too")
@@ -374,7 +587,10 @@ func TestLedger_ContractCoverage(t *testing.T) {
 	t.Run("categories", TestLedger_Categories)
 	t.Run("matrix", TestLedger_AuthorizationMatrix)
 	t.Run("record", TestLedger_RecordTransaction)
-	for _, op := range []string{"listCategories", "createCategory", "updateCategory", "archiveCategory", "recordTransaction"} {
+	t.Run("history", TestLedger_History)
+	t.Run("edit", TestLedger_EditDelete)
+	for _, op := range []string{"listCategories", "createCategory", "updateCategory", "archiveCategory", "recordTransaction",
+		"listTransactions", "getTransaction", "updateTransaction", "deleteTransaction"} {
 		if !contracttest.Covered(op) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}
