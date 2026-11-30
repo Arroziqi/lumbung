@@ -2,9 +2,9 @@
 id: SRS-MVP1
 title: Software Requirements Specification — MVP 1
 status: Accepted
-version: 1.4.0
+version: 1.5.0
 owner: Tech Lead
-last_updated: 2026-11-27
+last_updated: 2026-11-30
 related: [PRD-MVP1, US-MVP1, DOMAIN-MODEL, BUDGET-ENGINE, API-CONTRACT]
 ---
 
@@ -77,6 +77,8 @@ Priority: Must / Should / Could. "Source" links to PRD functional requirement.
 | SRS-HH-012 | A preview endpoint MUST show household name and inviter name for a valid token, without joining. | Should | FR-03 |
 | SRS-HH-013 | Every household-scoped endpoint MUST verify active membership of the caller and return 404 `not_found` (not 403) for households the caller is not a member of. | Must | NFR-03 |
 | SRS-HH-014 | Owners MUST be able to update household name and timezone. Timezone change applies to future calculations; frozen targets are not recomputed. | Must | FR-02 |
+| SRS-HH-015 | A household MUST NOT have more than 20 pending, unexpired invitations (both kinds); creating another MUST fail with 409 `invitation_limit` (OQ-10). | Must | FR-03 |
+| SRS-HH-016 | Resend MUST issue a new token (the old one stops working), set the expiry to 72 h from now, and re-send the email for the `email` kind; it MUST be limited to 3 per hour per invitation (429 `rate_limited`, OQ-10). | Must | FR-03 |
 
 ### 2.3 Ledger (module: ledger)
 
@@ -295,7 +297,7 @@ Summary — normative sources: PRD §5 (NFR), constitution §6,
 | --- | --- | -------------- | ------- |
 | FR-01 | SRS-AUTH-001..012, SRS-PRF-001..004, SRS-NTF-003 | — | US-001, US-002, US-022, US-023 |
 | FR-02 | SRS-HH-001..005, 013, 014 | BR-001, BR-013 | US-003, US-007, US-008 |
-| FR-03 | SRS-HH-006..012, SRS-NTF-001..002 | BR-012 | US-004, US-005, US-006 |
+| FR-03 | SRS-HH-006..012, 015, 016, SRS-NTF-001..002 | BR-012 | US-004, US-005, US-006 |
 | FR-04 | SRS-RPT-001, 008 | BR-004, BR-005 | US-018 |
 | FR-05 | SRS-TRX-001..010, 012..014 | BR-002, BR-003 | US-009, US-010, US-011, US-012 |
 | FR-06 | SRS-TRX-011 | — | US-013 |
@@ -310,6 +312,7 @@ Summary — normative sources: PRD §5 (NFR), constitution §6,
 | Version | Date | Change |
 | ------- | ---- | ------ |
 | 1.0.0 | 2026-11-24 | Initial SRS from brainstorming. |
+| 1.5.0 | 2026-11-30 | OQ-10 resolved: invitation limits SRS-HH-015, SRS-HH-016. |
 | 1.4.0 | 2026-11-27 | Profile: SRS-PRF-001..004 (ADR-0016). |
 | 1.3.0 | 2026-11-27 | Added SRS-TRX-014 (entry suggestions) and SRS-RPT-008 (dashboard pace). |
 | 1.2.0 | 2026-11-25 | OQ-01 resolved: password reset (SRS-AUTH-009..012, SRS-NTF-003). |
