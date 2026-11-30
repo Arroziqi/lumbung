@@ -2,9 +2,9 @@
 id: MANUAL-TESTS
 title: Manual Test Scenarios
 status: Living
-version: 1.0.0
+version: 1.1.0
 owner: Product Owner
-last_updated: 2026-11-29
+last_updated: 2026-11-30
 related: [TEST-STRATEGY, US-MVP1]
 ---
 
@@ -40,7 +40,7 @@ Tip: Developer tools → Application → Cookies shows the `pfa_refresh` cookie.
 | MT-ID-01 | Open <http://localhost:3000> while logged out. | You are sent to **Masuk** (`/login`). |
 | MT-ID-02 | Click **Daftar**. Press **Daftar** with every field empty. | Each field shows "Wajib diisi." Nothing is created. |
 | MT-ID-03 | Fill name `Ani Lestari`, email `ani`, password `1234567`. Press **Daftar**. | Email: "Format email tidak valid…"; password: "Minimal 8 karakter." (AC-001-3). |
-| MT-ID-04 | Fill email `ani@mail.test`, password `rahasia123`. Press **Daftar**. | You land on the home page: "Halo, Ani Lestari 👋" and "Masuk sebagai ani@mail.test" (AC-001-1). |
+| MT-ID-04 | Fill email `ani@mail.test`, password `rahasia123`. Press **Daftar**. | You land on **Onboarding** (`/onboarding`): "Halo, Ani Lestari 👋" (AC-001-1; a new account has no household yet, see §2). |
 | MT-ID-05 | Log out. Register again with `ANI@Mail.test` (other letter case). | Email field shows "Email sudah terdaftar." (AC-001-2). |
 | MT-ID-06 | Optional, with `psql lumbung_dev`: `SELECT password_hash FROM identity.users WHERE email ILIKE 'ani@mail.test';` | Value starts with `$argon2id$`; the password text does not appear (AC-001-4). |
 
@@ -50,7 +50,7 @@ Tip: Developer tools → Application → Cookies shows the `pfa_refresh` cookie.
 | -- | ----- | -------- |
 | MT-ID-07 | On **Masuk**, log in with `ani@mail.test` / `salah12345`. | "Email atau kata sandi salah." (AC-002-2). |
 | MT-ID-08 | Log in with `tidakada@mail.test` / `salah12345`. | Exactly the same message as MT-ID-07. |
-| MT-ID-09 | Log in with `ani@mail.test` / `rahasia123`. | Home page with your name (AC-002-1). |
+| MT-ID-09 | Log in with `ani@mail.test` / `rahasia123`. | Without a household: **Onboarding** with your name. With a household (after §2): its **Ringkasan** (AC-002-1). |
 | MT-ID-10 | Reload the page (F5). Close the tab and open <http://localhost:3000> again. | Still logged in both times (AC-002-3). |
 | MT-ID-11 | Restart the API (Ctrl+C, `make run`), then reload the page. | Still logged in: the refresh cookie survives a restart. |
 | MT-ID-12 | Press **Keluar**. Then open <http://localhost:3000>. | You are on **Masuk**, and stay there after a reload (AC-002-4). |
@@ -81,6 +81,28 @@ Tip: Developer tools → Application → Cookies shows the `pfa_refresh` cookie.
 | MT-ID-27 | Open each page at phone width (developer tools → device toolbar, 375 px). | Card fits the screen, no horizontal scrolling, buttons at least 44 px tall. |
 | MT-ID-28 | Use only the keyboard (Tab, Shift+Tab, Enter) on Masuk and Daftar. | Every field, link and button is reachable with a visible focus ring; Enter submits. |
 | MT-ID-29 | Compare with the prototype (`node design/serve.mjs` → `#/login`, `#/register`, `#/forgot-password`, `#/reset-password`). | Same texts and layout order. |
+
+## 2. Household — M1 (US-003)
+
+Start from §0 and a logged-in account without a household, e.g. a fresh registration
+`ani2@mail.test` / `rahasia123`.
+
+### 2.1 Create household (US-003)
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-HH-01 | Register a new account (MT-ID-04), or log in with one that has no household. | **Onboarding**: "Halo, <name> 👋", card **Buat rumah tangga** with *Nama rumah tangga* (empty) and *Zona waktu* = "Asia/Jakarta (WIB)" (AC-003-4). |
+| MT-HH-02 | Fill `Keluarga Ani`, keep the zone, press **Buat rumah tangga**. | Address is `/h/<id>/overview`: **Ringkasan**, header shows "Keluarga Ani" and "<name> · Pemilik", card "Belum ada transaksi" (AC-003-1, SRS-HH-002). |
+| MT-HH-03 | With a second new account: press **Buat rumah tangga** with the name empty, then with `A`. | "Wajib diisi.", then "Minimal 2 karakter." Nothing is created (AC-003-3). |
+| MT-HH-04 | While in a household, open <http://localhost:3000/onboarding>. | You are sent to the household's **Ringkasan** (OQ-11: onboarding only without a household). |
+| MT-HH-05 | Press **Keluar**, log in again. Then reload. | Straight to the same household's **Ringkasan** both times. |
+| MT-HH-06 | Create a household with zone "Asia/Makassar (WITA)". Optional, with `psql lumbung_dev`: `SELECT name, timezone FROM household.households ORDER BY created_at DESC LIMIT 1;` | Row shows the name and `Asia/Makassar`. |
+| MT-HH-07 | Copy the overview address. Log in as another account (other browser or private window) and open it. | "Rumah tangga tidak ditemukan atau kamu bukan anggotanya." and a link back; the household name is not shown (SRS-HH-013). |
+| MT-HH-08 | Change the address to `/h/abc/overview`. | Same "tidak ditemukan" message. |
+| MT-HH-09 | Phone width (375 px) and keyboard only on **Onboarding** and **Ringkasan**. | No horizontal scrolling; every control reachable with a visible focus ring; Enter submits. |
+
+Not yet in M1 step 1: default categories (AC-003-2, from M2), members, settings, invitations
+(later M1 PRs).
 
 ### Run log
 
