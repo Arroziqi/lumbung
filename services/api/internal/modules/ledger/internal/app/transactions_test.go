@@ -69,6 +69,19 @@ func (s *txs) Update(_ context.Context, t domain.Transaction, expected int, _ bo
 	}
 	return false, nil
 }
+func (s *txs) ItemUses(_ context.Context, hid ids.ID, since calendar.Date) ([]domain.ItemUse, error) {
+	var out []domain.ItemUse
+	live := s.live(hid)
+	for i := len(live) - 1; i >= 0; i-- { // newest first
+		if live[i].Date.Before(since) {
+			continue
+		}
+		for _, it := range live[i].Items {
+			out = append(out, domain.ItemUse{Name: it.Name, CategoryID: live[i].CategoryID, Subtotal: it.Subtotal})
+		}
+	}
+	return out, nil
+}
 func (s *txs) SoftDelete(_ context.Context, _, id, _ ids.ID, _ time.Time) error {
 	s.deleted[id] = true
 	return nil
@@ -267,5 +280,44 @@ func TestEditAndDelete(t *testing.T) {
 	}
 	if _, err := (ListTransactions{d}).Execute(ctx, owner, domain.FilterInput{Page: "0"}); codeOf(err) != "validation_failed" {
 		t.Fatalf("bad filter: %v", err)
+	}
+}
+
+// SRS-TRX-014, AC-009-5: ranking, the 180-day window, archived categories hidden.
+func TestListSuggestions(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	d, _, _, owner, makan := recordSetup(t)
+	all, _ := ListCategories{d}.Execute(ctx, owner, false)
+	dapur := all[1]
+	rec := func(cat domain.Category, date, name string, amount int64) {
+		t.Helper()
+		if _, err := (RecordTransaction{d}).Execute(ctx, owner, RecordCmd{CategoryID: cat.ID.String(), Header: domain.HeaderInput{Date: date},
+			Items: []domain.ItemInput{{Name: name, Quantity: "1", LineTotal: i64(amount)}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rec(dapur, "2026-11-20", "Telur", 28000)
+	rec(dapur, "2026-11-25", "Telur", 28000)
+	rec(makan, "2026-11-26", "Teh", 10000)
+	rec(makan, "2026-05-01", "Teh basi", 1) // outside the 180-day window
+	got, err := ListSuggestions{d}.Execute(ctx, owner, "te", "")
+	if err != nil || len(got.Items) != 2 || got.Items[0].Name != "Telur" || got.Items[0].Category == nil || got.Items[0].Category.Name != "Belanja Dapur" || got.Items[0].LineTotals[0] != 28000 {
+		t.Fatalf("suggestions = %+v, %v", got, err)
+	}
+	if len(got.CommonLineTotals) != 2 || got.CommonLineTotals[0] != 28000 {
+		t.Fatalf("common = %v", got.CommonLineTotals)
+	}
+	if err := (ArchiveCategory{d}).Execute(ctx, owner, makan.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = ListSuggestions{d}.Execute(ctx, owner, "teh", "1")
+	if len(got.Items) != 1 || got.Items[0].Category != nil {
+		t.Fatalf("archived category must be null: %+v", got.Items)
+	}
+	for _, bad := range []string{"0", "11", "x"} {
+		if _, err := (ListSuggestions{d}).Execute(ctx, owner, "", bad); codeOf(err) != "validation_failed" {
+			t.Errorf("limit %q: %v", bad, err)
+		}
 	}
 }

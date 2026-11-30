@@ -687,6 +687,54 @@ func (q *Queries) SoftDeleteTransaction(ctx context.Context, arg SoftDeleteTrans
 	return err
 }
 
+const suggestionRows = `-- name: SuggestionRows :many
+SELECT i.name, t.category_id, i.subtotal, t.transaction_date, t.created_at
+FROM ledger.transaction_items i
+JOIN ledger.transactions t ON t.id = i.transaction_id AND t.household_id = i.household_id
+WHERE i.household_id = $1 AND t.deleted_at IS NULL AND t.transaction_date >= $2
+ORDER BY t.transaction_date DESC, t.created_at DESC, i.position
+`
+
+type SuggestionRowsParams struct {
+	HouseholdID uuid.UUID
+	Since       pgtype.Date
+}
+
+type SuggestionRowsRow struct {
+	Name            string
+	CategoryID      uuid.UUID
+	Subtotal        int64
+	TransactionDate pgtype.Date
+	CreatedAt       pgtype.Timestamptz
+}
+
+// SRS-TRX-014: every item of the household's live transactions since @since (180 days).
+func (q *Queries) SuggestionRows(ctx context.Context, arg SuggestionRowsParams) ([]SuggestionRowsRow, error) {
+	rows, err := q.db.Query(ctx, suggestionRows, arg.HouseholdID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SuggestionRowsRow
+	for rows.Next() {
+		var i SuggestionRowsRow
+		if err := rows.Scan(
+			&i.Name,
+			&i.CategoryID,
+			&i.Subtotal,
+			&i.TransactionDate,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateCategory = `-- name: UpdateCategory :exec
 UPDATE ledger.categories
 SET name = $1, icon = $2, color = $3, sort_order = $4, updated_at = $5

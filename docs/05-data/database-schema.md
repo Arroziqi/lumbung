@@ -2,7 +2,7 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.6.2
+version: 1.6.3
 owner: Tech Lead
 last_updated: 2026-11-30
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
@@ -407,6 +407,7 @@ them. (A later hardening step MAY revoke those privileges from the app role.)
 | Search `q` | ledger | trigram indexes on description and item name (`lower(x) LIKE '%q%'`, wildcards escaped) |
 | History page, count and range total, day/month totals of the page | ledger | `ix_transactions_household_date` (+ `ix_transactions_household_category_date` with a category) |
 | Items of a page of transactions | ledger | `ix_items_transaction` |
+| Entry suggestions: items of the last 180 days (ranked in the application, SRS-TRX-014) | ledger | `ix_transactions_household_date` + `ix_items_transaction` |
 | Segments intersecting range | budgeting | `ix_allocations_household_range` |
 | Resolve membership / get household for member | household | `uq_members_active` |
 | Households of a user (oldest membership first) | household | `ix_members_user` |
@@ -419,6 +420,7 @@ them. (A later hardening step MAY revoke those privileges from the app role.)
 | Version | Date | Change |
 | ------- | ---- | ------ |
 | 1.0.0 | 2026-11-24 | Initial schema from brainstorming. |
+| 1.6.3 | 2026-11-30 | Query catalog: entry suggestions (no DDL change). |
 | 1.6.2 | 2026-11-30 | Query catalog: history, totals, items of a page (no DDL change). Updates rewrite items (delete + insert) and bump `version`. |
 | 1.6.1 | 2026-11-30 | ledger migration 0003 (transactions, items, totals trigger). |
 | 1.6.0 | 2026-11-30 | ledger migration 0002 (categories); seeding note. |

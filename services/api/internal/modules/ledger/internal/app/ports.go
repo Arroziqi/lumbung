@@ -51,6 +51,8 @@ type TransactionRepo interface {
 	// When replaceItems is set, the items are rewritten (SRS-TRX-008).
 	Update(ctx context.Context, t domain.Transaction, expectedVersion int, replaceItems bool) (bool, error)
 	SoftDelete(ctx context.Context, householdID, id, by ids.ID, at time.Time) error
+	// ItemUses returns the items of live transactions dated on or after since, newest first.
+	ItemUses(ctx context.Context, householdID ids.ID, since calendar.Date) ([]domain.ItemUse, error)
 }
 
 // GroupTotal is a count and sum for one day ("YYYY-MM-DD") or month ("YYYY-MM").

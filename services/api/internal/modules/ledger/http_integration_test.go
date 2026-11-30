@@ -275,6 +275,10 @@ func TestLedger_AuthorizationMatrix(t *testing.T) {
 		{"anonymous reads", "", "GET", "/households/" + w.hid + "/transactions/" + ownerTx, nil, 401, "unauthenticated"},
 		{"anonymous edits", "", "PATCH", "/households/" + w.hid + "/transactions/" + ownerTx, map[string]any{"version": 1}, 401, "unauthenticated"},
 		{"anonymous deletes", "", "DELETE", "/households/" + w.hid + "/transactions/" + ownerTx, nil, 401, "unauthenticated"},
+		{"member gets suggestions", w.memberTok, "GET", "/households/" + w.hid + "/item-suggestions?q=te", nil, 200, ""},
+		{"non-member gets suggestions", w.xTok, "GET", "/households/" + w.hid + "/item-suggestions", nil, 404, "not_found"},
+		{"anonymous gets suggestions", "", "GET", "/households/" + w.hid + "/item-suggestions", nil, 401, "unauthenticated"},
+		{"bad suggestion limit", w.memberTok, "GET", "/households/" + w.hid + "/item-suggestions?limit=11", nil, 422, "validation_failed"},
 		{"unknown transaction", w.ownerTok, "GET", "/households/" + w.hid + "/transactions/" + unknown, nil, 404, "not_found"},
 		{"malformed transaction id", w.ownerTok, "GET", "/households/" + w.hid + "/transactions/abc", nil, 404, "not_found"},
 	}
@@ -579,6 +583,43 @@ func TestLedger_EditDelete(t *testing.T) {
 	}
 }
 
+// AC-009-5, SRS-TRX-014 through HTTP and PostgreSQL.
+func TestLedger_Suggestions(t *testing.T) {
+	w := newWorld(t)
+	e, base := w.e, "/households/"+w.hid
+	cats := decode[struct{ Data []category }](t, e.do("GET", base+"/categories", w.ownerTok, nil)).Data
+	makan, dapur := cats[0].ID, cats[1].ID
+	jkt, _ := time.LoadLocation("Asia/Jakarta")
+	day := func(n int) string { return time.Now().In(jkt).AddDate(0, 0, -n).Format(time.DateOnly) }
+	e.send(t, "POST", base+"/transactions", w.ownerTok, entry(dapur, day(3), "Telur", 28000, ""), 201)
+	e.send(t, "POST", base+"/transactions", w.memberTok, entry(dapur, day(2), "telur", 28000, ""), 201)
+	e.send(t, "POST", base+"/transactions", w.ownerTok, entry(makan, day(1), "Teh", 10000, ""), 201)
+	e.send(t, "POST", base+"/transactions", w.ownerTok, entry(makan, day(200), "Teh lama", 5000, ""), 201)
+	gone := decode[transaction](t, e.do("POST", base+"/transactions", w.ownerTok, entry(makan, day(1), "Tempe", 7000, "")))
+	status(t, e.do("DELETE", base+"/transactions/"+gone.ID, w.ownerTok, nil), 204, "")
+
+	rec := e.do("GET", base+"/item-suggestions?q=te", w.memberTok, nil)
+	status(t, rec, 200, "")
+	var got struct {
+		Data []struct {
+			Name             string
+			TimesUsed        int `json:"times_used"`
+			Category         *struct{ Name string }
+			CommonLineTotals []int64 `json:"common_line_totals"`
+		}
+		CommonLineTotals []int64 `json:"common_line_totals"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Data) != 2 || got.Data[0].Name != "telur" || got.Data[0].TimesUsed != 2 || got.Data[0].Category == nil || got.Data[0].Category.Name != "Belanja Dapur" || got.Data[0].CommonLineTotals[0] != 28000 || got.Data[1].Name != "Teh" {
+		t.Fatalf("suggestions = %+v (deleted and >180-day items excluded)", got.Data)
+	}
+	if len(got.CommonLineTotals) != 2 || got.CommonLineTotals[0] != 28000 {
+		t.Fatalf("household common = %v", got.CommonLineTotals)
+	}
+}
+
 func TestLedger_ContractCoverage(t *testing.T) {
 	if os.Getenv("TEST_DATABASE_URL") == "" {
 		t.Skip("TEST_DATABASE_URL not set; the subtests that cover the operations skip too")
@@ -589,8 +630,9 @@ func TestLedger_ContractCoverage(t *testing.T) {
 	t.Run("record", TestLedger_RecordTransaction)
 	t.Run("history", TestLedger_History)
 	t.Run("edit", TestLedger_EditDelete)
+	t.Run("suggestions", TestLedger_Suggestions)
 	for _, op := range []string{"listCategories", "createCategory", "updateCategory", "archiveCategory", "recordTransaction",
-		"listTransactions", "getTransaction", "updateTransaction", "deleteTransaction"} {
+		"listTransactions", "getTransaction", "updateTransaction", "deleteTransaction", "listItemSuggestions"} {
 		if !contracttest.Covered(op) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}
