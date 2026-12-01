@@ -8,6 +8,7 @@ import (
 	"lumbung/services/api/internal/modules/identity"
 	"lumbung/services/api/internal/modules/ledger"
 	"lumbung/services/api/internal/modules/notification"
+	"lumbung/services/api/internal/modules/reporting"
 	"lumbung/services/api/internal/platform/database"
 	"lumbung/services/api/internal/platform/events"
 )
@@ -52,7 +53,10 @@ func (a *App) buildModules() error {
 	budget := budgeting.New(budgeting.Deps{
 		UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Members: house.Resolver(), Spending: led.Spending(), Users: ident.Directory(),
 	})
-	a.modules = []module{ident, house, led, budget, notif}
+	report := reporting.New(reporting.Deps{
+		Clock: a.Clock, Tokens: a.Tokens, Members: house.Resolver(), Spending: led.Spending(), Transactions: led.Transactions(), Budgets: budget.Budgets(),
+	})
+	a.modules = []module{ident, house, led, budget, report, notif}
 	for _, m := range a.modules {
 		m.Subscribe(a.Bus)
 	}

@@ -7,7 +7,7 @@
 | ---- | ----- |
 | Purpose | Monthly budgets and adaptive weekly targets (budget engine). |
 | Owned schema / tables | `budgeting` — `monthly_budgets`, `monthly_budget_revisions`, `weekly_allocations`, `weekly_allocation_revisions` (migration 0002) |
-| Public contract (`contract.go`) | none yet (`BudgetReader` for reporting, M4) |
+| Public contract (`contract.go`) | `BudgetReader.Budget(actor, period)` for reporting: the budget reconciled under its row lock (like `getBudget`), with segments (M4.1) |
 | Published events (`events.go`) | none |
 | Consumed contracts / events | `household.Resolver` (membership on every route; also the household timezone for event handlers, resolved through the event's actor — no new household contract), `ledger.SpendingReader.ActualByDay` (actual spending, read once per operation), `identity.UserDirectory` (revision authors); `ledger.TransactionRecorded.v1`, `TransactionChanged.v1` (old and new date), `TransactionDeleted.v1` **after commit** → `RebalanceOnCorrection` (`internal/adapters/subscribers`) |
 | Invariants | Integer IDR only; Σ targets = allocatable, targets ≥ 0 or NULL (untracked) (BR-009, SRS-BUD-009); closed and current targets never change on a budget change or correction (SRS-BUD-005); rollovers run lazily and idempotently before every read or write (ADR-0007); every target change is a revision (SRS-BUD-008) |

@@ -24,9 +24,75 @@ type SpendingReader interface {
 	Actual(ctx context.Context, householdID ids.ID, from, to calendar.Date) (money.IDR, error)
 	// ActualByDay lists days with spending in from..to, in date order.
 	ActualByDay(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]DailySpending, error)
+	// ActualByCategory lists categories with spending in from..to, largest first (ties by
+	// name); categories without spending are absent (SRS-RPT-005).
+	ActualByCategory(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]CategorySpending, error)
+}
+
+// CategoryRef is a category as reports show it; archived categories still resolve.
+type CategoryRef struct {
+	ID       ids.ID
+	Name     string
+	Icon     *string
+	Color    *string
+	Archived bool
+}
+
+// CategorySpending is the actual spending of one category.
+type CategorySpending struct {
+	Category CategoryRef
+	Amount   money.IDR
+}
+
+// TransactionSummary is one transaction in a short list (contract TransactionSummary).
+type TransactionSummary struct {
+	ID        ids.ID
+	Date      calendar.Date
+	Category  CategoryRef
+	Total     money.IDR
+	ItemCount int
+	// Title is the description, or the first item's name when there is none.
+	Title string
+}
+
+// TransactionReader lists transactions for other modules (reporting, AC-018-1).
+type TransactionReader interface {
+	// Recent returns up to limit (1..20) live transactions dated on or before upTo,
+	// newest date first, then newest recorded (SRS-TRX-011 order).
+	Recent(ctx context.Context, householdID ids.ID, upTo calendar.Date, limit int) ([]TransactionSummary, error)
 }
 
 type spending struct{ uc app.Spending }
+
+func toRef(c app.CategoryRef) CategoryRef {
+	return CategoryRef{ID: c.ID, Name: c.Name, Icon: c.Icon, Color: c.Color, Archived: c.Archived}
+}
+
+func (s spending) ActualByCategory(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]CategorySpending, error) {
+	rows, err := s.uc.ByCategory(ctx, householdID, from, to)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]CategorySpending, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, CategorySpending{Category: toRef(r.Category), Amount: r.Amount})
+	}
+	return out, nil
+}
+
+type transactions struct{ uc app.RecentTransactions }
+
+func (t transactions) Recent(ctx context.Context, householdID ids.ID, upTo calendar.Date, limit int) ([]TransactionSummary, error) {
+	rows, err := t.uc.Execute(ctx, householdID, upTo, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]TransactionSummary, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, TransactionSummary{ID: r.ID, Date: r.Date, Category: toRef(r.Category), Total: r.Total, ItemCount: r.ItemCount, Title: r.Title()})
+	}
+	return out, nil
+}
 
 func (s spending) Actual(ctx context.Context, householdID ids.ID, from, to calendar.Date) (money.IDR, error) {
 	return s.uc.Actual(ctx, householdID, from, to)

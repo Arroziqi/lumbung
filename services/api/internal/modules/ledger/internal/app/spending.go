@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"strings"
 
 	"lumbung/services/api/internal/kernel/calendar"
 	"lumbung/services/api/internal/kernel/ids"
@@ -32,4 +33,34 @@ func (uc Spending) Actual(ctx context.Context, householdID ids.ID, from, to cale
 		sum += d.Amount
 	}
 	return sum, nil
+}
+
+// ByCategory returns the spending per category in from..to, largest first; categories
+// without spending are absent (SRS-RPT-005).
+func (uc Spending) ByCategory(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]CategorySpending, error) {
+	if from.After(to) {
+		return nil, nil
+	}
+	return uc.Transactions.SpendingByCategory(ctx, householdID, from, to)
+}
+
+// maxRecent bounds TransactionReader.Recent (the overview shows 5, AC-018-1).
+const maxRecent = 20
+
+// RecentTransactions serves the ledger TransactionReader contract (reporting).
+type RecentTransactions struct{ *Deps }
+
+// Execute returns up to limit (1..20) transactions dated on or before upTo, newest first.
+func (uc RecentTransactions) Execute(ctx context.Context, householdID ids.ID, upTo calendar.Date, limit int) ([]Summary, error) {
+	limit = min(max(limit, 1), maxRecent)
+	return uc.Transactions.Recent(ctx, householdID, upTo, limit)
+}
+
+// Title is the description, or the first item's name when there is none (contract
+// TransactionSummary.title).
+func (s Summary) Title() string {
+	if s.Description != nil && strings.TrimSpace(*s.Description) != "" {
+		return *s.Description
+	}
+	return s.FirstItem
 }

@@ -2,9 +2,9 @@
 id: GOV-OPEN-QUESTIONS
 title: Open Questions
 status: Accepted
-version: 1.4.0
+version: 1.5.0
 owner: Product Owner
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 ---
 
 # Open Questions
@@ -29,6 +29,7 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-10 | Limits on invitations | Resolved 2026-11-30 | ≤ 20 pending invitations per household; resend ≤ 3/hour per invitation |
 | OQ-11 | Second household for a user who already has one | Resolved 2026-11-30 | API allows it; web opens the first household; onboarding only with no household |
 | OQ-12 | TV-011 "4 rollover revision batches" vs §4 "same value → no revision" | Resolved 2026-11-30 | Keep §4: revisions only for changed targets; TV-011 = 4 rollovers, 3 revision batches |
+| OQ-13 | Status of a week that spans two months | Open (raised 2026-12-01) | — implemented as budget engine §5 says (last segment) until decided |
 
 ---
 
@@ -164,3 +165,21 @@ resolved before the named phase. Resolved questions stay here as a record.
   batches (the first changes nothing)".
 - **Resolution (2026-11-30, Product Owner): (a).** TV-011 reworded in the budget engine
   spec (1.0.1).
+
+### OQ-13 — Status of a week that spans two months
+- Raised: 2026-12-01 · Blocking: No (before M4.2, weekly report) · Affects: budget engine
+  §5, contract `Week.status`, SRS-RPT-002, S-11
+- Finding: budget engine §5 says a week's `status` is "the status of the latest segment of
+  the week". For the week 30 Nov – 6 Dec 2026 on Monday 30 Nov, the latest segment
+  (1–6 Dec) has not started, so the week the household is living in reads `planned`
+  ("Akan datang"), while its first segment (30 Nov) is `current`. From 1 Dec on, both
+  readings agree. Weeks inside one month are not affected.
+- Options: (a) keep §5: the last segment's status; (b) apply BR-005 to the whole week:
+  `closed` if `week_end < today`, `current` if it contains today, `planned` if
+  `week_start > today`.
+- Recommendation: (b). The week containing today is always "Berjalan", which is what the
+  overview week card and the weekly report table mean. If accepted, budget engine §5 and
+  the contract's `Week` description change, with a reporting domain test for the split week.
+- Meanwhile M4.1 implements (a) exactly as written. The overview card shows no week
+  status, so S-05 looks the same under either option.
+

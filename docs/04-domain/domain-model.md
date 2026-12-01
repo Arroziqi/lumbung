@@ -2,9 +2,9 @@
 id: DOMAIN-MODEL
 title: Domain Model
 status: Living
-version: 1.1.2
+version: 1.2.0
 owner: Tech Lead
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 related: [SRS-MVP1, BUDGET-ENGINE, DB-SCHEMA, ARCH-OVERVIEW]
 ---
 
@@ -112,12 +112,19 @@ func CanModify(actor actor.Actor, t Transaction) bool         // owner or creato
 ```
 
 ### Public contract
-`SpendingReader` (backend architecture §4.1) and:
+`SpendingReader` (backend architecture §4.1: `Actual`, `ActualByDay`, and since M4.1
+`ActualByCategory` — categories with spending in a range, largest first, with their name,
+icon, color and archived flag) and:
 ```go
-type CategoryReader interface {
-    List(ctx context.Context, householdID ids.HouseholdID, includeArchived bool) ([]CategorySummary, error)
+// TransactionReader (M4.1): the overview's latest transactions (AC-018-1).
+type TransactionReader interface {
+    // Recent: up to limit (1..20) live transactions dated ≤ upTo, newest first; each with
+    // category, total, item count and title (description or first item name).
+    Recent(ctx context.Context, householdID ids.HouseholdID, upTo calendar.Date, limit int) ([]TransactionSummary, error)
 }
 ```
+A separate `CategoryReader` is not needed while category data travels with the spending
+rows; it is added when a consumer needs categories without spending.
 
 ### Events (after-commit)
 | Event | Payload |
@@ -140,12 +147,13 @@ Algorithm: [budget engine](budget-engine.md).
 ### Public contract
 ```go
 type BudgetReader interface {
-    // Get reconciles and returns the budget of a period (found=false if none).
-    Get(ctx context.Context, householdID ids.HouseholdID, period calendar.Period) (BudgetView, bool, error)
-    // Segments returns reconciled segments intersecting [from, to] across periods.
-    Segments(ctx context.Context, householdID ids.HouseholdID, from, to calendar.Date) ([]SegmentView, error)
+    // Budget reconciles (ADR-0007) and returns the budget of a period with its segments
+    // (found=false if none). The actor carries the household and its timezone ("today").
+    Budget(ctx context.Context, a actor.Actor, period calendar.Period) (BudgetView, bool, error)
 }
 ```
+Implemented in M4.1. A range read (`Segments(from, to)`) is added with the weekly report
+(M4.2) if reading period by period proves too slow.
 
 ### Events (after-commit)
 `MonthlyBudgetChanged{household_id, period, old_amount?, new_amount, revision}`,
@@ -153,10 +161,12 @@ type BudgetReader interface {
 
 ## 6. reporting
 
-No aggregates; composes `ledger.SpendingReader`, `ledger.CategoryReader`,
-`budgeting.BudgetReader`, `household.HouseholdDirectory` into the `Dashboard`,
-`WeeklyReport`, and `MonthlyReport` views defined in the OpenAPI contract.
-Calculation rules: SRS-RPT-002..006, budget engine §5.
+No aggregates and no tables; composes `ledger.SpendingReader`, `ledger.TransactionReader`
+and `budgeting.BudgetReader` into the `Dashboard`, `WeeklyReport`, and `MonthlyReport`
+views defined in the OpenAPI contract. The household timezone comes with the caller's
+membership (`household.Resolver` through `auth.RequireMember`), so no household directory
+is needed. Calculation rules: SRS-RPT-001..008, budget engine §5; pure functions in
+`reporting/internal/domain` (percents as integer tenths, half away from zero).
 
 ## 7. notification
 

@@ -665,6 +665,73 @@ func (q *Queries) MonthTotals(ctx context.Context, arg MonthTotalsParams) ([]Mon
 	return items, nil
 }
 
+const recentTransactions = `-- name: RecentTransactions :many
+SELECT t.id, t.transaction_date, t.description, t.total_amount, t.item_count,
+       c.id AS category_id, c.name AS category_name, c.icon, c.color, c.archived_at,
+       COALESCE((SELECT i.name FROM ledger.transaction_items i
+                 WHERE i.transaction_id = t.id AND i.household_id = t.household_id
+                 ORDER BY i.position LIMIT 1), '')::text AS first_item
+FROM ledger.transactions t
+JOIN ledger.categories c ON c.id = t.category_id AND c.household_id = t.household_id
+WHERE t.household_id = $1 AND t.deleted_at IS NULL AND t.transaction_date <= $2
+ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC
+LIMIT $3
+`
+
+type RecentTransactionsParams struct {
+	HouseholdID uuid.UUID
+	UpTo        pgtype.Date
+	RowLimit    int32
+}
+
+type RecentTransactionsRow struct {
+	ID              uuid.UUID
+	TransactionDate pgtype.Date
+	Description     pgtype.Text
+	TotalAmount     int64
+	ItemCount       int16
+	CategoryID      uuid.UUID
+	CategoryName    string
+	Icon            pgtype.Text
+	Color           pgtype.Text
+	ArchivedAt      pgtype.Timestamptz
+	FirstItem       string
+}
+
+// TransactionReader.Recent (AC-018-1): the latest live transactions dated on or before
+// @up_to, in history order (SRS-TRX-011), with their category and first item name.
+func (q *Queries) RecentTransactions(ctx context.Context, arg RecentTransactionsParams) ([]RecentTransactionsRow, error) {
+	rows, err := q.db.Query(ctx, recentTransactions, arg.HouseholdID, arg.UpTo, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecentTransactionsRow
+	for rows.Next() {
+		var i RecentTransactionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TransactionDate,
+			&i.Description,
+			&i.TotalAmount,
+			&i.ItemCount,
+			&i.CategoryID,
+			&i.CategoryName,
+			&i.Icon,
+			&i.Color,
+			&i.ArchivedAt,
+			&i.FirstItem,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const softDeleteTransaction = `-- name: SoftDeleteTransaction :exec
 UPDATE ledger.transactions SET deleted_at = $1, deleted_by = $2, updated_at = $1
 WHERE id = $3 AND household_id = $4 AND deleted_at IS NULL
@@ -685,6 +752,61 @@ func (q *Queries) SoftDeleteTransaction(ctx context.Context, arg SoftDeleteTrans
 		arg.HouseholdID,
 	)
 	return err
+}
+
+const spendingByCategory = `-- name: SpendingByCategory :many
+SELECT c.id, c.name, c.icon, c.color, c.archived_at, sum(t.total_amount)::bigint AS total
+FROM ledger.transactions t
+JOIN ledger.categories c ON c.id = t.category_id AND c.household_id = t.household_id
+WHERE t.household_id = $1 AND t.deleted_at IS NULL
+  AND t.transaction_date BETWEEN $2 AND $3
+GROUP BY c.id
+HAVING sum(t.total_amount) > 0
+ORDER BY total DESC, lower(c.name), c.id
+`
+
+type SpendingByCategoryParams struct {
+	HouseholdID uuid.UUID
+	FromDate    pgtype.Date
+	ToDate      pgtype.Date
+}
+
+type SpendingByCategoryRow struct {
+	ID         uuid.UUID
+	Name       string
+	Icon       pgtype.Text
+	Color      pgtype.Text
+	ArchivedAt pgtype.Timestamptz
+	Total      int64
+}
+
+// SpendingReader.ActualByCategory (SRS-RPT-005): Σ total_amount of live expenses per
+// category in from..to; categories without spending are absent. Largest first, ties by name.
+func (q *Queries) SpendingByCategory(ctx context.Context, arg SpendingByCategoryParams) ([]SpendingByCategoryRow, error) {
+	rows, err := q.db.Query(ctx, spendingByCategory, arg.HouseholdID, arg.FromDate, arg.ToDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SpendingByCategoryRow
+	for rows.Next() {
+		var i SpendingByCategoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Icon,
+			&i.Color,
+			&i.ArchivedAt,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const spendingByDay = `-- name: SpendingByDay :many

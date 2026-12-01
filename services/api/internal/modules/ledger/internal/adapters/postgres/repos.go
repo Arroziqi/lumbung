@@ -389,3 +389,36 @@ func (r *Transactions) SpendingByDay(ctx context.Context, householdID ids.ID, fr
 	}
 	return out, nil
 }
+
+func categoryRef(id ids.ID, name string, icon, color pgtype.Text, archivedAt pgtype.Timestamptz) app.CategoryRef {
+	return app.CategoryRef{ID: id, Name: name, Icon: textPtr(icon), Color: textPtr(color), Archived: archivedAt.Valid}
+}
+
+// SpendingByCategory sums live transactions per category (uses ix_transactions_household_category_date).
+func (r *Transactions) SpendingByCategory(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]app.CategorySpending, error) {
+	rows, err := r.q(ctx).SpendingByCategory(ctx, sqlc.SpendingByCategoryParams{HouseholdID: householdID, FromDate: date(from), ToDate: date(to)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]app.CategorySpending, 0, len(rows))
+	for _, x := range rows {
+		out = append(out, app.CategorySpending{Category: categoryRef(x.ID, x.Name, x.Icon, x.Color, x.ArchivedAt), Amount: money.IDR(x.Total)})
+	}
+	return out, nil
+}
+
+// Recent lists the latest live transactions on or before upTo (uses ix_transactions_household_date).
+func (r *Transactions) Recent(ctx context.Context, householdID ids.ID, upTo calendar.Date, limit int) ([]app.Summary, error) {
+	rows, err := r.q(ctx).RecentTransactions(ctx, sqlc.RecentTransactionsParams{HouseholdID: householdID, UpTo: date(upTo), RowLimit: int32(limit)}) //nolint:gosec // limit is a small constant
+	if err != nil {
+		return nil, err
+	}
+	out := make([]app.Summary, 0, len(rows))
+	for _, x := range rows {
+		out = append(out, app.Summary{
+			ID: x.ID, Date: dateOf(x.TransactionDate), Category: categoryRef(x.CategoryID, x.CategoryName, x.Icon, x.Color, x.ArchivedAt),
+			Total: money.IDR(x.TotalAmount), ItemCount: int(x.ItemCount), Description: textPtr(x.Description), FirstItem: x.FirstItem,
+		})
+	}
+	return out, nil
+}

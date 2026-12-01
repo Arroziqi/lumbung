@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.7.0
+  version: 1.8.0
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -863,6 +863,25 @@ paths:
       tags: [reporting]
       operationId: getDashboard
       summary: Dashboard figures as of a date (default today in the household timezone)
+      description: |
+        Any member (SRS-RPT-001, US-018). Read-only; the budgets read are reconciled first
+        (ADR-0007). With `as_of` = the given date and `period` = its month:
+        - `month`: budget of the period; `actual_amount` = spending from the first day of
+          the period to `as_of` (BR-004); `remaining_amount` = budget − actual;
+          `utilization_percent` = actual ÷ budget × 100 (1 decimal, null without a budget
+          or when it is 0); `over_budget` = actual > budget.
+        - `current_week`: the Monday–Sunday week containing `as_of` (budget engine §5);
+          its actual covers the whole week, across months.
+        - `previous_week_actual`: spending of the week before; `week_change` per SRS-RPT-004.
+        - `category_breakdown`: spending per category from the first day of the period to
+          `as_of`, largest first (ties by name), zero omitted, percent of that actual
+          (SRS-RPT-005).
+        - `recent_transactions`: the 5 latest transactions dated on or before `as_of`
+          (newest date, then newest recorded).
+        - `pace` per SRS-RPT-008.
+        Percents have one decimal, rounded half away from zero. Deleted transactions never
+        count (SRS-RPT-006). Field codes for `date`: `invalid_format`, `date_in_future`,
+        `date_too_old` (before 2000-01-01).
       parameters:
         - name: date
           in: query
@@ -874,6 +893,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Dashboard' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
@@ -901,6 +921,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/WeeklyReport' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
@@ -922,6 +943,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MonthlyReport' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
@@ -1391,6 +1413,13 @@ components:
     # ── reporting ──
     Week:
       type: object
+      description: |
+        A Monday–Sunday week (budget engine §5). `segments` come from the budgets of the
+        months the week touches; `target_amount` is the sum of their non-null targets (null
+        when all are null or no budget exists); `has_untracked_segments` is true when a
+        segment is untracked or a month the week touches has no budget; `actual_amount` is
+        the spending of the whole week; `status` is that of the week's last segment (BR-005
+        applied to the part of the week in its last month).
       required: [week_start, week_end, target_amount, actual_amount, difference, status, over_target, has_untracked_segments, segments]
       properties:
         week_start: { type: string, format: date }
@@ -1410,7 +1439,7 @@ components:
             - $ref: '#/components/schemas/Money'
             - type: 'null'
           description: max(target − actual, 0).
-        over_target: { type: boolean }
+        over_target: { type: boolean, description: target is not null and actual > target. }
         status: { $ref: '#/components/schemas/SegmentStatus' }
         has_untracked_segments: { type: boolean }
         segments:

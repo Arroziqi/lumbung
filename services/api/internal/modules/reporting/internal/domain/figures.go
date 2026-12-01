@@ -1,0 +1,254 @@
+// Package domain computes the report figures (SRS-RPT-001..008, budget engine §5) as pure
+// functions of budgets and actual spending. Money is integer IDR; percents are integer
+// tenths of a percent; nothing here reads the clock or the database.
+package domain
+
+import (
+	"math/big"
+
+	"lumbung/services/api/internal/kernel/calendar"
+	"lumbung/services/api/internal/kernel/money"
+)
+
+// Tenths is a percent with one decimal as an integer: 853 means 85.3%.
+type Tenths int64
+
+// divRound returns num ÷ den rounded half away from zero (den > 0). big.Int keeps
+// num × 1000 exact for any int64 amount.
+func divRound(num *big.Int, den int64) int64 {
+	d := big.NewInt(den)
+	abs := new(big.Int).Abs(num)
+	q := new(big.Int).Add(new(big.Int).Mul(abs, big.NewInt(2)), d)
+	q.Quo(q, new(big.Int).Mul(d, big.NewInt(2)))
+	if num.Sign() < 0 {
+		q.Neg(q)
+	}
+	return q.Int64()
+}
+
+// Percent returns num ÷ den × 100 with one decimal, rounded half away from zero, or nil
+// when den is 0 (SRS-RPT-004, 005: "null when the divisor is 0").
+func Percent(num, den money.IDR) *Tenths {
+	if den == 0 {
+		return nil
+	}
+	t := Tenths(divRound(new(big.Int).Mul(big.NewInt(int64(num)), big.NewInt(1000)), int64(den)))
+	return &t
+}
+
+// Actuals returns spending from..to inclusive, 0 when from is after to (BR-004).
+type Actuals func(from, to calendar.Date) money.IDR
+
+// Status applies BR-005 to a date range: closed before today, current when it contains
+// today, planned when it starts after today.
+func Status(start, end, today calendar.Date) string {
+	switch {
+	case end.Before(today):
+		return "closed"
+	case start.After(today):
+		return "planned"
+	default:
+		return "current"
+	}
+}
+
+// Segment is one week ∩ month of a monthly budget, as budgeting returns it.
+type Segment struct {
+	calendar.Segment
+	Period calendar.Period
+	Target *money.IDR // nil: untracked
+	Status string
+}
+
+// Budget is a reconciled monthly budget with its segments in start order.
+type Budget struct {
+	Period   calendar.Period
+	Amount   money.IDR
+	Segments []Segment
+}
+
+// WeekSegment is a segment of a week with its actual spending.
+type WeekSegment struct {
+	Segment
+	Actual money.IDR
+}
+
+// Week is the week view of budget engine §5 (contract Week).
+type Week struct {
+	Start, End calendar.Date
+	Target     *money.IDR
+	Actual     money.IDR
+	Difference *money.IDR // target − actual
+	Remaining  *money.IDR // max(target − actual, 0)
+	Over       bool       // target set and actual > target
+	Status     string
+	Untracked  bool
+	Segments   []WeekSegment
+}
+
+// WeekView builds the week starting on Monday ws from the budgets found for the months
+// it touches (a month absent from budgets has none) — budget engine §5:
+// target = Σ non-null segment targets (nil if none), actual over the whole week,
+// untracked when a segment is null or a touched month has no budget, status of the
+// week's last segment.
+func WeekView(ws calendar.Date, budgets []Budget, today calendar.Date, actual Actuals) Week {
+	we := ws.AddDays(6)
+	w := Week{Start: ws, End: we, Actual: actual(ws, we)}
+	periods := []calendar.Period{ws.Period()}
+	if we.Period() != ws.Period() {
+		periods = append(periods, we.Period())
+	}
+	var target money.IDR
+	tracked := false
+	for _, p := range periods {
+		b, ok := find(budgets, p)
+		if !ok {
+			w.Untracked = true
+			continue
+		}
+		for _, s := range b.Segments {
+			if !s.WeekStart.Equal(ws) {
+				continue
+			}
+			w.Segments = append(w.Segments, WeekSegment{Segment: s, Actual: actual(s.Start, s.End)})
+			if s.Target == nil {
+				w.Untracked = true
+				continue
+			}
+			target += *s.Target
+			tracked = true
+		}
+	}
+	last := periods[len(periods)-1]
+	start := ws
+	if last.First().After(ws) {
+		start = last.First()
+	}
+	w.Status = Status(start, we, today)
+	if tracked {
+		diff := target - w.Actual
+		rem := max(diff, 0)
+		w.Target, w.Difference, w.Remaining = &target, &diff, &rem
+		w.Over = w.Actual > target
+	}
+	return w
+}
+
+func find(budgets []Budget, p calendar.Period) (Budget, bool) {
+	for _, b := range budgets {
+		if b.Period == p {
+			return b, true
+		}
+	}
+	return Budget{}, false
+}
+
+// Change is week-over-week change (SRS-RPT-004): amount = current − previous,
+// percent = amount ÷ previous × 100 (nil when previous is 0).
+type Change struct {
+	Amount  money.IDR
+	Percent *Tenths
+}
+
+// WeekChange compares a week's spending with the week before.
+func WeekChange(current, previous money.IDR) Change {
+	amount := current - previous
+	return Change{Amount: amount, Percent: Percent(amount, previous)}
+}
+
+// Month is a period's budget figures as of a date (contract Dashboard.month).
+type Month struct {
+	Budget      *money.IDR
+	Actual      money.IDR
+	Remaining   *money.IDR
+	Utilization *Tenths
+	Over        bool
+}
+
+// MonthFigures: remaining = budget − actual, utilization = actual ÷ budget × 100 (nil
+// without a budget or when it is 0), over = actual > budget (BR-010: informational).
+func MonthFigures(budget *money.IDR, actual money.IDR) Month {
+	m := Month{Budget: budget, Actual: actual}
+	if budget != nil {
+		rem := *budget - actual
+		m.Remaining = &rem
+		m.Utilization = Percent(actual, *budget)
+		m.Over = actual > *budget
+	}
+	return m
+}
+
+// Share is one category's part of a period's spending (SRS-RPT-005).
+type Share[C any] struct {
+	Category C
+	Amount   money.IDR
+	Percent  Tenths
+}
+
+// Breakdown gives each category's percent of total; rows are kept in the given order
+// (largest first) and zero amounts are dropped.
+func Breakdown[C any](rows []Share[C], total money.IDR) []Share[C] {
+	out := make([]Share[C], 0, len(rows))
+	for _, r := range rows {
+		if r.Amount <= 0 {
+			continue
+		}
+		if p := Percent(r.Amount, total); p != nil {
+			r.Percent = *p
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// PaceDay is one day of the month on the pace chart.
+type PaceDay struct {
+	Date       calendar.Date
+	Cumulative *money.IDR // nil after the as-of date
+	Planned    *money.IDR // nil without a budget
+}
+
+// Pace is cumulative spending against the even budget pace (SRS-RPT-008).
+type Pace struct {
+	DaysInMonth   int
+	DaysElapsed   int
+	ActualToDate  money.IDR
+	PlannedToDate *money.IDR
+	Difference    *money.IDR // actual − planned; positive = above the plan
+	Days          []PaceDay
+}
+
+// planned is round_half_up(budget × day ÷ days_in_month).
+func planned(budget money.IDR, day, days int) money.IDR {
+	return money.IDR(divRound(new(big.Int).Mul(big.NewInt(int64(budget)), big.NewInt(int64(day))), int64(days)))
+}
+
+// MonthPace builds the pace of asOf's month: for every day the planned cumulative, and
+// up to asOf the cumulative actual.
+func MonthPace(asOf calendar.Date, budget *money.IDR, actual Actuals) Pace {
+	p := asOf.Period()
+	n := p.Days()
+	pc := Pace{DaysInMonth: n, DaysElapsed: p.First().DaysUntil(asOf) + 1, Days: make([]PaceDay, 0, n)}
+	var cum money.IDR
+	for i := 1; i <= n; i++ {
+		d := p.First().AddDays(i - 1)
+		day := PaceDay{Date: d}
+		if !d.After(asOf) {
+			cum += actual(d, d)
+			v := cum
+			day.Cumulative = &v
+		}
+		if budget != nil {
+			v := planned(*budget, i, n)
+			day.Planned = &v
+		}
+		pc.Days = append(pc.Days, day)
+	}
+	pc.ActualToDate = cum
+	if budget != nil {
+		pl := planned(*budget, pc.DaysElapsed, n)
+		diff := cum - pl
+		pc.PlannedToDate, pc.Difference = &pl, &diff
+	}
+	return pc
+}

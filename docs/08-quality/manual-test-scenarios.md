@@ -2,9 +2,9 @@
 id: MANUAL-TESTS
 title: Manual Test Scenarios
 status: Living
-version: 1.1.0
+version: 1.2.0
 owner: Product Owner
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 related: [TEST-STRATEGY, US-MVP1]
 ---
 
@@ -225,7 +225,7 @@ Makan & Minum.
 | MT-LG-34 | **+ Tambah item lain**, name `Kerupuk` (never bought). | Price pills show the household's frequent prices. |
 | MT-LG-35 | Archive Belanja Dapur, then pick Telur again. | Name filled; the category stays as it was (an archived category is not suggested). |
 
-Not yet: report and overview updates (M4).
+Overview updates after recording, editing and deleting: §5.
 
 ## 4. Budgeting — M3
 
@@ -255,6 +255,25 @@ Not yet: report and overview updates (M4).
 
 Weekly rollovers happen on the first read after a week starts (ADR-0007): open Anggaran
 on a Monday to see last week close and this week's new target.
+
+## 5. Reporting — M4
+
+### 5.1 Ringkasan (S-05, US-018, M4.1)
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-RP-01 | Owner with this month's budget set (e.g. `2jt`): open **Ringkasan**. | Subtitle "Keluarga … · 18 Nov 2026" (today, household timezone). Week card "Minggu ini (16–22 Nov)": *Sisa target* large, progress bar, *Realisasi* and *Target*, badge "Sesuai rencana". The target equals this week's target on S-10. |
+| MT-RP-02 | A household without a budget this month, as owner, then as member. | Week card: this week's spending and "Belum ada target karena anggaran bulan ini belum diatur." Pace card: "Rp… terpakai bulan ini" and the cumulative line only. Owner: "Atur anggaran bulan ini" opens S-10 for this month; member: "Pemilik rumah tangga belum mengatur anggaran bulan ini." and no button (AC-018-2). |
+| MT-RP-03 | Budget `2jt` in a 30-day month; by the 25th record Rp1.845.000 in total (or compute: planned = budget × day ÷ days). | Pace card verdict "▲ Rp178.333 di atas rencana" (warning tone), "92,3% anggaran terpakai per hari ini, padahal bulan baru berjalan 83% (25 dari 30 hari)." Chart: solid line with area up to today and a dot labeled "Rp1,8 jt", dashed even-pace line, "Anggaran Rp2 jt" hairline, legend; hovering a day shows its date, *Realisasi* and *Rencana* (AC-018-4, SRS-RPT-008). Under the plan: "▼ … di bawah rencana" (positive tone). |
+| MT-RP-04 | **+ Catat** on Ringkasan: `Teh`, `10k` → **Simpan**. | Without a reload the week's *Realisasi* goes up Rp10.000 and *Sisa target* down Rp10.000 (AC-009-2); "Teh" tops *Transaksi terakhir*. Record more than the week's target: it saves, the badge reads "Di atas target" and the card shows "Melebihi target Rp…" (AC-009-4). |
+| MT-RP-05 | Compare with last week: (a) nothing last week; (b) last week Rp500.000, this week Rp450.000. | (a) "— (minggu lalu kosong)" (AC-019-2). (b) "↓ Rp50.000 (−10,0%)", "lebih sedikit dari minggu lalu", positive tone; more than last week shows "↑ … (+…%)" in warning tone (AC-019-3, SRS-RPT-004). |
+| MT-RP-06 | Spend in three categories this month. | *Kategori bulan ini*: largest first, each with amount and percent with one decimal; the amounts add up to the month's spending (AC-020-3, SRS-RPT-005); unused categories are absent. |
+| MT-RP-07 | Spend more than the month's budget. | Pace card footer "Melebihi anggaran" with "−Rp…" in danger style (AC-018-3, BR-010). |
+| MT-RP-08 | Edit the amount of a recent transaction, then delete it (S-09). | Ringkasan shows the new amount, then no longer counts it anywhere (SRS-RPT-006). With no transactions left: "Belum ada transaksi". |
+| MT-RP-09 | Needs a day in a week across two months (e.g. 1–6 Dec 2026). Household A: budgets for November and December; household B: November only. Open Ringkasan in each. | Week card "Minggu ini (30 Nov – 6 Des)": target = November's 30 Nov target + December's 1–6 Dec target (AC-016-5, TV-007); spending of both months counts. Household B: only November's day has a target, and the note "Sebagian minggu ini jatuh di bulan yang belum punya anggaran…" shows. |
+| MT-RP-10 | Phone width (390 px) and desktop; dark theme (system setting). | Mobile: cards stacked in UX spec §3.1 order. Desktop: week and pace cards side by side, then recent transactions next to the week change and categories. Text and chart lines readable in both themes; direction is said in words, not color only. |
+
+Not yet: weekly report S-11 (M4.2), monthly report S-12 (M4.3).
 
 ### Run log
 

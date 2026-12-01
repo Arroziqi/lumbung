@@ -338,3 +338,18 @@ func (uc ListRevisions) Execute(ctx context.Context, a actor.Actor, period strin
 	}
 	return out, nil
 }
+
+// ReadBudget serves the BudgetReader contract (reporting): the reconciled budget of a
+// period, read like getBudget (budget engine §4.5 "any budgeting/reporting read").
+type ReadBudget struct{ *Deps }
+
+// Execute returns ErrNotFound when the period has no budget.
+func (uc ReadBudget) Execute(ctx context.Context, a actor.Actor, p calendar.Period) (Stored, error) {
+	var out Stored
+	err := uc.UoW.Do(ctx, func(ctx context.Context) error {
+		s, _, err := uc.load(ctx, a, p, uc.Clock.Now().UTC())
+		out = s
+		return err
+	})
+	return out, err
+}

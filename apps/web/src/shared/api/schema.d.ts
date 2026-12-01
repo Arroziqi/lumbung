@@ -594,7 +594,27 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Dashboard figures as of a date (default today in the household timezone) */
+        /**
+         * Dashboard figures as of a date (default today in the household timezone)
+         * @description Any member (SRS-RPT-001, US-018). Read-only; the budgets read are reconciled first
+         *     (ADR-0007). With `as_of` = the given date and `period` = its month:
+         *     - `month`: budget of the period; `actual_amount` = spending from the first day of
+         *       the period to `as_of` (BR-004); `remaining_amount` = budget − actual;
+         *       `utilization_percent` = actual ÷ budget × 100 (1 decimal, null without a budget
+         *       or when it is 0); `over_budget` = actual > budget.
+         *     - `current_week`: the Monday–Sunday week containing `as_of` (budget engine §5);
+         *       its actual covers the whole week, across months.
+         *     - `previous_week_actual`: spending of the week before; `week_change` per SRS-RPT-004.
+         *     - `category_breakdown`: spending per category from the first day of the period to
+         *       `as_of`, largest first (ties by name), zero omitted, percent of that actual
+         *       (SRS-RPT-005).
+         *     - `recent_transactions`: the 5 latest transactions dated on or before `as_of`
+         *       (newest date, then newest recorded).
+         *     - `pace` per SRS-RPT-008.
+         *     Percents have one decimal, rounded half away from zero. Deleted transactions never
+         *     count (SRS-RPT-006). Field codes for `date`: `invalid_format`, `date_in_future`,
+         *     `date_too_old` (before 2000-01-01).
+         */
         get: operations["getDashboard"];
         put?: never;
         post?: never;
@@ -986,6 +1006,14 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        /**
+         * @description A Monday–Sunday week (budget engine §5). `segments` come from the budgets of the
+         *     months the week touches; `target_amount` is the sum of their non-null targets (null
+         *     when all are null or no budget exists); `has_untracked_segments` is true when a
+         *     segment is untracked or a month the week touches has no budget; `actual_amount` is
+         *     the spending of the whole week; `status` is that of the week's last segment (BR-005
+         *     applied to the part of the week in its last month).
+         */
         Week: {
             /** Format: date */
             week_start: string;
@@ -997,6 +1025,7 @@ export interface components {
             difference: components["schemas"]["SignedMoney"] | null;
             /** @description max(target − actual, 0). */
             remaining_target?: components["schemas"]["Money"] | null;
+            /** @description target is not null and actual > target. */
             over_target: boolean;
             status: components["schemas"]["SegmentStatus"];
             has_untracked_segments: boolean;
@@ -2271,6 +2300,7 @@ export interface operations {
                     "application/json": components["schemas"]["Dashboard"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
         };
@@ -2300,6 +2330,7 @@ export interface operations {
                     "application/json": components["schemas"]["WeeklyReport"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
         };
@@ -2326,6 +2357,7 @@ export interface operations {
                     "application/json": components["schemas"]["MonthlyReport"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
         };
