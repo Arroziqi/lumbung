@@ -2,7 +2,7 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.7.1
+version: 1.8.0
 owner: Tech Lead
 last_updated: 2026-12-01
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
@@ -224,7 +224,7 @@ CREATE TABLE ledger.transactions (
         REFERENCES ledger.categories (id, household_id),
     CONSTRAINT ck_transactions_type   CHECK (type IN ('expense')),        -- 'income' in MVP 3
     CONSTRAINT ck_transactions_source CHECK (source IN ('web')),          -- channels in MVP 2
-    CONSTRAINT ck_transactions_total  CHECK (total_amount >= 0),
+    CONSTRAINT ck_transactions_total  CHECK (total_amount BETWEEN 0 AND 100000000000), -- 100 × max subtotal (OQ-14)
     CONSTRAINT ck_transactions_items  CHECK (item_count BETWEEN 1 AND 100),
     CONSTRAINT ck_transactions_date   CHECK (transaction_date >= DATE '2000-01-01'),
     CONSTRAINT uq_transactions_identity UNIQUE (id, household_id)
@@ -253,8 +253,8 @@ CREATE TABLE ledger.transaction_items (
     CONSTRAINT uq_items_position UNIQUE (transaction_id, position),
     CONSTRAINT ck_items_quantity CHECK (quantity > 0 AND quantity <= 1000000),
     CONSTRAINT ck_items_basis    CHECK (price_basis IN ('unit', 'total')),
-    CONSTRAINT ck_items_price    CHECK (unit_price BETWEEN 0 AND 1000000000),
-    CONSTRAINT ck_items_subtotal CHECK (subtotal BETWEEN 0 AND 1000000000000000)
+    CONSTRAINT ck_items_price    CHECK (unit_price BETWEEN 0 AND 1000000000000), -- derived t ÷ q for basis total
+    CONSTRAINT ck_items_subtotal CHECK (subtotal BETWEEN 0 AND 1000000000)        -- SRS-TRX-004 (OQ-14)
 );
 CREATE INDEX ix_items_transaction ON ledger.transaction_items (transaction_id);
 CREATE INDEX ix_items_name_trgm ON ledger.transaction_items
@@ -291,7 +291,9 @@ CREATE CONSTRAINT TRIGGER trg_items_totals
 ```
 
 Migrations: `0002_create_categories.sql` (categories — M2), `0003_create_transactions.sql`
-(transactions, items, totals trigger — M2). Item quantity is written as a decimal string
+(transactions, items, totals trigger — M2), `0004_limit_transaction_amounts.sql` (amount
+checks above — M5.5, OQ-14: every stored amount stays below 2^53; the unit price check
+allows the derived total-basis unit price, up to 10^12). Item quantity is written as a decimal string
 cast to `NUMERIC(18,3)`; amounts are computed by the application (BR-002) and re-checked
 at commit by `trg_items_totals`. Recording locks the category `FOR SHARE`, so a concurrent
 archive cannot slip in (SRS-CAT-004).
@@ -441,6 +443,7 @@ target, status or revision moved. A concurrent first `PUT` hits
 | 1.5.0 | 2026-11-30 | household migration 0003 (invitations); named FK `fk_invitations_household`; query catalog rows for invitations. |
 | 1.4.1 | 2026-11-30 | Query catalog: member list and owner lock (no DDL change). |
 | 1.4.0 | 2026-11-30 | household migration 0002 (households, members); named FK `fk_members_household`; query catalog rows for membership reads. |
+| 1.8.0 | 2026-12-01 | Ledger amount checks (OQ-14): item subtotal ≤ 10^9, transaction total ≤ 10^11, stored unit price ≤ 10^12 (migration 0004). |
 | 1.3.0 | 2026-11-27 | `identity.user_avatars` (ADR-0016). |
 | 1.2.1 | 2026-11-25 | Default category colors aligned with design tokens (ADR-0014). |
 | 1.2.0 | 2026-11-25 | `identity.password_resets` (OQ-01). |

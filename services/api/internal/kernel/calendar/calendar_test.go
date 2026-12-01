@@ -102,3 +102,34 @@ func TestPeriod(t *testing.T) {
 		t.Fatal("expected error for 2026-02-30")
 	}
 }
+
+// Testing strategy §3 property: for every month 2000-01..2100-12 the segments are
+// contiguous, cover the month (Σ days = days in month), each lies inside one
+// Monday–Sunday week, and there are 4–6 of them (BR-005, budget engine §2).
+func TestSegments_PropertiesEveryMonth(t *testing.T) {
+	t.Parallel()
+	for p := (Period{Year: 2000, Month: time.January}); p.Year <= 2100; p = p.Add(1) {
+		segs := Segments(p)
+		if n := len(segs); n < 4 || n > 6 {
+			t.Fatalf("%s: %d segments", p, n)
+		}
+		next, sum := p.First(), 0
+		for i, s := range segs {
+			switch {
+			case !s.Start.Equal(next):
+				t.Fatalf("%s segment %d starts %s; want %s (contiguous)", p, i, s.Start, next)
+			case s.End.Before(s.Start) || s.Days != s.Start.DaysUntil(s.End)+1:
+				t.Fatalf("%s segment %d: %s..%s has %d days", p, i, s.Start, s.End, s.Days)
+			case !s.WeekStart.Equal(MondayOnOrBefore(s.Start)) || s.End.After(s.WeekStart.AddDays(6)):
+				t.Fatalf("%s segment %d: %s..%s is not inside the week of %s", p, i, s.Start, s.End, s.WeekStart)
+			case i < len(segs)-1 && s.End.Weekday() != time.Sunday:
+				t.Fatalf("%s segment %d ends on %s, not at the week's end", p, i, s.End.Weekday())
+			}
+			sum += s.Days
+			next = s.End.AddDays(1)
+		}
+		if !segs[len(segs)-1].End.Equal(p.Last()) || sum != p.Days() {
+			t.Fatalf("%s: segments end %s, Σ days %d; want %s, %d", p, segs[len(segs)-1].End, sum, p.Last(), p.Days())
+		}
+	}
+}

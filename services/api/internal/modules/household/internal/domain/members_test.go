@@ -25,7 +25,7 @@ func TestParseRole(t *testing.T) {
 	}
 }
 
-// SRS-HH-005, BR-013, AC-007-2, AC-007-3.
+// SRS-HH-004, SRS-HH-005, BR-013, AC-007-2, AC-007-3.
 func TestCheckRoleChange(t *testing.T) {
 	t.Parallel()
 	me, other := ids.New(), ids.New()

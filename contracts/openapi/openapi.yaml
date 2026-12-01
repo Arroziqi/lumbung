@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.10.0
+  version: 1.11.0
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -1264,7 +1264,11 @@ components:
     ItemInput:
       type: object
       required: [name, quantity]
-      description: Exactly one of `unit_price` or `line_total` (BR-002).
+      description: >-
+        Exactly one of `unit_price` or `line_total` (BR-002). The item subtotal
+        (`line_total`, or round_half_up(quantity × unit_price)) MUST be at most
+        1 000 000 000; otherwise `items[i].unit_price` fails with `out_of_range`
+        (SRS-TRX-004, OQ-14).
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
         quantity: { $ref: '#/components/schemas/Quantity' }
@@ -1285,8 +1289,13 @@ components:
         quantity: { $ref: '#/components/schemas/Quantity' }
         unit: { type: string }
         price_basis: { type: string, enum: [unit, total] }
-        unit_price: { $ref: '#/components/schemas/Money' }
-        subtotal: { $ref: '#/components/schemas/Money' }
+        unit_price:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          maximum: 1000000000000
+          description: As sent for `unit`; derived round_half_up(line_total ÷ quantity) for `total` (informational, up to 10^12).
+        subtotal:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          maximum: 1000000000
     RecordTransactionRequest:
       type: object
       required: [category_id, transaction_date, items]
@@ -1325,7 +1334,10 @@ components:
         transaction_date: { type: string, format: date }
         description: { type: [string, 'null'] }
         notes: { type: [string, 'null'] }
-        total_amount: { $ref: '#/components/schemas/Money' }
+        total_amount:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          maximum: 100000000000
+          description: Σ item subtotals; at most 100 × 1 000 000 000.
         items:
           type: array
           items: { $ref: '#/components/schemas/Item' }

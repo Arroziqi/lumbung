@@ -32,7 +32,7 @@ func (r *recorder) InvitationSent(_ context.Context, id ids.ID) error {
 	return nil
 }
 
-// SRS-HH-011, AC-005-1, AC-005-2: one send; success is recorded, failure is not and
+// SRS-NTF-001, SRS-HH-011, AC-005-1, AC-005-2: one send through the Mailer port; success is recorded, failure is not and
 // never fails the handler (no retry, the invitation stays).
 func TestInvitation(t *testing.T) {
 	t.Parallel()

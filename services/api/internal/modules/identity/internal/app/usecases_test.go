@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"net/netip"
 	"strings"
 	"testing"
@@ -33,7 +34,7 @@ func register(t *testing.T, h *harness, email, pw string) SessionResult {
 	return res
 }
 
-// AC-001-1, AC-001-4: account created, logged in, password hashed.
+// SRS-AUTH-001, AC-001-1, AC-001-4: account created, logged in, password hashed.
 func TestRegister_CreatesUserAndSession(t *testing.T) {
 	h := newHarness()
 	res := register(t, h, " ani@mail.com ", "rahasia123")
@@ -141,7 +142,7 @@ func TestRefresh_UnknownEmptyAndExpired(t *testing.T) {
 	wantCode(t, err, "session_expired")
 }
 
-// AC-002-4: logout revokes; refresh then fails. Logout is idempotent.
+// SRS-AUTH-006, AC-002-4: logout revokes; refresh then fails. Logout is idempotent.
 func TestLogout(t *testing.T) {
 	h := newHarness()
 	res := register(t, h, "ani@mail.com", "rahasia123")
@@ -166,8 +167,8 @@ func TestGetMe(t *testing.T) {
 	wantCode(t, err, "unauthenticated")
 }
 
-// AC-022-1..5: reset flow, same answer for unknown email, single use, superseded,
-// expiry, and all sessions revoked.
+// SRS-AUTH-009..011, AC-022-1..5: reset flow, same answer for unknown email, single use,
+// superseded, expiry, and all sessions revoked.
 func TestPasswordReset_Flow(t *testing.T) {
 	h := newHarness()
 	ip := netip.MustParseAddr("10.0.0.1")
@@ -214,6 +215,26 @@ func TestPasswordReset_RateLimitedPerEmail(t *testing.T) {
 		}
 	}
 	wantCode(t, RequestPasswordReset{h.deps}.Execute(ctx, "X@mail.com", netip.MustParseAddr("10.0.0.2")), "rate_limited")
+}
+
+// SRS-AUTH-009: the 11th request from one IP within an hour is rate-limited, whatever
+// the email (found by the M5.5 release traceability audit: only the per-email limit was tested).
+func TestPasswordReset_RateLimitedPerIP(t *testing.T) {
+	h := newHarness()
+	ip := netip.MustParseAddr("10.0.0.7")
+	for i := range 10 {
+		if err := (RequestPasswordReset{h.deps}).Execute(ctx, fmt.Sprintf("orang%d@mail.com", i), ip); err != nil {
+			t.Fatalf("request %d: %v", i+1, err)
+		}
+	}
+	err := RequestPasswordReset{h.deps}.Execute(ctx, "lain@mail.com", ip)
+	wantCode(t, err, "rate_limited")
+	if e, _ := apperr.As(err); e.RetryAfter <= 0 {
+		t.Fatal("rate limit must carry Retry-After")
+	}
+	if err := (RequestPasswordReset{h.deps}).Execute(ctx, "lain@mail.com", netip.MustParseAddr("10.0.0.8")); err != nil {
+		t.Fatalf("another IP: %v", err)
+	}
 }
 
 // Directory contract: known users by ID; unknown IDs skipped; empty input needs no query.

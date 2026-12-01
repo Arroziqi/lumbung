@@ -63,7 +63,7 @@ func reasons(changes []Change) map[Reason]int {
 	return m
 }
 
-// TV-001: today 2027-01-20, create Feb 2027 = 2.000.000 → 4 × 500.000, all planned.
+// TV-001 (SRS-BUD-004, BR-006): today 2027-01-20, create Feb 2027 = 2.000.000 → 4 × 500.000, all planned.
 func TestTV001_FutureBudget(t *testing.T) {
 	t.Parallel()
 	b, ch := InitialAllocation(period("2027-02"), 2_000_000, day("2027-01-20"), spending{}.actual)
@@ -260,7 +260,7 @@ func TestTV010_ReserveIsActual(t *testing.T) {
 	expect(t, "TV-010", b, []int64{500000, 516667, 500000, 550000}, "cccp")
 }
 
-// TV-011: no reads from 2027-01-20 to 2027-02-24; one reconcile runs the rollovers in
+// TV-011 (SRS-BUD-006, BR-008): no reads from 2027-01-20 to 2027-02-24; one reconcile runs the rollovers in
 // order. W1 is opened too, but its target does not change (2.000.000 over the same four
 // weeks), so per §4 it writes no revision: 4 rollovers, 3 revision batches (OQ-12).
 func TestTV011_LazyRollovers(t *testing.T) {

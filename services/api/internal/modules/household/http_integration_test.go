@@ -412,7 +412,7 @@ func TestHousehold_MembersRolesSettings(t *testing.T) {
 	status(t, e.do("DELETE", h+"/members/"+again.String(), w.budiTok, nil), 404, "not_found")
 }
 
-// BR-013 under concurrency: two owners demote each other at the same time; the owner
+// BR-013, SRS-HH-004 under concurrency: two owners demote each other at the same time; the owner
 // row lock lets exactly one succeed, so one owner always remains.
 func TestHousehold_LastOwnerConcurrency(t *testing.T) {
 	for range 5 {
