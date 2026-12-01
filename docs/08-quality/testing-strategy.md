@@ -2,9 +2,9 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.2.7
+version: 1.2.8
 owner: Tech Lead
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
 ---
 
@@ -78,16 +78,16 @@ the web app, the API and the specs share one "today" (ADR-0022). Keep the instan
 away from midnight in Asia/Jakarta (browser and server clocks drift by the run's length).
 
 A journey runs once the milestone that builds it lands (ADR-0020 §5). Status
-2026-11-30 (summary — normative source: ADR-0020):
+2026-12-01 (summary — normative source: ADR-0020):
 
 | ID | Status | Missing until |
 | -- | ------ | ------------- |
 | E2E-01 | runs in full (register → onboarding → create household → default categories visible → reload, log out, log in back to the household) | — |
 | E2E-03 | runs in full (4 items incl. 0.5 kg line total → Rp80.000 previewed and saved, page unchanged) | — |
-| E2E-02 | quick entry part runs (`US-009` test: Teh 10k saved as Rp10.000 over the current page) | M4 overview week card |
+| E2E-02 | runs in full (`reporting.spec.ts`: owner sets this month's budget from the overview CTA; quick entry Teh 10k over the overview → the week card's remaining target drops by Rp10.000 without a reload; then pace verdict "Rp178.333 di atas rencana", over target, week change, categories, over budget — AC-018-1..4, AC-009-2, AC-009-4) | — |
 | E2E-06, E2E-08 | run in full (one test: invite by link, register through the link, join; member sees no owner actions, API 403) | — |
 | E2E-07 | runs in full (email invitation read from Mailpit → register with that address → join) | — |
-| E2E-04 | list part runs (edit a price → total recalculated; stale edit refused; delete → gone from the list; undo after save) | M4 reports |
+| E2E-04 | list and overview parts run (edit a price → total recalculated, overview's latest transactions show it; stale edit refused; delete → gone from the list and the overview; undo after save) | M4.3 monthly report |
 | E2E-05 | runs in full (owner sets next month → all weeks planned, Σ targets = budget; change with reason → revision 2 listed; same amount → no revision; following month suggests the last amount; this month → one current week) | — |
 | E2E-09 | runs in full | — |
 
