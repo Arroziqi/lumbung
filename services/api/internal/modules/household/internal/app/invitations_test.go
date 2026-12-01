@@ -107,7 +107,7 @@ func withInvitations(t *testing.T) (fixture, *invStore, *fakeClock) {
 
 var ip = netip.MustParseAddr("192.0.2.7")
 
-// US-004 AC-004-1, AC-004-4, SRS-HH-007, SRS-HH-008.
+// US-004 AC-004-1, AC-004-4, SRS-HH-006 (link kind), SRS-HH-007, SRS-HH-008.
 func TestCreateAndListInvitations(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -231,7 +231,7 @@ func TestInvitationRateLimit(t *testing.T) {
 
 func tokenIn(url string) string { return url[strings.Index(url, "#t=")+3:] }
 
-// US-005: AC-005-1 (email sent), AC-005-2 (send fails, invitation stays), AC-005-3
+// US-005, SRS-HH-006 (email kind): AC-005-1 (email sent), AC-005-2 (send fails, invitation stays), AC-005-3
 // (other address), AC-005-4 (resend), SRS-HH-012 (email hint), SRS-HH-016 (limit).
 func TestEmailInvitations(t *testing.T) {
 	t.Parallel()

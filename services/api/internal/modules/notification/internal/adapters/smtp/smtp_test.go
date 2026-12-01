@@ -99,6 +99,7 @@ func TestSend_PlainTextUTF8(t *testing.T) {
 	}
 }
 
+// SRS-NTF-001..003: SMTP errors never carry the message body (the link).
 func TestSend_ErrorHidesContent(t *testing.T) {
 	t.Parallel()
 	m, _ := New("smtp://127.0.0.1:1", "a@b.co")

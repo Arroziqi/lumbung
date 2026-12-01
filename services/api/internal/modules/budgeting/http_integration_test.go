@@ -219,7 +219,9 @@ func (w world) spend(t *testing.T, date string, amount int) {
 }
 
 // US-015, US-016, US-017 through HTTP and PostgreSQL with the golden vectors
-// TV-001 → TV-002 → TV-003 (first half) → TV-004 of the budget engine spec.
+// TV-001 → TV-002 → TV-003 (first half) → TV-004 of the budget engine spec
+// (SRS-BUD-003 revisions and same amount, SRS-BUD-004 segments, SRS-BUD-006 rollover,
+// SRS-BUD-008 allocation revisions with reason).
 func TestBudgeting_GoldenJourney(t *testing.T) {
 	w := newWorld(t)
 	e, b := w.e, "/households/"+w.hid+"/budgets/2027-02"
@@ -377,7 +379,7 @@ func TestBudgeting_AuthorizationAndValidation(t *testing.T) {
 	}
 }
 
-// SRS-BUD-010: concurrent first PUTs for one period make one budget, one revision.
+// SRS-BUD-001, SRS-BUD-010: concurrent first PUTs for one period make one budget, one revision.
 func TestBudgeting_ConcurrentCreate(t *testing.T) {
 	w := newWorld(t)
 	e := w.e

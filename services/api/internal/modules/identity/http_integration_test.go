@@ -153,7 +153,8 @@ func decode(t *testing.T, rec *httptest.ResponseRecorder) authBody {
 	return b
 }
 
-// US-001, US-002 end to end through HTTP and PostgreSQL.
+// US-001, US-002 end to end through HTTP and PostgreSQL (SRS-AUTH-001, SRS-AUTH-004 token
+// lifetime and cookie attributes, SRS-AUTH-005, SRS-AUTH-006).
 func TestIdentity_RegisterLoginRefreshLogout(t *testing.T) {
 	e := newEnv(t)
 	reg := e.do(call{method: "POST", path: "/auth/register", body: map[string]string{"email": "Ani@Mail.com", "password": "rahasia123", "full_name": "Ani Lestari"}})
@@ -227,7 +228,8 @@ func TestIdentity_LoginRateLimit(t *testing.T) {
 	}
 }
 
-// US-022 end to end: forgot → reset → old password fails, sessions revoked, single use.
+// US-022 end to end (SRS-AUTH-009..011): forgot → reset → old password fails, sessions
+// revoked, single use.
 func TestIdentity_PasswordReset(t *testing.T) {
 	e := newEnv(t)
 	reg := e.do(call{method: "POST", path: "/auth/register", body: map[string]string{"email": "ani@mail.com", "password": "rahasia123", "full_name": "Ani Lestari"}})
