@@ -67,6 +67,22 @@ export function useLogout() {
   });
 }
 
+/**
+ * US-023 SRS-PRF-001: change the own name. The session user is replaced with the server's
+ * answer, and other features' queries are refetched because they show member names
+ * (member list, "Dicatat oleh").
+ */
+export function useUpdateProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { full_name: string }) => unwrap(await api.PATCH('/me', { body })),
+    onSuccess: (user) => {
+      qc.setQueryData(identityKeys.session, user);
+      void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'identity' });
+    },
+  });
+}
+
 export function useRequestReset() {
   return useMutation({
     mutationFn: async (body: { email: string }) => {
