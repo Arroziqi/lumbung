@@ -148,9 +148,7 @@
       "inviteInvalid": "Tautan undangan tidak valid. Salin lagi seluruh tautan dari pesan undangan."
     },
     "overview": {
-      "title": "Ringkasan",
-      "emptyTitle": "Belum ada transaksi",
-      "emptyLead": "Tekan + Catat untuk mencatat pengeluaran. Ringkasan mingguan tampil di sini nanti."
+      "title": "Ringkasan"
     },
     "nav": {
       "label": "Navigasi rumah tangga",
@@ -453,5 +451,71 @@
     "historyTitle": "Riwayat anggaran",
     "revisionMeta": "Revisi {n} · {name} · {date}",
     "amountShown": "Jumlah anggaran"
+  },
+  "reporting": {
+    "title": "Ringkasan",
+    "loading": "Memuat ringkasan…",
+    "retry": "Coba lagi",
+    "emptyTitle": "Belum ada transaksi",
+    "emptyLead": "Catat pengeluaran pertamamu dengan + Catat. Cukup nama barang dan harga.",
+    "week": {
+      "title": "Minggu ini",
+      "spent": "Pengeluaran minggu ini",
+      "spentLabel": "Pengeluaran minggu ini",
+      "noTarget": "Belum ada target karena anggaran bulan ini belum diatur.",
+      "overBadge": "Di atas target",
+      "onTrackBadge": "Sesuai rencana",
+      "overLabel": "Melebihi target",
+      "remainingLabel": "Sisa target",
+      "progress": "Realisasi terhadap target",
+      "actual": "Realisasi",
+      "target": "Target",
+      "partial": "Sebagian minggu ini jatuh di bulan yang belum punya anggaran, jadi targetnya hanya untuk hari yang sudah dianggarkan."
+    },
+    "pace": {
+      "title": "Laju pengeluaran {month}",
+      "detail": "Detail",
+      "spentLabel": "Terpakai bulan ini",
+      "spentThisMonth": "terpakai bulan ini",
+      "noBudgetOwner": "Atur anggaran supaya terlihat apakah pengeluaran sesuai rencana.",
+      "noBudgetMember": "Pemilik rumah tangga belum mengatur anggaran bulan ini.",
+      "setBudget": "Atur anggaran bulan ini",
+      "verdictLabel": "Laju dibanding rencana",
+      "verdict": {
+        "above": "{amount} di atas rencana",
+        "below": "{amount} di bawah rencana",
+        "on": "Tepat sesuai rencana"
+      },
+      "contextAbove": "{used}% anggaran terpakai per hari ini, padahal bulan baru berjalan {month}% ({elapsed} dari {days} hari).",
+      "contextBelow": "{used}% anggaran terpakai per hari ini, sementara bulan sudah berjalan {month}% ({elapsed} dari {days} hari).",
+      "remaining": "Sisa anggaran",
+      "overBudget": "Melebihi anggaran",
+      "budget": "Anggaran",
+      "legendActual": "Realisasi (kumulatif)",
+      "legendPlan": "Rencana merata",
+      "budgetLine": "Anggaran {amount}",
+      "chartLabel": "Pengeluaran kumulatif bulan ini dibanding rencana merata. Angkanya ada di ringkasan di atas grafik.",
+      "notYet": "Belum terjadi",
+      "tipActual": "Realisasi {amount}",
+      "tipPlan": "Rencana {amount}"
+    },
+    "recent": {
+      "title": "Transaksi terakhir",
+      "all": "Lihat semua",
+      "items": "{count} item"
+    },
+    "change": {
+      "title": "Dibanding minggu lalu",
+      "label": "Perubahan dibanding minggu lalu",
+      "noPrevious": "— (minggu lalu kosong)",
+      "same": "Sama dengan minggu lalu",
+      "more": "lebih banyak dari minggu lalu",
+      "less": "lebih sedikit dari minggu lalu",
+      "figures": "Minggu ini sejauh ini {current} · minggu lalu {previous}"
+    },
+    "categories": {
+      "title": "Kategori bulan ini",
+      "empty": "Belum ada pengeluaran bulan ini."
+    }
   }
 }

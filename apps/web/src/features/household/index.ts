@@ -7,5 +7,4 @@ export { HouseholdShell } from './ui/household-shell';
 export { InvitePage } from './ui/invite';
 export { MembersPage } from './ui/members';
 export { Onboarding } from './ui/onboarding';
-export { OverviewEmpty } from './ui/overview';
 export { HouseholdSettings, SettingsIndex } from './ui/settings';

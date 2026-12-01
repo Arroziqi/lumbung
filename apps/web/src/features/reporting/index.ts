@@ -1,3 +1,4 @@
 // Public API of the reporting feature (frontend architecture §2.1). Other code imports only
 // from this file. Mirrors the backend module of the same name.
-export {};
+export { reportingKeys, useDashboard } from './api/dashboard';
+export { Overview } from './ui/overview';

@@ -48,7 +48,7 @@ test.describe('ledger history', () => {
     await expect(list.getByRole('heading', { level: 2 })).toHaveText([/November 2025/, /Oktober 2025/]);
   });
 
-  test('US-011 + US-012 (E2E-04 list part): edit a price → total recalculated; stale edit refused; delete → gone; undo after save', async ({ page }, info) => {
+  test('US-011 + US-012 (E2E-04 list and overview part): edit a price → total recalculated, overview too; stale edit refused; delete → gone everywhere; undo after save', async ({ page }, info) => {
     await register(page, newUser(info, 'edit'));
     const householdId = await createHousehold(page, 'Keluarga Ani');
     const [id] = await seedTransactions(page, householdId, [{ category: 'Makan & Minum', date: jakartaDate(-1), name: 'Teh', amount: 10000 }]);
@@ -65,6 +65,10 @@ test.describe('ledger history', () => {
     await sheet.getByRole('button', { name: 'Simpan perubahan' }).click();
     await expect(page.getByText('Perubahan disimpan.')).toBeVisible();
     await expect(page.getByLabel('Total', { exact: true })).toHaveText('Rp12.000');
+    // E2E-04 overview part: the dashboard shows the edited amount (MT-RP-08).
+    await page.getByRole('banner').getByRole('link', { name: 'Ringkasan', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Transaksi terakhir' }).getByRole('link', { name: /Teh/ })).toContainText('Rp12.000');
+    await page.goto(`/h/${householdId}/transactions/${id}`);
 
     // AC-011-2: someone else saves first (version 2 → 3), then this page saves version 2.
     await page.evaluate(async ({ householdId, id }) => {
@@ -89,6 +93,10 @@ test.describe('ledger history', () => {
     await expect(page.getByRole('heading', { name: 'Belum ada transaksi' })).toBeVisible();
     await page.goto(`/h/${householdId}/transactions/${id}`);
     await expect(page.getByRole('heading', { name: 'Transaksi tidak ditemukan' })).toBeVisible();
+    // E2E-04 overview part: a deleted transaction counts nowhere (SRS-RPT-006, MT-RP-08).
+    await page.getByRole('banner').getByRole('link', { name: 'Ringkasan', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Belum ada transaksi' })).toBeVisible();
+    await expect(page.getByRole('region', { name: /^Laju pengeluaran/ }).getByLabel('Terpakai bulan ini')).toHaveText('Rp0');
 
     // Undo right after recording (UX spec §3.2): the new transaction is deleted again.
     await page.goto(`/h/${householdId}/transactions`);

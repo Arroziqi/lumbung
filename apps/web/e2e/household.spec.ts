@@ -41,6 +41,10 @@ test.describe('household', () => {
       await device.getByRole('button', { name: 'Gabung sebagai Budi Santoso' }).click(); // AC-006-2
       await expect(device).toHaveURL(`/h/${householdId}/overview`);
       await expect(device.getByRole('banner').getByText('Budi Santoso · Anggota')).toBeVisible();
+      // AC-018-2 (member): no budget → info text, no CTA (MT-RP-02).
+      const pace = device.getByRole('region', { name: /^Laju pengeluaran/ });
+      await expect(pace.getByText('Pemilik rumah tangga belum mengatur anggaran bulan ini.')).toBeVisible();
+      await expect(pace.getByRole('link', { name: 'Atur anggaran bulan ini' })).toHaveCount(0);
 
       // E2E-08: no owner actions for a member (SRS §4, MT-HH-13, MT-HH-19).
       await device.getByRole('banner').getByRole('link', { name: 'Pengaturan' }).click();
