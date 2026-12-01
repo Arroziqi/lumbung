@@ -86,6 +86,10 @@ A journey runs once the milestone that builds it lands (ADR-0020 §5). Status
 | E2E-05 | runs in full (owner sets next month → all weeks planned, Σ targets = budget; change with reason → revision 2 listed; same amount → no revision; following month suggests the last amount; this month → one current week) | — |
 | E2E-09 | runs in full | — |
 
+Feature tests outside the E2E IDs follow the same rule. The AC-011-4 test (`budgeting.spec.ts`)
+needs an earlier and a later week in the current month, so it skips in the first and the
+last week of a month until the fixed-clock flag above exists.
+
 Code: `apps/web/e2e/` (one spec per journey group; helpers in `e2e/support/`). Test
 names start with the E2E ID. Specs import `test` from `e2e/support/test.ts`, which gives
 each test its own client IP for the per-IP rate limits (ADR-0021).
