@@ -424,6 +424,43 @@ func TestLedger_RecordTransaction(t *testing.T) {
 	if _, err := e.pool.Exec(context.Background(), `UPDATE ledger.transaction_items SET name = name WHERE transaction_id = $1 AND position = 1`, r2.ID); err == nil || !strings.Contains(err.Error(), "totals mismatch") {
 		t.Fatalf("trigger: %v", err)
 	}
+
+	// Amount limits (SRS-TRX-004, OQ-14): the largest allowed amounts are stored; a line
+	// above them is out_of_range. A tiny quantity with the largest line total stores a
+	// derived unit price of 10^12 (BR-002, informational; the old check made this a 500).
+	item := func(q, price string, amount int64) map[string]any {
+		return map[string]any{"name": "Barang", "quantity": q, price: amount}
+	}
+	tx := func(items ...any) map[string]any {
+		return map[string]any{"category_id": makan, "transaction_date": today(), "items": items}
+	}
+	biggest := e.do("POST", base, w.ownerTok, tx(item("0.001", "line_total", 1_000_000_000), item("2", "unit_price", 500_000_000)))
+	status(t, biggest, 201, "")
+	if got := decode[struct {
+		Total int64 `json:"total_amount"`
+		Items []struct {
+			UnitPrice int64 `json:"unit_price"`
+		}
+	}](t, biggest); got.Total != 2_000_000_000 || got.Items[0].UnitPrice != 1_000_000_000_000 {
+		t.Fatalf("largest amounts stored as %+v", got)
+	}
+	over := e.do("POST", base, w.ownerTok, tx(item("2", "unit_price", 500_000_001)))
+	status(t, over, 422, "validation_failed")
+	if !strings.Contains(over.Body.String(), `"field":"items[0].unit_price","code":"out_of_range"`) {
+		t.Errorf("subtotal above Rp1.000.000.000: %s", over.Body.String())
+	}
+	// 100 items at the largest subtotal: the largest possible total, Rp100.000.000.000.
+	var many []any
+	for range 100 {
+		many = append(many, item("1", "line_total", 1_000_000_000))
+	}
+	most := e.do("POST", base, w.ownerTok, tx(many...))
+	status(t, most, 201, "")
+	if got := decode[struct {
+		Total int64 `json:"total_amount"`
+	}](t, most); got.Total != 100_000_000_000 {
+		t.Fatalf("largest total %d", got.Total)
+	}
 }
 
 type page struct {

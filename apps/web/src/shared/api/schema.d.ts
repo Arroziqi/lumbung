@@ -893,7 +893,7 @@ export interface components {
             color?: string | null;
             archived: boolean;
         };
-        /** @description Exactly one of `unit_price` or `line_total` (BR-002). */
+        /** @description Exactly one of `unit_price` or `line_total` (BR-002). The item subtotal (`line_total`, or round_half_up(quantity × unit_price)) MUST be at most 1 000 000 000; otherwise `items[i].unit_price` fails with `out_of_range` (SRS-TRX-004, OQ-14). */
         ItemInput: {
             name: string;
             quantity: components["schemas"]["Quantity"];
@@ -911,6 +911,7 @@ export interface components {
             unit: string;
             /** @enum {string} */
             price_basis: "unit" | "total";
+            /** @description As sent for `unit`; derived round_half_up(line_total ÷ quantity) for `total` (informational, up to 10^12). */
             unit_price: components["schemas"]["Money"];
             subtotal: components["schemas"]["Money"];
         };
@@ -945,6 +946,7 @@ export interface components {
             transaction_date: string;
             description?: string | null;
             notes?: string | null;
+            /** @description Σ item subtotals; at most 100 × 1 000 000 000. */
             total_amount: components["schemas"]["Money"];
             items: components["schemas"]["Item"][];
             version: number;

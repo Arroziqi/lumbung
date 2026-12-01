@@ -29,6 +29,7 @@ type amountsFixture struct {
 		ID        string `json:"id"`
 		UnitPrice int64  `json:"unit_price"`
 		Subtotal  int64  `json:"subtotal"`
+		Error     string `json:"error"`
 	} `json:"items"`
 	Transactions []struct {
 		ID    string        `json:"id"`
@@ -94,6 +95,12 @@ func TestAmountsFixture_Items(t *testing.T) {
 			}
 			// The same amounts through the validated path the HTTP handler uses.
 			items, total, errs := BuildItems([]ItemInput{c.input(t)})
+			if c.Error != "" {
+				if len(errs) != 1 || errs[0].Field != "items[0].unit_price" || errs[0].Code != c.Error {
+					t.Fatalf("BuildItems errs %v; want items[0].unit_price %s", errs, c.Error)
+				}
+				return
+			}
 			if errs != nil {
 				t.Fatalf("BuildItems: %v", errs)
 			}
@@ -142,8 +149,8 @@ func TestAmountsFixture_Quantities(t *testing.T) {
 }
 
 // Testing strategy §3 property: for random valid item lists (1–100 items, any quantity
-// and price within SRS-TRX-004), each amount equals BR-002 computed with math/big and
-// total_amount = Σ subtotal.
+// and price within SRS-TRX-004, subtotal ≤ 10^9), each amount equals BR-002 computed with
+// math/big, total_amount = Σ subtotal, and the total stays ≤ 10^11 (OQ-14).
 func TestBuildItems_TotalIsSumOfSubtotals(t *testing.T) {
 	t.Parallel()
 	r := rand.New(rand.NewPCG(2026, 12))
@@ -159,6 +166,10 @@ func TestBuildItems_TotalIsSumOfSubtotals(t *testing.T) {
 			in[i] = ItemInput{Name: "Barang", Quantity: quantity.Q(qm).String()}
 			sub := new(big.Int)
 			if r.IntN(2) == 0 {
+				// The largest unit price whose subtotal stays ≤ MaxSubtotal for this quantity.
+				if limit := (money.MaxSubtotal.Int64()*1000 + 499) / qm; p > limit {
+					p = r.Int64N(limit + 1)
+				}
 				in[i].UnitPrice = &p
 				sub.Mul(big.NewInt(qm), big.NewInt(p)).Add(sub, big.NewInt(500)).Quo(sub, big.NewInt(1000))
 			} else {
@@ -175,7 +186,7 @@ func TestBuildItems_TotalIsSumOfSubtotals(t *testing.T) {
 		for _, it := range items {
 			sum += it.Subtotal
 		}
-		if total != sum || big.NewInt(total.Int64()).Cmp(want) != 0 {
+		if total != sum || big.NewInt(total.Int64()).Cmp(want) != 0 || total > 100*money.MaxSubtotal {
 			t.Fatalf("case %d: total %d, Σ subtotal %d, exact %s", n, total, sum, want)
 		}
 	}

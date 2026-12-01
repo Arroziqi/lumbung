@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared BR-002 cases (SRS §3, ADR-0004, testing strategy §3). The Go tests (ledger domain, kernel quantity) and the web tests (S-06 preview) both read this file; a case that passes on one side only is a parity bug. Expected values were computed with exact integer arithmetic, not with either implementation. Amounts are integer IDR; quantities are API strings (dot decimal). `amount_inputs` and `ui` fields are web-only: the API takes integers and dot decimals.",
+  "$comment": "Shared BR-002 cases (SRS §3, ADR-0004, testing strategy §3). The Go tests (ledger domain, kernel quantity) and the web tests (S-06 preview) both read this file; a case that passes on one side only is a parity bug. Expected values were computed with exact integer arithmetic, not with either implementation. An item with `error` has the BR-002 amounts shown but is rejected: its subtotal is above 1 000 000 000 (SRS-TRX-004, OQ-14; `out_of_range` on `items[i].unit_price`). Amounts are integer IDR; quantities are API strings (dot decimal). `amount_inputs` and `ui` fields are web-only: the API takes integers and dot decimals.",
   "items": [
     { "id": "BR-002 ayam", "quantity": "0.5", "basis": "total", "price": 24000, "unit_price": 48000, "subtotal": 24000 },
     { "id": "BR-002 telur", "quantity": "1", "basis": "unit", "price": 28000, "unit_price": 28000, "subtotal": 28000 },
@@ -13,9 +13,11 @@
     { "id": "total, unit price 0.5 rounds up", "quantity": "2", "basis": "total", "price": 1, "unit_price": 1, "subtotal": 1 },
     { "id": "total, unit price 6666.67 rounds up", "quantity": "3", "basis": "total", "price": 20000, "unit_price": 6667, "subtotal": 20000 },
     { "id": "total, smallest quantity and largest line total", "quantity": "0.001", "basis": "total", "price": 1000000000, "unit_price": 1000000000000, "subtotal": 1000000000 },
-    { "id": "unit, largest quantity and price", "quantity": "1000000", "basis": "unit", "price": 1000000000, "unit_price": 1000000000, "subtotal": 1000000000000000 },
-    { "id": "unit, q × p above 2^53 (exact integers needed)", "quantity": "397063.129", "basis": "unit", "price": 56235531, "unit_price": 56235531, "subtotal": 22329055899836 },
-    { "id": "unit, q × p above 2^53, second case", "quantity": "998659.045", "basis": "unit", "price": 985193254, "unit_price": 985193254, "subtotal": 983872154180082 }
+    { "id": "unit, subtotal exactly at the limit", "quantity": "2", "basis": "unit", "price": 500000000, "unit_price": 500000000, "subtotal": 1000000000 },
+    { "id": "unit, subtotal Rp2 over the limit", "quantity": "2", "basis": "unit", "price": 500000001, "unit_price": 500000001, "subtotal": 1000000002, "error": "out_of_range" },
+    { "id": "unit, largest quantity and price (rejected)", "quantity": "1000000", "basis": "unit", "price": 1000000000, "unit_price": 1000000000, "subtotal": 1000000000000000, "error": "out_of_range" },
+    { "id": "unit, q × p above 2^53 (exact integers needed; rejected)", "quantity": "397063.129", "basis": "unit", "price": 56235531, "unit_price": 56235531, "subtotal": 22329055899836, "error": "out_of_range" },
+    { "id": "unit, q × p above 2^53, second case (rejected)", "quantity": "998659.045", "basis": "unit", "price": 985193254, "unit_price": 985193254, "subtotal": 983872154180082, "error": "out_of_range" }
   ],
   "transactions": [
     {

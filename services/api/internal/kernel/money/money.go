@@ -14,6 +14,10 @@ type IDR int64
 const (
 	// MaxPrice is the largest unit price or line total (SRS-TRX-004).
 	MaxPrice IDR = 1_000_000_000
+	// MaxSubtotal is the largest item subtotal (SRS-TRX-004, OQ-14). With at most 100
+	// items a transaction total stays ≤ 100 000 000 000, so every stored amount fits a
+	// JavaScript number exactly (ADR-0004).
+	MaxSubtotal IDR = 1_000_000_000
 	// MaxBudget is the largest monthly budget (SRS-BUD-002).
 	MaxBudget IDR = 1_000_000_000_000
 )

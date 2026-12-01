@@ -56,6 +56,8 @@ export function totalPreview(items: EntryItem[]): number {
 export type EntryErrors = Record<string, string>;
 
 const MAX_PRICE = 1_000_000_000;
+/** Largest item subtotal (SRS-TRX-004, OQ-14); only quantity × unit price can pass it. */
+const MAX_SUBTOTAL = 1_000_000_000;
 
 /** Client checks mirroring SRS-TRX-002..004; the server stays authoritative. */
 export function validateEntry(f: EntryForm, today: string): EntryErrors {
@@ -74,6 +76,7 @@ export function validateEntry(f: EntryForm, today: string): EntryErrors {
     if (it.price.trim() === '') e[`${p}price`] = 'required';
     else if (price === null || price < 0 || price > MAX_PRICE) e[`${p}price`] = 'invalid_price';
     if (parseQty(it.qty) === null) e[`${p}quantity`] = 'invalid_quantity';
+    else if (price !== null && !e[`${p}price`] && (itemSubtotal(it) ?? 0) > MAX_SUBTOTAL) e[`${p}price`] = 'subtotal_too_large';
     const unit = it.unit.trim();
     if (!unit) e[`${p}unit`] = 'required';
     else if (unit.length > 30) e[`${p}unit`] = 'too_long';

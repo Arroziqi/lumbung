@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseIDR } from '@/shared/lib/money';
 import { computeItem, parseQty, qtyToApi } from '@/shared/lib/quantity';
-import { itemSubtotal, newItem, totalPreview, type Basis, type EntryItem } from './entry';
+import { itemSubtotal, newItem, totalPreview, validateEntry, type Basis, type EntryItem } from './entry';
 
 // Testing strategy §3: the S-06 preview and the backend read the same BR-002 cases from
 // contracts/fixtures/amounts.json. A case failing here or in the Go test
@@ -12,7 +12,7 @@ import { itemSubtotal, newItem, totalPreview, type Basis, type EntryItem } from 
 
 interface FixtureItem { quantity: string; basis: Basis; price: number }
 interface Fixture {
-  items: (FixtureItem & { id: string; unit_price: number; subtotal: number })[];
+  items: (FixtureItem & { id: string; unit_price: number; subtotal: number; error?: string })[];
   transactions: { id: string; items: FixtureItem[]; total: number }[];
   quantities: { input: string; milli?: number; canonical?: string; error?: string; ui?: number }[];
   amount_inputs: { input: string; amount: number | null }[];
@@ -37,6 +37,9 @@ describe('amounts.json parity (BR-002)', () => {
     expect(milli).not.toBeNull();
     expect(computeItem(milli!, c.basis, c.price)).toEqual({ unitPrice: c.unit_price, subtotal: c.subtotal });
     expect(itemSubtotal(entry(c))).toBe(c.subtotal);
+    // The form refuses what the API refuses (out_of_range on unit_price → the price field).
+    const errors = validateEntry({ items: [{ ...entry(c), name: 'Barang' }], categoryId: 'c', date: '2026-11-30', description: '', notes: '' }, '2026-11-30');
+    expect(errors).toEqual(c.error ? { 'items[0].price': 'subtotal_too_large' } : {});
   });
 
   it.each(fixture.transactions.map((c) => [c.id, c] as const))('transaction: %s', (_, c) => {

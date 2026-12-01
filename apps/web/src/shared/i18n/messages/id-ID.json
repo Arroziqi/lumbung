@@ -361,7 +361,8 @@
         "date_too_old": "Tanggal paling awal 1 Jan 2000.",
         "exactly_one_price_required": "Isi harga.",
         "not_found": "Kategori tidak ditemukan. Muat ulang halaman.",
-        "too_many_items": "Paling banyak 100 item."
+        "too_many_items": "Paling banyak 100 item.",
+        "subtotal_too_large": "Harga × jumlah paling banyak Rp1.000.000.000."
       },
       "undo": "Batalkan",
       "undone": "Dibatalkan. Transaksi dihapus.",

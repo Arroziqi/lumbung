@@ -156,6 +156,10 @@ func BuildItems(in []ItemInput) ([]Item, money.IDR, []apperr.FieldError) {
 			continue // keep collecting errors; amounts are meaningless now
 		}
 		unitPrice, subtotal := ItemAmounts(q, basis, money.IDR(amount))
+		if subtotal > money.MaxSubtotal { // only q × unit_price can exceed it (SRS-TRX-004, OQ-14)
+			add(&apperr.FieldError{Field: p + "unit_price", Code: "out_of_range"})
+			continue
+		}
 		items = append(items, Item{Position: i + 1, Name: name, Quantity: q, Unit: unit, PriceBasis: basis, UnitPrice: unitPrice, Subtotal: subtotal})
 		total += subtotal
 	}
