@@ -46,6 +46,8 @@ type HouseholdRepo interface {
 	Remove(ctx context.Context, householdID, memberID, by ids.ID, now time.Time) error
 	// Members lists active members, oldest first.
 	Members(ctx context.Context, householdID ids.ID) ([]domain.Member, error)
+	// ShareHousehold reports whether a and b are active members of a common household.
+	ShareHousehold(ctx context.Context, a, b ids.ID) (bool, error)
 }
 
 // NewInvitation is an invitation to store; TokenHash is the SHA-256 of the token.

@@ -32,6 +32,8 @@ type User struct {
 	PasswordHash string
 	FullName     string
 	Locale       string
+	// AvatarETag identifies the stored profile photo; empty without one (ADR-0016).
+	AvatarETag string
 }
 
 // NormalizeEmail trims the address and checks its format and length. The stored form

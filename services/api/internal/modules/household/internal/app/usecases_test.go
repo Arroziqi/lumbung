@@ -86,6 +86,20 @@ func (r *repo) Members(_ context.Context, hid ids.ID) ([]domain.Member, error) {
 	return out, nil
 }
 
+func (r *repo) ShareHousehold(_ context.Context, a, b ids.ID) (bool, error) {
+	for _, ma := range r.members {
+		if ma.UserID != a || r.removed[ma.ID] {
+			continue
+		}
+		for _, mb := range r.active(ma.HouseholdID) {
+			if mb.UserID == b {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
 type directory map[ids.ID]UserInfo
 
 func (d directory) Users(_ context.Context, userIDs []ids.ID) (map[ids.ID]UserInfo, error) {

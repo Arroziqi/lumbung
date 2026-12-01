@@ -93,6 +93,31 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) error {
 	return err
 }
 
+const deleteAvatar = `-- name: DeleteAvatar :exec
+DELETE FROM identity.user_avatars WHERE user_id = $1
+`
+
+func (q *Queries) DeleteAvatar(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAvatar, userID)
+	return err
+}
+
+const getAvatar = `-- name: GetAvatar :one
+SELECT bytes, etag FROM identity.user_avatars WHERE user_id = $1
+`
+
+type GetAvatarRow struct {
+	Bytes []byte
+	Etag  string
+}
+
+func (q *Queries) GetAvatar(ctx context.Context, userID uuid.UUID) (GetAvatarRow, error) {
+	row := q.db.QueryRow(ctx, getAvatar, userID)
+	var i GetAvatarRow
+	err := row.Scan(&i.Bytes, &i.Etag)
+	return i, err
+}
+
 const getPasswordResetByTokenHash = `-- name: GetPasswordResetByTokenHash :one
 SELECT id, user_id, expires_at, used_at, invalidated_at
 FROM identity.password_resets WHERE token_hash = $1
@@ -148,7 +173,9 @@ func (q *Queries) GetSessionByTokenHash(ctx context.Context, refreshTokenHash st
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, full_name, locale FROM identity.users WHERE lower(email) = lower($1::text)
+SELECT u.id, u.email, u.password_hash, u.full_name, u.locale, a.etag AS avatar_etag
+FROM identity.users u LEFT JOIN identity.user_avatars a ON a.user_id = u.id
+WHERE lower(u.email) = lower($1::text)
 `
 
 type GetUserByEmailRow struct {
@@ -157,6 +184,7 @@ type GetUserByEmailRow struct {
 	PasswordHash string
 	FullName     string
 	Locale       string
+	AvatarEtag   pgtype.Text
 }
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error) {
@@ -168,12 +196,15 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEm
 		&i.PasswordHash,
 		&i.FullName,
 		&i.Locale,
+		&i.AvatarEtag,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, password_hash, full_name, locale FROM identity.users WHERE id = $1
+SELECT u.id, u.email, u.password_hash, u.full_name, u.locale, a.etag AS avatar_etag
+FROM identity.users u LEFT JOIN identity.user_avatars a ON a.user_id = u.id
+WHERE u.id = $1
 `
 
 type GetUserByIDRow struct {
@@ -182,6 +213,7 @@ type GetUserByIDRow struct {
 	PasswordHash string
 	FullName     string
 	Locale       string
+	AvatarEtag   pgtype.Text
 }
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error) {
@@ -193,18 +225,22 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 		&i.PasswordHash,
 		&i.FullName,
 		&i.Locale,
+		&i.AvatarEtag,
 	)
 	return i, err
 }
 
 const getUserSummaries = `-- name: GetUserSummaries :many
-SELECT id, email, full_name FROM identity.users WHERE id = ANY($1::uuid[])
+SELECT u.id, u.email, u.full_name, a.etag AS avatar_etag
+FROM identity.users u LEFT JOIN identity.user_avatars a ON a.user_id = u.id
+WHERE u.id = ANY($1::uuid[])
 `
 
 type GetUserSummariesRow struct {
-	ID       uuid.UUID
-	Email    string
-	FullName string
+	ID         uuid.UUID
+	Email      string
+	FullName   string
+	AvatarEtag pgtype.Text
 }
 
 func (q *Queries) GetUserSummaries(ctx context.Context, ids []uuid.UUID) ([]GetUserSummariesRow, error) {
@@ -216,7 +252,12 @@ func (q *Queries) GetUserSummaries(ctx context.Context, ids []uuid.UUID) ([]GetU
 	var items []GetUserSummariesRow
 	for rows.Next() {
 		var i GetUserSummariesRow
-		if err := rows.Scan(&i.ID, &i.Email, &i.FullName); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.FullName,
+			&i.AvatarEtag,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -336,5 +377,28 @@ type UpdatePasswordParams struct {
 
 func (q *Queries) UpdatePassword(ctx context.Context, arg UpdatePasswordParams) error {
 	_, err := q.db.Exec(ctx, updatePassword, arg.ID, arg.PasswordHash, arg.UpdatedAt)
+	return err
+}
+
+const upsertAvatar = `-- name: UpsertAvatar :exec
+INSERT INTO identity.user_avatars (user_id, content_type, bytes, etag, updated_at)
+VALUES ($1, 'image/webp', $2, $3, $4)
+ON CONFLICT (user_id) DO UPDATE SET bytes = EXCLUDED.bytes, etag = EXCLUDED.etag, updated_at = EXCLUDED.updated_at
+`
+
+type UpsertAvatarParams struct {
+	UserID    uuid.UUID
+	Bytes     []byte
+	Etag      string
+	UpdatedAt pgtype.Timestamptz
+}
+
+func (q *Queries) UpsertAvatar(ctx context.Context, arg UpsertAvatarParams) error {
+	_, err := q.db.Exec(ctx, upsertAvatar,
+		arg.UserID,
+		arg.Bytes,
+		arg.Etag,
+		arg.UpdatedAt,
+	)
 	return err
 }

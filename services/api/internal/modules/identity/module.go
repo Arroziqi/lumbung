@@ -14,6 +14,7 @@ import (
 	"lumbung/services/api/internal/modules/identity/internal/adapters/http"
 	"lumbung/services/api/internal/modules/identity/internal/adapters/password"
 	"lumbung/services/api/internal/modules/identity/internal/adapters/postgres"
+	"lumbung/services/api/internal/modules/identity/internal/adapters/webp"
 	"lumbung/services/api/internal/modules/identity/internal/app"
 	"lumbung/services/api/internal/platform/auth"
 	"lumbung/services/api/internal/platform/clock"
@@ -36,6 +37,8 @@ type Deps struct {
 	// CookieSecure sets Secure on the refresh cookie (false only in local development).
 	CookieSecure     bool
 	TrustedProxyHops int
+	// Peers tells whether two users share a household (household.Peers; SRS-PRF-004).
+	Peers HouseholdPeers
 }
 
 // Module wires the module's use cases and adapters.
@@ -52,12 +55,14 @@ func New(d Deps) *Module {
 		UoW: d.UoW, Users: repos.Users(), Sessions: repos.Sessions(), Resets: repos.Resets(),
 		Hasher: password.Argon2id{P: password.Default}, Tokens: d.Tokens, Limiter: d.Limiter,
 		Notifier: busNotifier{d.Bus}, Clock: d.Clock, NewToken: newToken,
+		Avatars: repos.Avatars(), Images: webp.Normalizer{}, Peers: d.Peers,
 	}
 	h := &http.Handlers{
 		Register: app.Register{Deps: core}, Login: app.Login{Deps: core}, Refresh: app.Refresh{Deps: core},
 		Logout: app.Logout{Deps: core}, RequestReset: app.RequestPasswordReset{Deps: core},
 		ResetPassword: app.ResetPassword{Deps: core}, GetMe: app.GetMe{Deps: core},
 		UpdateProfile: app.UpdateProfile{Deps: core},
+		Avatar:        http.AvatarHandlers{Put: app.PutAvatar{Deps: core}, Delete: app.DeleteAvatar{Deps: core}, Get: app.GetAvatar{Deps: core}},
 		RequireAuth:   auth.Require(d.Tokens), CookieSecure: d.CookieSecure, TrustedProxyHops: d.TrustedProxyHops,
 	}
 	return &Module{deps: d, http: h, dir: directory{app.LookupUsers{Deps: core}}}

@@ -46,3 +46,11 @@ type IdentityUser struct {
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
 }
+
+type IdentityUserAvatar struct {
+	UserID      uuid.UUID
+	ContentType string
+	Bytes       []byte
+	Etag        string
+	UpdatedAt   pgtype.Timestamptz
+}

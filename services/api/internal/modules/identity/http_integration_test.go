@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"image"
 	"io"
 	"log/slog"
 	"net/http"
@@ -14,8 +15,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/HugoSmits86/nativewebp"
 	"github.com/jackc/pgx/v5/pgxpool"
+	xwebp "golang.org/x/image/webp"
 
+	"lumbung/services/api/internal/kernel/ids"
 	"lumbung/services/api/internal/modules/identity"
 	"lumbung/services/api/internal/platform/auth"
 	"lumbung/services/api/internal/platform/clock"
@@ -33,6 +37,13 @@ type env struct {
 	pool   *pgxpool.Pool
 	mu     sync.Mutex
 	tokens []string // reset tokens captured from PasswordResetRequested
+	peers  peerSet  // stands in for household.Peers (SRS-PRF-004)
+}
+
+type peerSet map[[2]string]bool
+
+func (p peerSet) ShareHousehold(_ context.Context, a, b ids.ID) (bool, error) {
+	return p[[2]string{a.String(), b.String()}] || p[[2]string{b.String(), a.String()}], nil
 }
 
 func newEnv(t *testing.T) *env {
@@ -45,14 +56,14 @@ func newEnv(t *testing.T) *env {
 	clk := clock.System{}
 	tokens := auth.NewTokens(keys, clk)
 	bus := events.NewBus()
-	e := &env{t: t, pool: pool}
+	e := &env{t: t, pool: pool, peers: peerSet{}}
 	bus.Subscribe(identity.PasswordResetRequested{}.EventName(), "test.capture", events.AfterCommit, func(_ context.Context, ev events.Event) error {
 		e.mu.Lock()
 		e.tokens = append(e.tokens, ev.(identity.PasswordResetRequested).Token)
 		e.mu.Unlock()
 		return nil
 	})
-	m := identity.New(identity.Deps{UoW: database.NewUnitOfWork(pool), Bus: bus, Clock: clk, Tokens: tokens, Limiter: ratelimit.New(clk), CookieSecure: true})
+	m := identity.New(identity.Deps{UoW: database.NewUnitOfWork(pool), Bus: bus, Clock: clk, Tokens: tokens, Limiter: ratelimit.New(clk), CookieSecure: true, Peers: e.peers})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	e.h = httpserver.NewRouter(log, 10*time.Second, pool, m.Routes)
 	return e
@@ -65,16 +76,26 @@ type call struct {
 	bearer       string
 	csrf         bool
 	ip           string
+	// raw and contentType send a non-JSON body (profile photos).
+	raw         []byte
+	contentType string
+	ifNoneMatch string
 }
 
 func (e *env) do(c call) *httptest.ResponseRecorder {
 	e.t.Helper()
-	var raw []byte
+	raw, ct := c.raw, c.contentType
 	if c.body != nil {
 		raw, _ = json.Marshal(c.body)
 	}
+	if ct == "" {
+		ct = "application/json"
+	}
 	req := httptest.NewRequest(c.method, "/api/v1"+c.path, bytes.NewReader(raw))
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", ct)
+	if c.ifNoneMatch != "" {
+		req.Header.Set("If-None-Match", c.ifNoneMatch)
+	}
 	if c.cookie != "" {
 		req.AddCookie(&http.Cookie{Name: "pfa_refresh", Value: c.cookie})
 	}
@@ -272,6 +293,94 @@ func TestIdentity_UpdateProfile(t *testing.T) {
 	status(t, e.do(call{method: "PATCH", path: "/me", body: map[string]string{"full_name": "Budi"}}), 401, "unauthenticated")
 }
 
+func webpImage(t *testing.T, w, h int) []byte {
+	t.Helper()
+	m := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for i := range m.Pix {
+		m.Pix[i] = byte(i * 7)
+	}
+	var b bytes.Buffer
+	if err := nativewebp.Encode(&b, m, nil); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+// US-023 SRS-PRF-002..004 through HTTP and PostgreSQL: upload, avatar_url everywhere the
+// user is returned, caching (ETag, 304), peers vs strangers (AC-023-5), removal (AC-023-4).
+func TestIdentity_Avatar(t *testing.T) {
+	e := newEnv(t)
+	reg := func(email string) (string, string) {
+		rec := e.do(call{method: "POST", path: "/auth/register", body: map[string]string{"email": email, "password": "rahasia123", "full_name": "Ani Lestari"}})
+		status(t, rec, 201, "")
+		var b struct {
+			User struct {
+				ID string `json:"id"`
+			} `json:"user"`
+			AccessToken string `json:"access_token"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &b)
+		return b.User.ID, b.AccessToken
+	}
+	meID, me := reg("ani@mail.com")
+	peerID, peer := reg("budi@mail.com")
+	_, stranger := reg("citra@mail.com")
+	e.peers[[2]string{meID, peerID}] = true
+	path := "/users/" + meID + "/avatar"
+
+	status(t, e.do(call{method: "GET", path: path, bearer: me}), 404, "not_found") // no photo yet
+	status(t, e.do(call{method: "PUT", path: "/me/avatar", bearer: me, raw: webpImage(t, 256, 256), contentType: "image/jpeg"}), 422, "validation_failed")
+	status(t, e.do(call{method: "PUT", path: "/me/avatar", bearer: me, raw: []byte("not an image"), contentType: "image/webp"}), 422, "validation_failed")
+	status(t, e.do(call{method: "PUT", path: "/me/avatar", bearer: me, raw: webpImage(t, 300, 200), contentType: "image/webp"}), 422, "out_of_range")
+	status(t, e.do(call{method: "PUT", path: "/me/avatar", bearer: me, raw: make([]byte, 210*1024), contentType: "image/webp"}), 422, "too_long")
+	status(t, e.do(call{method: "PUT", path: "/me/avatar", raw: webpImage(t, 256, 256), contentType: "image/webp"}), 401, "unauthenticated")
+
+	put := e.do(call{method: "PUT", path: "/me/avatar", bearer: me, raw: webpImage(t, 256, 256), contentType: "image/webp"})
+	status(t, put, 200, "")
+	var u struct {
+		AvatarURL *string `json:"avatar_url"`
+	}
+	_ = json.Unmarshal(put.Body.Bytes(), &u)
+	if u.AvatarURL == nil || !strings.HasPrefix(*u.AvatarURL, "/api/v1"+path+"?v=") {
+		t.Fatalf("avatar_url = %v", u.AvatarURL)
+	}
+	if !strings.Contains(e.do(call{method: "GET", path: "/me", bearer: me}).Body.String(), *u.AvatarURL) {
+		t.Fatal("GET /me does not carry avatar_url")
+	}
+	login := e.do(call{method: "POST", path: "/auth/login", body: map[string]string{"email": "ani@mail.com", "password": "rahasia123"}})
+	if !strings.Contains(login.Body.String(), *u.AvatarURL) {
+		t.Fatal("login response does not carry avatar_url")
+	}
+
+	for _, who := range []string{me, peer} {
+		got := e.do(call{method: "GET", path: path, bearer: who})
+		status(t, got, 200, "")
+		if got.Header().Get("Content-Type") != "image/webp" || got.Header().Get("Cache-Control") != "private, max-age=86400" || got.Header().Get("ETag") == "" {
+			t.Fatalf("headers = %v", got.Header())
+		}
+		if _, err := xwebp.Decode(bytes.NewReader(got.Body.Bytes())); err != nil {
+			t.Fatalf("served image does not decode: %v", err)
+		}
+		status(t, e.do(call{method: "GET", path: path, bearer: who, ifNoneMatch: got.Header().Get("ETag")}), 304, "")
+	}
+	status(t, e.do(call{method: "GET", path: path, bearer: stranger}), 404, "not_found") // AC-023-5
+	status(t, e.do(call{method: "GET", path: "/users/not-a-uuid/avatar", bearer: me}), 404, "not_found")
+	status(t, e.do(call{method: "GET", path: path}), 401, "unauthenticated")
+
+	var n int
+	_ = e.pool.QueryRow(t.Context(), `SELECT octet_length(bytes) FROM identity.user_avatars`).Scan(&n)
+	if n == 0 || n > 204800 {
+		t.Fatalf("stored size = %d", n)
+	}
+
+	status(t, e.do(call{method: "DELETE", path: "/me/avatar", bearer: me}), 204, "")
+	status(t, e.do(call{method: "GET", path: path, bearer: peer}), 404, "not_found")
+	if !strings.Contains(e.do(call{method: "GET", path: "/me", bearer: me}).Body.String(), `"avatar_url":null`) {
+		t.Fatal("avatar_url must be null after removal")
+	}
+	status(t, e.do(call{method: "DELETE", path: "/me/avatar"}), 401, "unauthenticated")
+}
+
 // Testing strategy §8: every implemented identity operation is contract-checked.
 func TestIdentity_ContractCoverage(t *testing.T) {
 	if os.Getenv("TEST_DATABASE_URL") == "" {
@@ -280,7 +389,9 @@ func TestIdentity_ContractCoverage(t *testing.T) {
 	t.Run("register-login", TestIdentity_RegisterLoginRefreshLogout)
 	t.Run("reset", TestIdentity_PasswordReset)
 	t.Run("profile", TestIdentity_UpdateProfile)
-	for _, op := range []string{"register", "login", "refreshSession", "logout", "requestPasswordReset", "resetPassword", "getMe", "updateMe"} {
+	t.Run("avatar", TestIdentity_Avatar)
+	for _, op := range []string{"register", "login", "refreshSession", "logout", "requestPasswordReset", "resetPassword", "getMe", "updateMe",
+		"putMyAvatar", "deleteMyAvatar", "getUserAvatar"} {
 		if !contracttest.Covered(op) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}
