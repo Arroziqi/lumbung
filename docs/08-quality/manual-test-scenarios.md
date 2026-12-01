@@ -2,7 +2,7 @@
 id: MANUAL-TESTS
 title: Manual Test Scenarios
 status: Living
-version: 1.4.0
+version: 1.5.0
 owner: Product Owner
 last_updated: 2026-12-01
 related: [TEST-STRATEGY, US-MVP1]
@@ -81,6 +81,16 @@ Tip: Developer tools → Application → Cookies shows the `pfa_refresh` cookie.
 | MT-ID-27 | Open each page at phone width (developer tools → device toolbar, 375 px). | Card fits the screen, no horizontal scrolling, buttons at least 44 px tall. |
 | MT-ID-28 | Use only the keyboard (Tab, Shift+Tab, Enter) on Masuk and Daftar. | Every field, link and button is reachable with a visible focus ring; Enter submits. |
 | MT-ID-29 | Compare with the prototype (`node design/serve.mjs` → `#/login`, `#/register`, `#/forgot-password`, `#/reset-password`). | Same texts and layout order. |
+
+### 1.5 Profil (S-16, US-023 part 1: name)
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-ID-30 | Signed in with a household, click your initials in the header (or **Pengaturan → Profil**). | **Profil** (`/h/{id}/settings/profile`): initials in a large circle, your name, "email · Pemilik/Anggota"; *Nama* filled in; *Email* greyed out with "Email belum bisa diubah di MVP 1." |
+| MT-ID-31 | Set *Nama* to `A` and press **Simpan**; then clear it and press **Simpan**. | "Minimal 2 karakter." / "Wajib diisi." Nothing is saved (SRS-PRF-001). |
+| MT-ID-32 | Set *Nama* to `  Ani   Putri ` and press **Simpan**. | "Profil disimpan."; the field shows `Ani Putri`; the header reads "Ani Putri · Pemilik" and the initials become "AP". |
+| MT-ID-33 | Open **Anggota & undangan**, and a transaction you recorded. A second member reloads their member list. | "Ani Putri (kamu)" in your list; the other member sees "Ani Putri". |
+| MT-ID-34 | On **Profil**, press **Keluar** at the bottom. | You are on **Masuk** (AC-002-4). |
 
 ## 2. Household — M1 (US-003)
 
