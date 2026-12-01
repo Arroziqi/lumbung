@@ -55,6 +55,37 @@ type TransactionRepo interface {
 	ItemUses(ctx context.Context, householdID ids.ID, since calendar.Date) ([]domain.ItemUse, error)
 	// SpendingByDay sums live transactions per day in from..to (days without spending are absent).
 	SpendingByDay(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]DaySpending, error)
+	// SpendingByCategory sums live transactions per category in from..to, largest first
+	// (ties by name); categories without spending are absent.
+	SpendingByCategory(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]CategorySpending, error)
+	// Recent returns up to limit live transactions dated on or before upTo, newest first.
+	Recent(ctx context.Context, householdID ids.ID, upTo calendar.Date, limit int) ([]Summary, error)
+}
+
+// CategoryRef is a category as reports show it (archived ones still resolve, SRS-CAT-004).
+type CategoryRef struct {
+	ID       ids.ID
+	Name     string
+	Icon     *string
+	Color    *string
+	Archived bool
+}
+
+// CategorySpending is the actual spending of one category (BR-004).
+type CategorySpending struct {
+	Category CategoryRef
+	Amount   money.IDR
+}
+
+// Summary is one transaction in a short list (contract TransactionSummary).
+type Summary struct {
+	ID          ids.ID
+	Date        calendar.Date
+	Category    CategoryRef
+	Total       money.IDR
+	ItemCount   int
+	Description *string
+	FirstItem   string
 }
 
 // DaySpending is the actual spending of one day (BR-004).

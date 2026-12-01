@@ -44,6 +44,7 @@ type Deps struct {
 type Module struct {
 	http    *http.Handlers
 	correct app.RebalanceOnCorrection
+	reader  BudgetReader
 }
 
 // New constructs the module.
@@ -52,11 +53,14 @@ func New(d Deps) *Module {
 		UoW: d.UoW, Budgets: postgres.New(d.UoW), Spending: spending{d.Spending}, Users: users{d.Users},
 		Households: households{d.Members}, Clock: d.Clock,
 	}
-	return &Module{correct: app.RebalanceOnCorrection{Deps: core}, http: &http.Handlers{
+	return &Module{correct: app.RebalanceOnCorrection{Deps: core}, reader: reader{app.ReadBudget{Deps: core}}, http: &http.Handlers{
 		Put: app.PutBudget{Deps: core}, Get: app.GetBudget{Deps: core}, List: app.ListBudgets{Deps: core}, Revisions: app.ListRevisions{Deps: core},
 		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
 	}}
 }
+
+// Budgets returns the BudgetReader contract for reporting.
+func (m *Module) Budgets() BudgetReader { return m.reader }
 
 // Routes mounts the module's HTTP endpoints under /api/v1.
 func (m *Module) Routes(r chi.Router) { m.http.Routes(r) }

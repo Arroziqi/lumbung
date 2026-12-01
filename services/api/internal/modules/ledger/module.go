@@ -42,6 +42,7 @@ type Module struct {
 	http     *http.Handlers
 	seed     app.SeedDefaults
 	spending SpendingReader
+	recent   TransactionReader
 }
 
 // New constructs the module.
@@ -60,11 +61,14 @@ func New(d Deps) *Module {
 		Suggest:     app.ListSuggestions{Deps: core},
 		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
 	}
-	return &Module{http: h, seed: app.SeedDefaults{Deps: core}, spending: spending{app.Spending{Deps: core}}}
+	return &Module{http: h, seed: app.SeedDefaults{Deps: core}, spending: spending{app.Spending{Deps: core}}, recent: transactions{app.RecentTransactions{Deps: core}}}
 }
 
 // Spending returns the SpendingReader contract for budgeting and reporting.
 func (m *Module) Spending() SpendingReader { return m.spending }
+
+// Transactions returns the TransactionReader contract for reporting.
+func (m *Module) Transactions() TransactionReader { return m.recent }
 
 // Routes mounts the module's HTTP endpoints under /api/v1.
 func (m *Module) Routes(r chi.Router) { m.http.Routes(r) }

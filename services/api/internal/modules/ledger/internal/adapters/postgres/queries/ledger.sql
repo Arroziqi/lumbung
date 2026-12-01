@@ -141,3 +141,29 @@ WHERE household_id = @household_id AND deleted_at IS NULL
   AND transaction_date BETWEEN @from_date AND @to_date
 GROUP BY transaction_date
 ORDER BY transaction_date;
+
+-- name: SpendingByCategory :many
+-- SpendingReader.ActualByCategory (SRS-RPT-005): Σ total_amount of live expenses per
+-- category in from..to; categories without spending are absent. Largest first, ties by name.
+SELECT c.id, c.name, c.icon, c.color, c.archived_at, sum(t.total_amount)::bigint AS total
+FROM ledger.transactions t
+JOIN ledger.categories c ON c.id = t.category_id AND c.household_id = t.household_id
+WHERE t.household_id = @household_id AND t.deleted_at IS NULL
+  AND t.transaction_date BETWEEN @from_date AND @to_date
+GROUP BY c.id
+HAVING sum(t.total_amount) > 0
+ORDER BY total DESC, lower(c.name), c.id;
+
+-- name: RecentTransactions :many
+-- TransactionReader.Recent (AC-018-1): the latest live transactions dated on or before
+-- @up_to, in history order (SRS-TRX-011), with their category and first item name.
+SELECT t.id, t.transaction_date, t.description, t.total_amount, t.item_count,
+       c.id AS category_id, c.name AS category_name, c.icon, c.color, c.archived_at,
+       COALESCE((SELECT i.name FROM ledger.transaction_items i
+                 WHERE i.transaction_id = t.id AND i.household_id = t.household_id
+                 ORDER BY i.position LIMIT 1), '')::text AS first_item
+FROM ledger.transactions t
+JOIN ledger.categories c ON c.id = t.category_id AND c.household_id = t.household_id
+WHERE t.household_id = @household_id AND t.deleted_at IS NULL AND t.transaction_date <= @up_to
+ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC
+LIMIT @row_limit;

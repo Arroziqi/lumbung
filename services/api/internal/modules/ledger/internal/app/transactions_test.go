@@ -13,8 +13,10 @@ import (
 )
 
 type txs struct {
-	rows    []domain.Transaction
-	deleted map[ids.ID]bool
+	rows      []domain.Transaction
+	deleted   map[ids.ID]bool
+	lastRange [2]calendar.Date
+	lastLimit int
 }
 
 func (s *txs) Insert(_ context.Context, t domain.Transaction) error {
@@ -99,6 +101,14 @@ func (s *txs) SpendingByDay(_ context.Context, hid ids.ID, from, to calendar.Dat
 		out = append(out, DaySpending{Date: d, Amount: sum[d.String()]})
 	}
 	return out, nil
+}
+func (s *txs) SpendingByCategory(_ context.Context, hid ids.ID, from, to calendar.Date) ([]CategorySpending, error) {
+	s.lastRange = [2]calendar.Date{from, to}
+	return []CategorySpending{{Category: CategoryRef{ID: hid, Name: "Makan"}, Amount: 1}}, nil
+}
+func (s *txs) Recent(_ context.Context, _ ids.ID, upTo calendar.Date, limit int) ([]Summary, error) {
+	s.lastRange, s.lastLimit = [2]calendar.Date{upTo, upTo}, limit
+	return nil, nil
 }
 func (s *txs) SoftDelete(_ context.Context, _, id, _ ids.ID, _ time.Time) error {
 	s.deleted[id] = true
