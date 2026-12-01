@@ -176,10 +176,11 @@ func TestWeekView_AcrossTwoMonths(t *testing.T) {
 	}
 }
 
-// Budget engine §5 as written (OQ-13 open): the status of the week's last segment.
-func TestWeekView_StatusOfTheLastSegment(t *testing.T) {
+// Budget engine §5 (OQ-13 resolved b): BR-005 on the whole week, so the week containing
+// today is current even while its December part has not started.
+func TestWeekView_StatusOfTheWholeWeek_OQ13(t *testing.T) {
 	for _, tt := range []struct{ today, want string }{
-		{"2026-11-30", "planned"}, // OQ-13: the 1–6 Dec segment has not started
+		{"2026-11-30", "current"}, // OQ-13: the 1–6 Dec segment has not started, the week has
 		{"2026-12-01", "current"},
 		{"2026-12-06", "current"},
 		{"2026-12-07", "closed"},

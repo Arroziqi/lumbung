@@ -2,9 +2,9 @@
 id: BUDGET-ENGINE
 title: Budget Engine Specification
 status: Accepted
-version: 1.0.1
+version: 1.0.2
 owner: Tech Lead
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 related: [SRS-MVP1, ADR-0007, DOMAIN-MODEL]
 ---
 
@@ -139,7 +139,9 @@ Week view (reporting) for a week `w`:
 - `has_untracked_segments` = any segment null or missing budget for a month the week touches.
 - `actual` = `A(w, w+6)` (whole week, across months).
 - `difference` = `target − actual` (null if target null).
-- `status` = status of the latest segment of the week (`closed`/`current`/`planned`).
+- `status` = BR-005 applied to the whole week: `closed` if `w + 6 < today`, `current` if
+  `w ≤ today ≤ w + 6`, `planned` if `w > today` (OQ-13). The week containing today is
+  always `current`, also when part of it lies in a month that has not started.
 - Remaining target for the current week = `max(target − actual, 0)`; `over_target = actual > target`.
 
 ## 6. Known behaviors (by design)

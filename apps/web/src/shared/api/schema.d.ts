@@ -1011,8 +1011,9 @@ export interface components {
          *     months the week touches; `target_amount` is the sum of their non-null targets (null
          *     when all are null or no budget exists); `has_untracked_segments` is true when a
          *     segment is untracked or a month the week touches has no budget; `actual_amount` is
-         *     the spending of the whole week; `status` is that of the week's last segment (BR-005
-         *     applied to the part of the week in its last month).
+         *     the spending of the whole week; `status` applies BR-005 to the whole week (closed when it
+         *     ended before today, current when it contains today, planned when it starts after today;
+         *     OQ-13).
          */
         Week: {
             /** Format: date */
