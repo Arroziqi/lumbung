@@ -2,7 +2,7 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.3.1
+version: 1.3.2
 owner: Tech Lead
 last_updated: 2026-12-01
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
@@ -146,6 +146,35 @@ each test its own client IP for the per-IP rate limits (ADR-0021).
 | Contract + authorization tests | 100% of operations covered |
 | E2E smoke (E2E-01, 02, 03, 06) | pass (the parts that exist today, plus E2E-09: §6, ADR-0020) |
 | `govulncheck`, dependency audit | no high/critical |
+| NFR-01 performance (`make perf`, CI job `api / perf`) | p95 dashboard ≤ 300 ms, record transaction ≤ 200 ms with 10k transactions; CI allows 2× (`PERF_FACTOR=2`) |
+
+### 8.1 Performance check (NFR-01, M5.3)
+
+`TestPerf_NFR01` (`internal/bootstrap/perf_test.go`) runs only with `PERF=1` (`make perf`,
+needs `TEST_DATABASE_URL`). Setup:
+
+- It builds the whole app in-process, registers an owner, creates a household (default
+  categories) and sets this month's budget.
+- It seeds 10 000 live transactions spread over the last 365 days, 1–3 items each, in one
+  SQL statement, then runs `ANALYZE`.
+- It checks that the dashboard's month actual equals the database, so the measurement
+  really reads the seeded rows.
+
+Measurement: 20 warm-up requests, then 200 requests each of `getDashboard` and
+`recordTransaction` (two items). Requests go straight to the HTTP handler, so the numbers
+are server side without the network, as NFR-01 defines.
+
+`PERF_FACTOR` multiplies the limits; CI uses 2.
+
+Local result 2026-12-01 (Windows laptop, PostgreSQL 18 on the same machine):
+
+| Operation | p50 | p95 | NFR-01 limit (p95) |
+| --------- | --- | --- | ------------------ |
+| `getDashboard` | 2.4 ms | 3.8 ms | 300 ms |
+| `recordTransaction` | 1.7 ms | 2.8 ms | 200 ms |
+
+Production adds the round trips to a remote database (Neon). Measure there once the API
+host is decided (OQ-09).
 
 ## 9. Running E2E
 

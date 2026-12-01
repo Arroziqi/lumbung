@@ -2,7 +2,7 @@
 id: DELIVERY-PLAN
 title: Delivery Plan — MVP 1
 status: Accepted
-version: 1.10.0
+version: 1.11.0
 owner: Product Owner
 last_updated: 2026-12-01
 related: [PRD-MVP1, US-MVP1, TEST-STRATEGY]
@@ -93,6 +93,7 @@ followed by a usability check (UX spec §8).
 | M5 Hardening | authorization suite complete, concurrency tests, performance check (NFR-01), a11y pass, E2E full | Release criteria |
 | | **Progress 2026-12-01 (M5.1):** M5 split into 5 PRs (Product Owner, 2026-12-01): 1 authorization gate from the contract, 2 budget concurrency (concurrent changes, concurrent reconcile), 3 NFR-01 performance harness with 10k transactions (`make perf`, loose CI job), 4 automated a11y with `@axe-core/playwright` (ADR), 5 amounts parity fixture, release-criteria traceability, testing strategy tidy-up. PR 1 (branch `test/m5-authz-gate`): `contracttest.Row` / `AssertAuthz` enumerate operations per module tag from the contract (testing strategy §4); every module coverage test asserts its tag; a static test checks that every operation has one module tag and that every module calls the gate (verified by deleting one row). Rows added where the gate found gaps: owner allowed rows (categories, transactions, suggestions, budgets, invitations, remove member), creator vs non-creator for transaction edit/delete, anonymous for `listMyHouseholds`, `createHousehold`, the identity `/me` and photo operations, and budget revisions and list for every role. No authorization defect found. |
 | | **Progress 2026-12-01 (M5.2):** branch `test/m5-budget-concurrency` (on top of M5.1). Testing strategy §5 completed: `TestBudgeting_ConcurrentChanges` (3 PUTs with different amounts at once in week 2, three rounds: all 200, one budget revision per change, stored rows equal the same changes applied one by one in revision order) and `TestBudgeting_ConcurrentReconcile` (24 reads of a budget and its year at once after three weeks passed, three rounds: identical responses, rows equal one reconcile, rollovers present). Removing the budget row lock makes the changes test fail; no concurrency defect found. Local runs without `-race` (no cgo on Windows); CI runs them with `-race`. |
+| | **Progress 2026-12-01 (M5.3):** branch `test/m5-perf` (on top of M5.2). NFR-01 harness `TestPerf_NFR01` (`make perf`, `PERF=1`): whole app in-process, 10k seeded transactions (1–3 items, 365 days), dashboard month actual checked against the database, 200 timed requests after 20 warm-ups. Local p95: dashboard 3.8 ms (limit 300), record transaction 2.8 ms (limit 200); no tuning needed. CI job `api / perf` with `PERF_FACTOR=2`. Not measured: production latency with the remote database (waits for OQ-09). |
 
 Order rationale: each milestone builds on contracts of the previous one; budget engine
 domain can start in parallel with M2 because it is pure (inputs are actual amounts).
