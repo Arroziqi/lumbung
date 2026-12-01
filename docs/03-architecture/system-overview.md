@@ -2,9 +2,9 @@
 id: ARCH-OVERVIEW
 title: System Architecture Overview
 status: Accepted
-version: 1.1.0
+version: 1.2.0
 owner: Tech Lead
-last_updated: 2026-11-25
+last_updated: 2026-12-01
 related: [ADR-0002, ADR-0005, ADR-0006, ADR-0011, ARCH-BACKEND, ARCH-FRONTEND]
 ---
 
@@ -74,6 +74,7 @@ flowchart TB
     platform[["platform<br/>(http, db, auth verify, events, config, logging)"]]
   end
   household -- "UserDirectory" --> identity
+  identity -- "Peers (profile photos, ADR-0023)" --> household
   household -. "HouseholdCreated event (sync)" .-> ledger
   household -. "InvitationCreated event" .-> notification
   identity -. "PasswordResetRequested event" .-> notification

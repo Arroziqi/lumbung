@@ -85,7 +85,19 @@
       "save": "Simpan",
       "saving": "Menyimpan…",
       "saved": "Profil disimpan.",
-      "logout": "Keluar"
+      "logout": "Keluar",
+      "addPhoto": "Tambah foto",
+      "changePhoto": "Ganti foto",
+      "removePhoto": "Hapus foto",
+      "photoUploading": "Mengunggah…",
+      "photoHelp": "JPG, PNG, atau WebP, maks. 5 MB. Foto dipotong persegi dan diperkecil ke 256×256 sebelum diunggah. Tanpa foto, inisial yang tampil.",
+      "photoSaved": "Foto profil disimpan.",
+      "photoRemoved": "Foto profil dihapus.",
+      "photoErrors": {
+        "format": "Format harus JPG, PNG, atau WebP.",
+        "size": "Ukuran foto maksimal 5 MB.",
+        "unreadable": "Foto tidak bisa dibaca. Coba foto lain."
+      }
     }
   },
   "errors": {

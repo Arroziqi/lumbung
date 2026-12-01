@@ -1,6 +1,6 @@
 import { expect, newDevice, test } from './support/test';
 import { createHousehold, expectOverview, renameHousehold } from './support/household';
-import { expectDefaultCategories, openCategories } from './support/ledger';
+import { expectDefaultCategories, jakartaDate, openCategories, seedTransactions } from './support/ledger';
 import { expectOnboarding, expectOnLogin, formReady, login, newUser, openForm, register } from './support/identity';
 import { latestEmailTo, resetLinkFrom } from './support/mailpit';
 
@@ -128,5 +128,76 @@ test.describe('identity', () => {
     await page.getByRole('link', { name: 'Profil', exact: true }).click();
     await page.getByRole('main').getByRole('button', { name: 'Keluar', exact: true }).click(); // US-002 logout from Profil
     await expectOnLogin(page);
+  });
+
+  test('US-023: profile photo → header, member list and "Dicatat oleh"; wrong files rejected; remove (SRS-PRF-002..004)', async ({ page }, info) => {
+    const user = newUser(info, 'photo');
+    await register(page, user);
+    const householdId = await createHousehold(page, 'Keluarga Ani');
+    const [txId] = await seedTransactions(page, householdId, [{ category: 'Makan & Minum', date: jakartaDate(), name: 'Beras', amount: 75000 }]);
+
+    await page.goto(`/h/${householdId}/settings/profile`);
+    await formReady(page);
+    const banner = page.getByRole('banner');
+    const main = page.getByRole('main');
+    await expect(main.locator('[data-avatar="initials"]')).toHaveText('AL'); // AC-023-1
+    await expect(main.getByRole('button', { name: 'Tambah foto' })).toBeVisible();
+
+    // Picks a file in the hidden input; images are drawn in the page (no fixtures in the repo).
+    const pick = (kind: 'landscape' | 'gif' | 'big') =>
+      page.evaluate(async (kind) => {
+        let file: File;
+        if (kind === 'landscape') {
+          const c = document.createElement('canvas');
+          c.width = 2400;
+          c.height = 1350;
+          const g = c.getContext('2d')!;
+          g.fillStyle = '#2a6f97';
+          g.fillRect(0, 0, c.width, c.height);
+          g.fillStyle = '#e76f51';
+          g.beginPath();
+          g.arc(1200, 675, 500, 0, Math.PI * 2);
+          g.fill();
+          const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/jpeg', 0.95));
+          file = new File([blob], 'landscape.jpg', { type: 'image/jpeg' });
+        } else if (kind === 'gif') {
+          file = new File([new Uint8Array([71, 73, 70, 56, 57, 97])], 'anim.gif', { type: 'image/gif' });
+        } else {
+          file = new File([new Uint8Array(7 * 1024 * 1024)], 'big.jpg', { type: 'image/jpeg' });
+        }
+        const input = document.getElementById('profile-photo') as HTMLInputElement;
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }, kind);
+
+    await pick('gif'); // AC-023-3
+    await expect(page.getByText('Format harus JPG, PNG, atau WebP.')).toBeVisible();
+    await pick('big');
+    await expect(page.getByText('Ukuran foto maksimal 5 MB.')).toBeVisible();
+    await expect(banner.locator('[data-avatar="initials"]')).toBeVisible(); // nothing changed
+
+    await pick('landscape'); // AC-023-2
+    await expect(page.getByText('Foto profil disimpan.')).toBeVisible();
+    await expect(main.locator('img[data-avatar="photo"]')).toBeVisible();
+    await expect(banner.locator('img[data-avatar="photo"]')).toBeVisible();
+    await expect(main.getByRole('button', { name: 'Ganti foto' })).toBeVisible();
+    const size = await main.locator('img[data-avatar="photo"]').evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]);
+    expect(size).toEqual([256, 256]); // cropped square and resized
+
+    await page.goto(`/h/${householdId}/settings/members`);
+    await expect(main.locator('img[data-avatar="photo"]')).toBeVisible();
+    await page.goto(`/h/${householdId}/transactions/${txId}`);
+    await expect(main.locator('img[data-avatar="photo"]')).toBeVisible(); // "Dicatat oleh"
+
+    await page.goto(`/h/${householdId}/settings/profile`); // AC-023-4
+    await main.getByRole('button', { name: 'Hapus foto' }).click();
+    await expect(page.getByText('Foto profil dihapus.')).toBeVisible();
+    await expect(banner.locator('[data-avatar="initials"]')).toHaveText('AL');
+    await expect(main.getByRole('button', { name: 'Tambah foto' })).toBeVisible();
+    await page.goto(`/h/${householdId}/settings/members`);
+    await expect(main.locator('[data-avatar="initials"]')).toBeVisible();
+    await expect(main.locator('img[data-avatar="photo"]')).toHaveCount(0);
   });
 });

@@ -32,6 +32,7 @@ type Handlers struct {
 	ResetPassword app.ResetPassword
 	GetMe         app.GetMe
 	UpdateProfile app.UpdateProfile
+	Avatar        AvatarHandlers
 	RequireAuth   func(http.Handler) http.Handler
 	// CookieSecure sets the Secure attribute (always true outside local development).
 	CookieSecure bool
@@ -49,6 +50,7 @@ func (h *Handlers) Routes(r chi.Router) {
 	r.Post("/auth/password/reset", h.reset)
 	r.With(h.RequireAuth).Get("/me", h.me)
 	r.With(h.RequireAuth).Patch("/me", h.updateMe)
+	h.avatarRoutes(r)
 }
 
 type userDTO struct {
@@ -67,7 +69,7 @@ type authResponse struct {
 }
 
 func toUser(u domain.User) userDTO {
-	return userDTO{ID: u.ID.String(), Email: u.Email, FullName: u.FullName, Locale: u.Locale}
+	return userDTO{ID: u.ID.String(), Email: u.Email, FullName: u.FullName, Locale: u.Locale, AvatarURL: u.AvatarURL()}
 }
 
 func (h *Handlers) client(r *http.Request) app.Client {

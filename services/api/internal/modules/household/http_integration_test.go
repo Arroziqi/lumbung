@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lumbung/services/api/internal/kernel/ids"
@@ -63,11 +64,13 @@ func newEnv(t *testing.T) *env {
 		return nil
 	})
 	uow := database.NewUnitOfWork(pool)
-	ident := identity.New(identity.Deps{UoW: uow, Bus: bus, Clock: clock.System{}, Tokens: e.tokens, Limiter: ratelimit.New(clock.System{})})
+	peers := &latePeers{} // bound below, as in bootstrap (ADR-0023)
+	ident := identity.New(identity.Deps{UoW: uow, Bus: bus, Clock: clock.System{}, Tokens: e.tokens, Limiter: ratelimit.New(clock.System{}), Peers: peers})
 	m := household.New(household.Deps{
 		UoW: uow, Bus: bus, Clock: clock.System{}, Tokens: e.tokens, Users: ident.Directory(),
 		Limiter: ratelimit.New(clock.System{}), WebBaseURL: "http://web.test", TrustedProxyHops: 0,
 	})
+	peers.Peers = m.Peers()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	// Stands in for notification: one send after commit, success recorded (SRS-HH-011).
 	bus.Subscribe(household.InvitationCreated{}.EventName(), "test.mail", events.AfterCommit, func(ctx context.Context, ev events.Event) error {
@@ -83,10 +86,13 @@ func newEnv(t *testing.T) *env {
 		}
 		return m.Delivery().InvitationSent(ctx, ev.(household.InvitationCreated).InvitationID)
 	})
-	e.h = httptest.NewServer(httpserver.NewRouter(log, 10*time.Second, pool, m.Routes))
+	// Identity routes are mounted too: profile photos are served to household peers.
+	e.h = httptest.NewServer(httpserver.NewRouter(log, 10*time.Second, pool, func(r chi.Router) { m.Routes(r); ident.Routes(r) }))
 	t.Cleanup(e.h.Close)
 	return e
 }
+
+type latePeers struct{ household.Peers }
 
 // user stores a new identity user and returns its ID and a valid access token.
 func (e *env) user() (ids.ID, string) {
@@ -610,6 +616,31 @@ func TestHousehold_InviteByEmail(t *testing.T) {
 }
 
 // Every household operation implemented so far has a contract-checked response.
+// SRS-PRF-004, AC-023-5 across modules: identity asks household whether two users share a
+// household; members see each other's photo, others and former members get 404. The
+// member list carries avatar_url (Member schema).
+func TestHousehold_MemberAvatars(t *testing.T) {
+	w := newWorld(t)
+	e := w.e
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO identity.user_avatars (user_id, bytes, etag) VALUES ($1, '\x52494646', 'abcdef0123456789')`, w.ani); err != nil {
+		t.Fatal(err)
+	}
+	photo := "/users/" + w.ani.String() + "/avatar"
+	status(t, e.do("GET", photo, w.aniTok, nil), 200, "")
+	status(t, e.do("GET", photo, w.budiTok, nil), 200, "")
+	status(t, e.do("GET", photo, w.ciciTok, nil), 404, "not_found")
+
+	list := e.do("GET", "/households/"+w.hid+"/members", w.budiTok, nil)
+	status(t, list, 200, "")
+	want := `"avatar_url":"/api/v1/users/` + w.ani.String() + `/avatar?v=abcdef0123456789"`
+	if !strings.Contains(list.Body.String(), want) || !strings.Contains(list.Body.String(), `"avatar_url":null`) {
+		t.Fatalf("members = %s", list.Body.String())
+	}
+
+	status(t, e.do("DELETE", "/households/"+w.hid+"/members/"+w.budiMember, w.aniTok, nil), 204, "")
+	status(t, e.do("GET", photo, w.budiTok, nil), 404, "not_found") // a former member is no longer a peer
+}
+
 func TestHousehold_ContractCoverage(t *testing.T) {
 	if os.Getenv("TEST_DATABASE_URL") == "" {
 		t.Skip("TEST_DATABASE_URL not set; the subtests that cover the operations skip too")
@@ -619,6 +650,7 @@ func TestHousehold_ContractCoverage(t *testing.T) {
 	t.Run("members", TestHousehold_MembersRolesSettings)
 	t.Run("invitations", TestHousehold_InviteByLink)
 	t.Run("email", TestHousehold_InviteByEmail)
+	t.Run("avatars", TestHousehold_MemberAvatars)
 	for _, op := range []string{"listMyHouseholds", "createHousehold", "getHousehold", "updateHousehold", "listMembers", "changeMemberRole", "removeMember",
 		"listInvitations", "createInvitation", "revokeInvitation", "resendInvitation", "previewInvitation", "acceptInvitation"} {
 		if !contracttest.Covered(op) {

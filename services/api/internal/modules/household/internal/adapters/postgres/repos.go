@@ -148,6 +148,12 @@ func (r *Households) Members(ctx context.Context, householdID ids.ID) ([]domain.
 // Invitations implements app.InvitationRepo.
 type Invitations struct{ *Households }
 
+// ShareHousehold reports whether a and b are active members of a common household
+// (uses ix_members_user).
+func (r *Households) ShareHousehold(ctx context.Context, a, b ids.ID) (bool, error) {
+	return r.q(ctx).ShareHousehold(ctx, sqlc.ShareHouseholdParams{A: a, B: b})
+}
+
 // Invitations returns the invitation repository.
 func (r *Households) Invitations() *Invitations { return &Invitations{r} }
 

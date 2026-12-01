@@ -71,7 +71,7 @@ export function MembersPage({ household, me }: { household: Household; me: User 
           return (
             <li key={m.id} className="grid gap-2 py-3">
               <div className="flex items-center gap-3">
-                <Avatar name={m.full_name} />
+                <Avatar name={m.full_name} src={m.avatar_url} />
                 <span className="grid min-w-0 flex-1">
                   <span className="truncate text-label text-text">{mine ? t('you', { name: m.full_name }) : m.full_name}</span>
                   <span className="truncate text-caption text-text-muted">{m.email}</span>
