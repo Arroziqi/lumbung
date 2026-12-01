@@ -70,7 +70,12 @@ has no authorization test (operation IDs are enumerated from the contract).
 | E2E-09 | Forgot password → reset link from Mailpit → new password works, old session signed out |
 
 Viewports: 390×844 and 1440×900. Clock control: API started with a fixed-clock flag
-in test mode only (`APP_ENV=test`).
+in test mode only (`APP_ENV=test`): Playwright passes `TEST_CLOCK` (default
+`2026-11-18T10:00:00+07:00`, a Wednesday in the third week of a month; override with
+`E2E_TEST_CLOCK`, defined in `e2e/support/clock.ts`). The API clock starts at that
+instant and then runs in real time; every browser context installs the same instant, so
+the web app, the API and the specs share one "today" (ADR-0022). Keep the instant hours
+away from midnight in Asia/Jakarta (browser and server clocks drift by the run's length).
 
 A journey runs once the milestone that builds it lands (ADR-0020 §5). Status
 2026-11-30 (summary — normative source: ADR-0020):
@@ -87,8 +92,8 @@ A journey runs once the milestone that builds it lands (ADR-0020 §5). Status
 | E2E-09 | runs in full | — |
 
 Feature tests outside the E2E IDs follow the same rule. The AC-011-4 test (`budgeting.spec.ts`)
-needs an earlier and a later week in the current month, so it skips in the first and the
-last week of a month until the fixed-clock flag above exists.
+needs an earlier and a later week in the current month; the fixed E2E date provides both
+(no date-dependent skips).
 
 Code: `apps/web/e2e/` (one spec per journey group; helpers in `e2e/support/`). Test
 names start with the E2E ID. Specs import `test` from `e2e/support/test.ts`, which gives
