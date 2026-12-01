@@ -6,6 +6,7 @@ import (
 	"context"
 	"embed"
 	"io/fs"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -14,6 +15,7 @@ import (
 	"lumbung/services/api/internal/kernel/money"
 	"lumbung/services/api/internal/modules/budgeting/internal/adapters/http"
 	"lumbung/services/api/internal/modules/budgeting/internal/adapters/postgres"
+	"lumbung/services/api/internal/modules/budgeting/internal/adapters/subscribers"
 	"lumbung/services/api/internal/modules/budgeting/internal/app"
 	"lumbung/services/api/internal/modules/household"
 	"lumbung/services/api/internal/modules/identity"
@@ -39,12 +41,18 @@ type Deps struct {
 }
 
 // Module wires the module's use cases and adapters.
-type Module struct{ http *http.Handlers }
+type Module struct {
+	http    *http.Handlers
+	correct app.RebalanceOnCorrection
+}
 
 // New constructs the module.
 func New(d Deps) *Module {
-	core := &app.Deps{UoW: d.UoW, Budgets: postgres.New(d.UoW), Spending: spending{d.Spending}, Users: users{d.Users}, Clock: d.Clock}
-	return &Module{http: &http.Handlers{
+	core := &app.Deps{
+		UoW: d.UoW, Budgets: postgres.New(d.UoW), Spending: spending{d.Spending}, Users: users{d.Users},
+		Households: households{d.Members}, Clock: d.Clock,
+	}
+	return &Module{correct: app.RebalanceOnCorrection{Deps: core}, http: &http.Handlers{
 		Put: app.PutBudget{Deps: core}, Get: app.GetBudget{Deps: core}, List: app.ListBudgets{Deps: core}, Revisions: app.ListRevisions{Deps: core},
 		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
 	}}
@@ -53,8 +61,9 @@ func New(d Deps) *Module {
 // Routes mounts the module's HTTP endpoints under /api/v1.
 func (m *Module) Routes(r chi.Router) { m.http.Routes(r) }
 
-// Subscribe registers handlers for other modules' events (ledger corrections: next M3 PR).
-func (m *Module) Subscribe(*events.Bus) {}
+// Subscribe registers handlers for other modules' events: ledger transaction changes
+// rebalance planned targets after commit (budget engine §4.5).
+func (m *Module) Subscribe(b *events.Bus) { subscribers.Register(b, m.correct) }
 
 // Migrations returns the module's schema migrations.
 func Migrations() database.MigrationSet {
@@ -90,4 +99,17 @@ func (u users) Users(ctx context.Context, userIDs []ids.ID) (map[ids.ID]app.User
 		out[id] = app.UserInfo{FullName: s.FullName, AvatarURL: s.AvatarURL}
 	}
 	return out, nil
+}
+
+// households adapts household.Resolver to the app port: the event's actor just wrote to
+// the household as an active member, so resolving them yields its timezone without a new
+// household contract.
+type households struct{ r household.Resolver }
+
+func (h households) Timezone(ctx context.Context, householdID, userID ids.ID) (*time.Location, bool, error) {
+	a, ok, err := h.r.Resolve(ctx, userID, householdID)
+	if err != nil || !ok {
+		return nil, ok, err
+	}
+	return a.Timezone, true, nil
 }

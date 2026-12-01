@@ -244,6 +244,15 @@ Not yet: report and overview updates (M4).
 | MT-BG-09 | Set a budget for a past month. | All weeks *Selesai* and "Tidak dilacak"; changing it adds a revision but no target changes (AC-017-4). |
 | MT-BG-10 | Optional, with `psql lumbung_dev`: `SELECT segment_start, target_amount, status, revision_number FROM budgeting.weekly_allocations ORDER BY segment_start;` and `SELECT reason, count(*) FROM budgeting.weekly_allocation_revisions GROUP BY 1;` | One row per week of each budget; revisions with `initial_allocation`, `budget_changed`, and `week_rollover` after a week change. |
 
+### 4.2 Ledger corrections move later weeks (AC-011-4, SRS-BUD-007)
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-BG-11 | Needs a day after the first week of the month. This month's budget set; record an expense dated in an earlier week of this month (or open one and raise its amount), reopen Anggaran. | Only *Akan datang* weeks go down, by the amount added in total; *Selesai* and *Berjalan* targets stay (AC-011-4, TV-009). |
+| MT-BG-12 | Change that expense's date to this week, then back to an earlier week; then delete it. Reopen Anggaran after each step. | Moving it into this week or deleting it gives the amount back to the later weeks; moving it back takes it again. This week's target never moves. |
+| MT-BG-13 | Record an expense dated last month (with a budget for last month). | No target changes in last month or this month. |
+| MT-BG-14 | Optional, with `psql`: `SELECT reason, triggered_by IS NOT NULL AS has_author, count(*) FROM budgeting.weekly_allocation_revisions GROUP BY 1, 2;` | `transaction_correction` revisions carry the author of the ledger change. |
+
 Weekly rollovers happen on the first read after a week starts (ADR-0007): open Anggaran
 on a Monday to see last week close and this week's new target.
 
