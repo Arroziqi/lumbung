@@ -89,7 +89,10 @@ function Shell({ householdId, back, children, me }: ShellProps & { me: User }) {
             <Link className={navLink} href={settings} aria-current={path.startsWith(settings) ? 'page' : undefined}>{t('settings.title')}</Link>
           </nav>
           {hh.data ? <RecordExpenseButton householdId={hh.data.id} timeZone={hh.data.timezone} /> : null}
-          <Link href={`${settings}/profile`} className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" aria-label={t('profileLink', { name: userName })}>
+          <Link href={`${settings}/profile`} className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
+            {/* The name comes from hidden text, not aria-label: the initials are visible text, and a
+                label that does not contain them fails WCAG 2.5.3 (label in name). */}
+            <span className="sr-only">{t('profileLink', { name: userName })}</span>
             <Avatar name={userName} src={me.avatar_url} size="sm" />
           </Link>
           <Button variant="ghost" size="sm" onClick={() => logout.mutate()} disabled={logout.isPending}>{t('logout')}</Button>

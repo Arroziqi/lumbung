@@ -568,7 +568,9 @@
       "total": "Total",
       "totalTarget": "Total target",
       "totalActual": "Total realisasi",
-      "note": "Selisih = target − realisasi. Negatif berarti di atas target. Persen \"—\" berarti minggu sebelumnya kosong."
+      "note": "Selisih = target − realisasi. Negatif berarti di atas target. Persen \"—\" berarti minggu sebelumnya kosong.",
+      "scrollChart": "Grafik mingguan, bisa digeser ke samping",
+      "scrollTable": "Semua minggu dalam tabel, bisa digeser ke samping"
     },
     "tabs": {
       "label": "Jenis laporan",
@@ -602,7 +604,9 @@
       "actual": "Realisasi",
       "status": "Status",
       "untracked": "Tidak dilacak",
-      "overTarget": "Di atas target"
+      "overTarget": "Di atas target",
+      "scrollItems": "Isi tabel barang, bisa digeser ke samping",
+      "scrollWeeks": "Isi tabel minggu, bisa digeser ke samping"
     }
   }
 }

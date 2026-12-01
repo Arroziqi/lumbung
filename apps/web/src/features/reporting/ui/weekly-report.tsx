@@ -6,6 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { formatIDR } from '@/shared/lib/money';
 import { Button } from '@/shared/ui/button';
 import { Notice } from '@/shared/ui/notice';
+import { ScrollRegion } from '@/shared/ui/scroll-region';
 import { useWeeklyReport, type ReportWeek } from '../api/weekly';
 import { formatPercent, formatWeek } from '../model/format';
 import { CHART_H, CHART_W, lastWeeks, todayIn, weeklyChart } from '../model/weeks';
@@ -91,7 +92,7 @@ function Chart({ weeks }: { weeks: ReportWeek[] }) {
         <span className="flex items-center gap-1.5"><i className="inline-block size-3 rounded-sm bg-warning-mark" aria-hidden="true" />{t('legendOver')}</span>
         <span className="flex items-center gap-1.5"><i className="inline-block h-0.5 w-4 bg-chart-target" aria-hidden="true" />{t('legendTarget')}</span>
       </figcaption>
-      <div ref={scroller} className="overflow-x-auto">
+      <ScrollRegion ref={scroller} aria-label={t('scrollChart')}>
         <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} className="min-w-[480px] w-full" role="img" aria-label={t('chartLabel')}>
           {g.ticks.map((tk) => (
             <g key={tk.label}>
@@ -116,7 +117,7 @@ function Chart({ weeks }: { weeks: ReportWeek[] }) {
             </g>
           ))}
         </svg>
-      </div>
+      </ScrollRegion>
     </figure>
   );
 }
@@ -128,7 +129,7 @@ function WeeksTable({ weeks, totalActual, totalTarget }: { weeks: ReportWeek[]; 
   return (
     <section className={card} aria-labelledby="weekly-table-title">
       <h2 id="weekly-table-title" className="text-heading text-text">{t('tableTitle')}</h2>
-      <div className="overflow-x-auto rounded-md border border-border">
+      <ScrollRegion aria-label={t('scrollTable')} className="rounded-md border border-border">
         <table className="w-full min-w-[560px] text-body-sm">
           <thead className="bg-primary-soft text-left text-caption text-primary-text">
             <tr>
@@ -176,7 +177,7 @@ function WeeksTable({ weeks, totalActual, totalTarget }: { weeks: ReportWeek[]; 
             </tr>
           </tfoot>
         </table>
-      </div>
+      </ScrollRegion>
       <p className="text-caption text-text-muted">{t('note')}</p>
     </section>
   );

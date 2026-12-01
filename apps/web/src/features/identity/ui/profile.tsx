@@ -88,7 +88,8 @@ export function ProfileSettings({ me, roleLabel }: { me: User; roleLabel?: strin
               id="profile-photo"
               type="file"
               accept={AVATAR_ACCEPT}
-              className="sr-only"
+              // Not in the tab order or the accessibility tree: the button below is the control.
+              hidden
               disabled={photoBusy}
               onChange={(e) => void onPhoto(e.target.files?.[0])}
             />

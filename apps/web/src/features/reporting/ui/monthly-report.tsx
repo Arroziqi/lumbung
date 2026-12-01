@@ -7,6 +7,7 @@ import { cn } from '@/shared/lib/cn';
 import { formatIDR } from '@/shared/lib/money';
 import { Button } from '@/shared/ui/button';
 import { Notice } from '@/shared/ui/notice';
+import { ScrollRegion } from '@/shared/ui/scroll-region';
 import { useMonthlyReport, type MonthlyReport } from '../api/monthly';
 import { addPeriod, formatPercent, formatPeriod, formatWeek } from '../model/format';
 import { todayIn } from '../model/weeks';
@@ -104,7 +105,7 @@ function Report({ r }: { r: MonthlyReport }) {
           {r.top_items.length === 0 ? (
             <p className="text-body-sm text-text-muted">{t('noSpending')}</p>
           ) : (
-            <div className="overflow-x-auto rounded-md border border-border">
+            <ScrollRegion aria-label={t('scrollItems')} className="rounded-md border border-border">
               <table className="w-full text-body-sm tabular-nums">
                 <thead className="bg-primary-soft text-left text-caption text-primary-text">
                   <tr><th className={th}>{t('item')}</th><th className={cn(th, 'text-right')}>{t('times')}</th><th className={cn(th, 'text-right')}>{t('total')}</th></tr>
@@ -119,13 +120,13 @@ function Report({ r }: { r: MonthlyReport }) {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollRegion>
           )}
         </section>
       </div>
       <section className={card} aria-labelledby="m-weeks">
         <h2 id="m-weeks" className="text-heading text-text">{t('weeks')}</h2>
-        <div className="overflow-x-auto rounded-md border border-border">
+        <ScrollRegion aria-label={t('scrollWeeks')} className="rounded-md border border-border">
           <table className="w-full min-w-[420px] text-body-sm tabular-nums">
             <thead className="bg-primary-soft text-left text-caption text-primary-text">
               <tr><th className={th}>{t('week')}</th><th className={cn(th, 'text-right')}>{t('target')}</th><th className={cn(th, 'text-right')}>{t('actual')}</th><th className={th}>{t('status')}</th></tr>
@@ -144,7 +145,7 @@ function Report({ r }: { r: MonthlyReport }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       </section>
     </>
   );
