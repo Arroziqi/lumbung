@@ -419,9 +419,102 @@ func TestReporting_ContractCoverage(t *testing.T) {
 	}
 	t.Run("golden", TestDashboard_GoldenWeekAndPace)
 	t.Run("matrix", TestDashboard_AuthorizationAndValidation)
-	for _, op := range []string{"getDashboard"} {
+	t.Run("weekly", TestWeeklyReport_AC_019)
+	t.Run("weekly matrix", TestWeeklyReport_AuthorizationAndValidation)
+	for _, op := range []string{"getDashboard", "getWeeklyReport"} {
 		if !contracttest.Covered(op) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}
 	}
+}
+
+type weeklyReport struct {
+	From, To string
+	Weeks    []struct {
+		week
+		ChangeVsPrevious struct {
+			Amount  int64
+			Percent *float64
+		} `json:"change_vs_previous"`
+	}
+	TotalActual int64  `json:"total_actual"`
+	TotalTarget *int64 `json:"total_target"`
+}
+
+// US-019 through HTTP and PostgreSQL: Feb 2027 budget (TV-001), W1 500.000, W2 450.000 →
+// W2 target after rollover, change −50.000 (−10,0%) (AC-019-3); a January week without a
+// budget; a deleted expense counts nowhere.
+func TestWeeklyReport_AC_019(t *testing.T) {
+	w := newWorld(t)
+	e := w.e
+	status(t, e.req("PUT", "/households/"+w.hid+"/budgets/2027-02", w.owner, map[string]any{"amount": 2_000_000}, false), 201, "")
+	e.clock.day("2027-02-05")
+	w.spend(t, "Makan & Minum", "2027-02-03", "Belanja", 500_000, "")
+	e.clock.day("2027-02-10")
+	w.spend(t, "Makan & Minum", "2027-02-09", "Belanja", 450_000, "")
+	gone := w.spend(t, "Belanja", "2027-02-10", "Sepatu", 99_000, "")
+	status(t, e.req("DELETE", "/households/"+w.hid+"/transactions/"+gone, w.member, nil, false), 204, "")
+
+	rec := e.req("GET", "/households/"+w.hid+"/reports/weekly?from=2027-01-27&to=2027-02-10", w.member, nil, true)
+	status(t, rec, 200, "")
+	r := decode[weeklyReport](t, rec)
+	if r.From != "2027-01-25" || r.To != "2027-02-14" || len(r.Weeks) != 3 {
+		t.Fatalf("range %s..%s, %d weeks", r.From, r.To, len(r.Weeks))
+	}
+	jan, w1, w2 := r.Weeks[0], r.Weeks[1], r.Weeks[2]
+	if jan.TargetAmount != nil || !jan.HasUntrackedSegments || jan.Status != "closed" || jan.ActualAmount != 0 || jan.ChangeVsPrevious.Percent != nil {
+		t.Fatalf("January week: %+v", jan)
+	}
+	if v(w1.TargetAmount) != 500_000 || w1.ActualAmount != 500_000 || v(w1.Difference) != 0 || w1.Status != "closed" || w1.ChangeVsPrevious.Percent != nil || w1.ChangeVsPrevious.Amount != 500_000 {
+		t.Fatalf("W1: %+v", w1)
+	}
+	// TV-002 kind of rollover: (2.000.000 − 500.000) over three 7-day weeks.
+	if v(w2.TargetAmount) != 500_000 || w2.ActualAmount != 450_000 || v(w2.Difference) != 50_000 || w2.Status != "current" || w2.OverTarget {
+		t.Fatalf("W2: %+v", w2)
+	}
+	if w2.ChangeVsPrevious.Amount != -50_000 || w2.ChangeVsPrevious.Percent == nil || *w2.ChangeVsPrevious.Percent != -10 {
+		t.Fatalf("AC-019-3: %+v", w2.ChangeVsPrevious)
+	}
+	if r.TotalActual != 950_000 || v(r.TotalTarget) != 1_000_000 {
+		t.Fatalf("totals %d %v", r.TotalActual, v(r.TotalTarget))
+	}
+
+	// A household without budgets: no targets anywhere, total_target null.
+	w2nd := newWorld(t)
+	r = decode[weeklyReport](t, w2nd.e.req("GET", "/households/"+w2nd.hid+"/reports/weekly?from=2027-01-01&to=2027-01-20", w2nd.owner, nil, true))
+	if r.TotalTarget != nil || len(r.Weeks) != 4 || r.Weeks[0].WeekStart != "2026-12-28" {
+		t.Fatalf("no budget: %+v", r)
+	}
+}
+
+// SRS §4 read row for reports, and the range validation.
+func TestWeeklyReport_AuthorizationAndValidation(t *testing.T) {
+	w := newWorld(t)
+	path := "/households/" + w.hid + "/reports/weekly"
+	tests := []struct {
+		who, token, query string
+		want              int
+		field             string
+	}{
+		{"owner reads", w.owner, "?from=2027-01-01&to=2027-01-20", 200, ""},
+		{"member reads", w.member, "?from=2027-01-01&to=2027-01-20", 200, ""},
+		{"non-member reads", w.strangers, "?from=2027-01-01&to=2027-01-20", 404, ""},
+		{"anonymous reads", "", "?from=2027-01-01&to=2027-01-20", 401, ""},
+		{"missing", w.member, "", 422, `"field":"from","code":"required"`},
+		{"to before from", w.member, "?from=2027-01-20&to=2027-01-01", 422, `"field":"to","code":"out_of_range"`},
+		{"27 weeks", w.member, "?from=2026-06-01&to=2026-11-30", 422, `"field":"to","code":"out_of_range"`},
+		{"too old", w.member, "?from=1999-12-01&to=2000-01-10", 422, `"field":"from","code":"date_too_old"`},
+		{"26 weeks", w.member, "?from=2026-06-08&to=2026-12-06", 200, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.who, func(t *testing.T) {
+			rec := w.e.req("GET", path+tt.query, tt.token, nil, true)
+			status(t, rec, tt.want, "")
+			if tt.field != "" && !strings.Contains(rec.Body.String(), tt.field) {
+				t.Fatalf("body %s; want %s", rec.Body.String(), tt.field)
+			}
+		})
+	}
+	// Malformed dates are not valid against the contract's `format: date`, so only the status is checked.
+	status(t, w.e.req("GET", path+"?from=01-01-2027&to=2027-01-20", w.member, nil, false), 422, "validation_failed")
 }

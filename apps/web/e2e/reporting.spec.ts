@@ -98,4 +98,46 @@ test.describe('reporting', () => {
     await expect(pace).toContainText('−Rp78.333');
     await expect(recent.getByRole('listitem')).toHaveCount(4);
   });
+
+  test('US-019: weekly report — target, actual, difference, status per week; change −Rp50.000 (−10,0%); "—" after an empty week', async ({ page }, info) => {
+    await register(page, newUser(info, 'mingguan'));
+    const householdId = await createHousehold(page, 'Keluarga Ani');
+    await page.getByRole('banner').getByRole('link', { name: 'Anggaran' }).click();
+    await page.getByRole('button', { name: 'Atur anggaran' }).click();
+    await page.getByLabel('Anggaran bulan ini').fill('2jt');
+    await page.getByRole('button', { name: 'Simpan' }).click();
+    await expect(page.getByText('Anggaran disimpan.')).toBeVisible();
+    // Last week 500.000, this week 450.000; two weeks ago nothing (AC-019-2, AC-019-3).
+    await seedTransactions(page, householdId, [
+      { category: 'Belanja Dapur', date: jakartaDate(-7), name: 'Beras', amount: 500_000 },
+      { category: 'Makan & Minum', date: jakartaDate(), name: 'Bakso', amount: 450_000 },
+    ]);
+
+    await page.getByRole('banner').getByRole('link', { name: 'Laporan' }).click(); // MT-RP-11
+    await expect(page).toHaveURL(`/h/${householdId}/reports/weekly`);
+    await expect(page.getByRole('heading', { name: 'Laporan mingguan', level: 1 })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Realisasi vs target, 8 minggu terakhir' }).getByRole('img')).toBeVisible();
+    const table = page.getByRole('region', { name: 'Tabel mingguan' });
+    const rows = table.locator('tbody tr');
+    await expect(rows).toHaveCount(8);
+
+    // AC-019-1: the newest row is this week, with the server's target and the difference.
+    const dash = await page.evaluate(async (householdId) => {
+      const r = await fetch('/api/v1/auth/refresh', { method: 'POST', headers: { 'X-Requested-With': 'pfa-web' } });
+      const { access_token } = (await r.json()) as { access_token: string };
+      const res = await fetch(`/api/v1/households/${householdId}/dashboard`, { headers: { Authorization: `Bearer ${access_token}` } });
+      return (await res.json()) as { current_week: { target_amount: number } };
+    }, householdId);
+    const now = rows.first();
+    const target = dash.current_week.target_amount;
+    await expect(now).toContainText('Berjalan');
+    await expect(now.locator('td').nth(1)).toHaveText(rp(target));
+    await expect(now.locator('td').nth(2)).toHaveText('Rp450.000');
+    await expect(now.locator('td').nth(3)).toHaveText(rp(target - 450_000));
+    await expect(now.locator('td').nth(4)).toHaveText('−Rp50.000(−10,0%)'); // AC-019-3
+    await expect(rows.nth(1)).toContainText('Selesai');
+    await expect(rows.nth(1).locator('td').nth(2)).toHaveText('Rp500.000');
+    await expect(rows.nth(1).locator('td').nth(4)).toHaveText('—'); // AC-019-2: the week before was empty
+    await expect(table.getByLabel('Total realisasi')).toHaveText('Rp950.000');
+  });
 });

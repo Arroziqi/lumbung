@@ -633,7 +633,18 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Weekly report for the Monday-start weeks covering a date range */
+        /**
+         * Weekly report for the Monday-start weeks covering a date range
+         * @description Any member (SRS-RPT-002, 004, US-019). Read-only; the budgets of every month the
+         *     weeks touch are reconciled first (ADR-0007). `from` is expanded to its Monday and
+         *     `to` to its Sunday; at most 26 weeks. Weeks are oldest first, each as in budget
+         *     engine §5, with `change_vs_previous` against the week before it (the first week is
+         *     compared with the week before `from`; percent null when that week is 0).
+         *     `total_actual` = Σ week actuals; `total_target` = Σ non-null week targets (null when
+         *     no week has one). Deleted transactions never count (SRS-RPT-006).
+         *     Field codes: `required`, `invalid_format`, `date_too_old` (before 2000-01-01),
+         *     `out_of_range` on `to` (before `from`, or more than 26 weeks).
+         */
         get: operations["getWeeklyReport"];
         put?: never;
         post?: never;
@@ -1011,8 +1022,9 @@ export interface components {
          *     months the week touches; `target_amount` is the sum of their non-null targets (null
          *     when all are null or no budget exists); `has_untracked_segments` is true when a
          *     segment is untracked or a month the week touches has no budget; `actual_amount` is
-         *     the spending of the whole week; `status` is that of the week's last segment (BR-005
-         *     applied to the part of the week in its last month).
+         *     the spending of the whole week; `status` applies BR-005 to the whole week (closed when it
+         *     ended before today, current when it contains today, planned when it starts after today;
+         *     OQ-13).
          */
         Week: {
             /** Format: date */
@@ -1102,12 +1114,18 @@ export interface components {
             common_line_totals: components["schemas"]["Money"][];
         };
         WeeklyReport: {
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Monday of the first week.
+             */
             from: string;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Sunday of the last week.
+             */
             to: string;
             weeks: (components["schemas"]["Week"] & {
-                change_vs_previous?: components["schemas"]["Change"];
+                change_vs_previous: components["schemas"]["Change"];
             })[];
             total_actual: components["schemas"]["Money"];
             total_target: components["schemas"]["Money"] | null;

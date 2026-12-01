@@ -89,8 +89,8 @@ type Week struct {
 // WeekView builds the week starting on Monday ws from the budgets found for the months
 // it touches (a month absent from budgets has none) — budget engine §5:
 // target = Σ non-null segment targets (nil if none), actual over the whole week,
-// untracked when a segment is null or a touched month has no budget, status of the
-// week's last segment.
+// untracked when a segment is null or a touched month has no budget, status from the
+// whole week (BR-005, OQ-13).
 func WeekView(ws calendar.Date, budgets []Budget, today calendar.Date, actual Actuals) Week {
 	we := ws.AddDays(6)
 	w := Week{Start: ws, End: we, Actual: actual(ws, we)}
@@ -119,12 +119,7 @@ func WeekView(ws calendar.Date, budgets []Budget, today calendar.Date, actual Ac
 			tracked = true
 		}
 	}
-	last := periods[len(periods)-1]
-	start := ws
-	if last.First().After(ws) {
-		start = last.First()
-	}
-	w.Status = Status(start, we, today)
+	w.Status = Status(ws, we, today)
 	if tracked {
 		diff := target - w.Actual
 		rem := max(diff, 0)
@@ -251,4 +246,46 @@ func MonthPace(asOf calendar.Date, budget *money.IDR, actual Actuals) Pace {
 		pc.PlannedToDate, pc.Difference = &pl, &diff
 	}
 	return pc
+}
+
+// MaxWeeks bounds a weekly report (SRS-RPT-002).
+const MaxWeeks = 26
+
+// ReportWeek is a week of the weekly report with its change against the week before.
+type ReportWeek struct {
+	Week
+	Change Change
+}
+
+// WeeklyReport is the weekly report of SRS-RPT-002 and 004.
+type WeeklyReport struct {
+	From, To    calendar.Date // Monday of the first week, Sunday of the last
+	Weeks       []ReportWeek  // oldest first
+	TotalActual money.IDR
+	TotalTarget *money.IDR // Σ non-null week targets; nil when no week has one
+}
+
+// Weekly builds the report for the weeks from the Monday on or before from to the Sunday
+// on or after to. The first week is compared with the week before it.
+func Weekly(from, to calendar.Date, budgets []Budget, today calendar.Date, actual Actuals) WeeklyReport {
+	ws := calendar.MondayOnOrBefore(from)
+	end := calendar.MondayOnOrBefore(to).AddDays(6)
+	r := WeeklyReport{From: ws, To: end}
+	previous := actual(ws.AddDays(-7), ws.AddDays(-1))
+	var target money.IDR
+	tracked := false
+	for w := ws; !w.After(end); w = w.AddDays(7) {
+		wk := WeekView(w, budgets, today, actual)
+		r.Weeks = append(r.Weeks, ReportWeek{Week: wk, Change: WeekChange(wk.Actual, previous)})
+		previous = wk.Actual
+		r.TotalActual += wk.Actual
+		if wk.Target != nil {
+			target += *wk.Target
+			tracked = true
+		}
+	}
+	if tracked {
+		r.TotalTarget = &target
+	}
+	return r
 }

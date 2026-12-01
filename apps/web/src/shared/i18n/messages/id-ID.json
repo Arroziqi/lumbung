@@ -153,7 +153,8 @@
     "nav": {
       "label": "Navigasi rumah tangga",
       "transactions": "Transaksi",
-      "budgets": "Anggaran"
+      "budgets": "Anggaran",
+      "reports": "Laporan"
     },
     "settings": {
       "title": "Pengaturan",
@@ -516,6 +517,35 @@
     "categories": {
       "title": "Kategori bulan ini",
       "empty": "Belum ada pengeluaran bulan ini."
+    },
+    "weekly": {
+      "title": "Laporan mingguan",
+      "subtitle": "8 minggu terakhir · {range}",
+      "loading": "Memuat laporan…",
+      "retry": "Coba lagi",
+      "emptyTitle": "Belum ada data mingguan",
+      "emptyLead": "Belum ada pengeluaran atau anggaran dalam 8 minggu terakhir. Catat pengeluaran dengan + Catat.",
+      "chartTitle": "Realisasi vs target, {count} minggu terakhir",
+      "legendActual": "Realisasi",
+      "legendOver": "Realisasi di atas target",
+      "legendTarget": "Target",
+      "chartLabel": "Grafik realisasi dan target per minggu; angkanya ada di tabel di bawah.",
+      "tipActual": "Realisasi {amount}",
+      "tipTarget": "Target {amount}",
+      "overTarget": "Di atas target",
+      "tableTitle": "Tabel mingguan",
+      "week": "Minggu",
+      "target": "Target",
+      "actual": "Realisasi",
+      "difference": "Selisih",
+      "change": "vs minggu lalu",
+      "untracked": "Tidak dilacak",
+      "partial": "sebagian",
+      "noPrevious": "Minggu sebelumnya kosong",
+      "total": "Total",
+      "totalTarget": "Total target",
+      "totalActual": "Total realisasi",
+      "note": "Selisih = target − realisasi. Negatif berarti di atas target. Persen \"—\" berarti minggu sebelumnya kosong."
     }
   }
 }

@@ -176,10 +176,11 @@ func TestWeekView_AcrossTwoMonths(t *testing.T) {
 	}
 }
 
-// Budget engine §5 as written (OQ-13 open): the status of the week's last segment.
-func TestWeekView_StatusOfTheLastSegment(t *testing.T) {
+// Budget engine §5 (OQ-13 resolved b): BR-005 on the whole week, so the week containing
+// today is current even while its December part has not started.
+func TestWeekView_StatusOfTheWholeWeek_OQ13(t *testing.T) {
 	for _, tt := range []struct{ today, want string }{
-		{"2026-11-30", "planned"}, // OQ-13: the 1–6 Dec segment has not started
+		{"2026-11-30", "current"}, // OQ-13: the 1–6 Dec segment has not started, the week has
 		{"2026-12-01", "current"},
 		{"2026-12-06", "current"},
 		{"2026-12-07", "closed"},
@@ -205,5 +206,41 @@ func TestWeekView_UntrackedSegment(t *testing.T) {
 	w = WeekView(d("2026-11-16"), []Budget{nov}, today, table(map[string]int64{"2026-11-17": 100_000}))
 	if *w.Target != 250_000 || *w.Remaining != 150_000 || *w.Difference != 150_000 || w.Over || w.Untracked || w.Status != "current" {
 		t.Fatalf("tracked: %+v", w)
+	}
+}
+
+// US-019 / SRS-RPT-002, 004: weeks oldest first, each compared with the week before
+// (the first with the week before the range); totals over the weeks.
+func TestWeekly_AC_019(t *testing.T) {
+	today := d("2026-11-18")
+	nov := budget(calendar.Period{Year: 2026, Month: time.November}, 3_000_000, []*money.IDR{nil, nil, nil, idr(500_000), idr(500_000), idr(100_000)}, today)
+	spent := table(map[string]int64{"2026-11-01": 7, "2026-11-04": 500_000, "2026-11-11": 0, "2026-11-17": 450_000})
+	r := Weekly(d("2026-11-05"), d("2026-11-30"), []Budget{nov}, today, spent)
+	if !r.From.Equal(d("2026-11-02")) || !r.To.Equal(d("2026-12-06")) || len(r.Weeks) != 5 {
+		t.Fatalf("range %s..%s, %d weeks", r.From, r.To, len(r.Weeks))
+	}
+	w := r.Weeks
+	if w[0].Actual != 500_000 || w[0].Change.Amount != 499_993 || tenths(w[0].Change.Percent) != int64(71_427_571) {
+		t.Fatalf("first week vs the week before the range: %+v", w[0])
+	}
+	if w[1].Actual != 0 || w[1].Change.Amount != -500_000 || tenths(w[1].Change.Percent) != int64(-1000) {
+		t.Fatalf("week 2: %+v", w[1].Change)
+	}
+	if w[2].Actual != 450_000 || w[2].Change.Percent != nil { // AC-019-2: previous week 0 → "—"
+		t.Fatalf("AC-019-2: %+v", w[2].Change)
+	}
+	if w[1].Target != nil || !w[1].Untracked || *w[2].Target != 500_000 || *w[2].Difference != 50_000 || w[2].Status != "current" || w[3].Status != "planned" {
+		t.Fatalf("weeks: %+v / %+v", w[1].Week, w[2].Week)
+	}
+	if *w[4].Target != 100_000 || !w[4].Untracked { // 30 Nov – 6 Dec: December has no budget
+		t.Fatalf("split week: %+v", w[4].Week)
+	}
+	if r.TotalActual != 950_000 || *r.TotalTarget != 1_100_000 {
+		t.Fatalf("totals %d %v", r.TotalActual, *r.TotalTarget)
+	}
+	// AC-019-3: this week 450.000, previous 500.000 → −50.000 (−10,0%).
+	r = Weekly(d("2026-11-16"), d("2026-11-22"), nil, today, table(map[string]int64{"2026-11-10": 500_000, "2026-11-20": 450_000}))
+	if len(r.Weeks) != 1 || r.Weeks[0].Change.Amount != -50_000 || tenths(r.Weeks[0].Change.Percent) != int64(-100) || r.TotalTarget != nil {
+		t.Fatalf("AC-019-3: %+v", r)
 	}
 }

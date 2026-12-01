@@ -20,6 +20,7 @@ import (
 // Handlers wires HTTP to the reporting use cases.
 type Handlers struct {
 	Dashboard     app.GetDashboard
+	Weekly        app.GetWeeklyReport
 	RequireAuth   func(http.Handler) http.Handler
 	RequireMember func(http.Handler) http.Handler
 }
@@ -29,6 +30,10 @@ func (h *Handlers) Routes(r chi.Router) {
 	r.Route("/households/{householdId}/dashboard", func(r chi.Router) {
 		r.Use(h.RequireAuth, h.RequireMember)
 		r.Get("/", h.dashboard)
+	})
+	r.Route("/households/{householdId}/reports", func(r chi.Router) {
+		r.Use(h.RequireAuth, h.RequireMember)
+		r.Get("/weekly", h.weekly)
 	})
 }
 
@@ -137,7 +142,7 @@ func toDashboard(d app.Dashboard) map[string]any {
 		},
 		"current_week":         week(d.CurrentWeek),
 		"previous_week_actual": int64(d.PreviousWeek),
-		"week_change":          map[string]any{"amount": int64(d.WeekChange.Amount), "percent": percent(d.WeekChange.Percent)},
+		"week_change":          change(d.WeekChange),
 		"category_breakdown":   cats,
 		"recent_transactions":  recent,
 	}
@@ -155,4 +160,35 @@ func (h *Handlers) dashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpserver.WriteJSON(w, http.StatusOK, toDashboard(d))
+}
+
+func change(c domain.Change) map[string]any {
+	return map[string]any{"amount": int64(c.Amount), "percent": percent(c.Percent)}
+}
+
+type reportWeekDTO struct {
+	weekDTO
+	ChangeVsPrevious map[string]any `json:"change_vs_previous"`
+}
+
+func (h *Handlers) weekly(w http.ResponseWriter, r *http.Request) {
+	a, ok := auth.ActorFrom(r.Context())
+	if !ok {
+		httpserver.WriteError(w, r, apperr.NotFound())
+		return
+	}
+	q := r.URL.Query()
+	rep, err := h.Weekly.Execute(r.Context(), a, q.Get("from"), q.Get("to"))
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	weeks := make([]reportWeekDTO, 0, len(rep.Weeks))
+	for _, x := range rep.Weeks {
+		weeks = append(weeks, reportWeekDTO{weekDTO: week(x.Week), ChangeVsPrevious: change(x.Change)})
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{
+		"from": rep.From.String(), "to": rep.To.String(), "weeks": weeks,
+		"total_actual": int64(rep.TotalActual), "total_target": amount(rep.TotalTarget),
+	})
 }

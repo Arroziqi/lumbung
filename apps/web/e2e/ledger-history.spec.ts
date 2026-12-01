@@ -69,6 +69,7 @@ test.describe('ledger history', () => {
     await page.getByRole('banner').getByRole('link', { name: 'Ringkasan', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Transaksi terakhir' }).getByRole('link', { name: /Teh/ })).toContainText('Rp12.000');
     await page.goto(`/h/${householdId}/transactions/${id}`);
+    await expect(page.getByLabel('Total', { exact: true })).toHaveText('Rp12.000'); // loaded at version 2 before the other device saves
 
     // AC-011-2: someone else saves first (version 2 → 3), then this page saves version 2.
     await page.evaluate(async ({ householdId, id }) => {
