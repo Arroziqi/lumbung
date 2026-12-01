@@ -2,7 +2,7 @@
 id: DOMAIN-MODEL
 title: Domain Model
 status: Living
-version: 1.2.1
+version: 1.3.0
 owner: Tech Lead
 last_updated: 2026-12-01
 related: [SRS-MVP1, BUDGET-ENGINE, DB-SCHEMA, ARCH-OVERVIEW]
@@ -24,6 +24,7 @@ flowchart LR
   reporting["reporting<br/>(downstream, read-only)"]
   notification["notification"]
   household -->|customer of UserDirectory| identity
+  identity -->|customer of Peers| household
   ledger -.->|subscribes HouseholdCreated| household
   notification -.->|subscribes InvitationCreated| household
   notification -->|customer of InvitationDelivery| household
@@ -53,6 +54,9 @@ type UserDirectory interface {
 type TokenIssuer interface { /* used by bootstrap only */ }
 ```
 
+Identity is also a customer of `household.Peers` (below): a profile photo is served only to
+the user and to members of a household they share (SRS-PRF-004, ADR-0023).
+
 ### Events
 | Event | Payload | Dispatch | Consumers |
 | ----- | ------- | -------- | --------- |
@@ -79,6 +83,9 @@ type MembershipResolver interface { // used by platform/authn middleware
 type HouseholdDirectory interface {
     Get(ctx context.Context, householdID ids.HouseholdID) (HouseholdSummary, error) // id, name, timezone
     MemberNames(ctx context.Context, householdID ids.HouseholdID) (map[ids.UserID]string, error)
+}
+type Peers interface {
+    ShareHousehold(ctx context.Context, a, b ids.UserID) (bool, error) // active members of a common household (ADR-0023)
 }
 ```
 

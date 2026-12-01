@@ -2,9 +2,9 @@
 id: TECH-RADAR
 title: Technology Radar
 status: Accepted
-version: 1.3.0
+version: 1.4.0
 owner: Tech Lead
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 ---
 
 # Technology Radar
@@ -31,6 +31,9 @@ don't use yet) · **Hold** (do not use).
 | `golang.org/x/crypto/argon2` | Adopt | Password hashing | ADR-0009 |
 | `google/uuid` (v7) | Adopt | IDs | — |
 | `getkin/kin-openapi` | Adopt | Contract validation in tests | ADR-0008 |
+| `golang.org/x/image/webp` | Adopt | Decode uploaded profile photos (WebP) | ADR-0023 |
+| `HugoSmits86/nativewebp` | Adopt | Pure-Go lossless WebP encoder: re-encode profile photos, stripping metadata | ADR-0023 |
+| WebP via libwebp (cgo) or WASM (`gen2brain/webp`) | Hold | Needs CGO or a WASM runtime; rejected for profile photos | ADR-0023 |
 | `testcontainers-go` | Hold | Needs Docker; replaced by `TEST_DATABASE_URL` on native PostgreSQL | ADR-0017 |
 | `golangci-lint` v2 | Adopt | Lint in CI and `make lint` (config `services/api/.golangci.yml`) | ADR-0002, ADR-0018 |
 | `govulncheck` | Adopt | Known-vulnerability scan in CI and `make vuln` | ADR-0018 |
