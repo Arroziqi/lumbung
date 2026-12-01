@@ -403,6 +403,7 @@ func TestDashboard_AuthorizationAndValidation(t *testing.T) {
 			// The contract types `date` as a date, so a malformed one is checked only for its status.
 			rec := w.e.req("GET", path+tt.query, tt.token, nil, tt.who != "bad date")
 			status(t, rec, tt.want, tt.code)
+			contracttest.Row(t, "GET", path+tt.query, tt.who, rec.Code)
 		})
 	}
 	for q, code := range map[string]string{"?date=2027-01-21": "date_in_future", "?date=1999-12-31": "date_too_old", "?date=20-01-2027": "invalid_format"} {
@@ -428,6 +429,7 @@ func TestReporting_ContractCoverage(t *testing.T) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}
 	}
+	contracttest.AssertAuthz(t, "reporting", nil) // testing strategy §4
 }
 
 type weeklyReport struct {
@@ -512,6 +514,7 @@ func TestWeeklyReport_AuthorizationAndValidation(t *testing.T) {
 		t.Run(tt.who, func(t *testing.T) {
 			rec := w.e.req("GET", path+tt.query, tt.token, nil, true)
 			status(t, rec, tt.want, "")
+			contracttest.Row(t, "GET", path+tt.query, tt.who, rec.Code)
 			if tt.field != "" && !strings.Contains(rec.Body.String(), tt.field) {
 				t.Fatalf("body %s; want %s", rec.Body.String(), tt.field)
 			}
@@ -632,7 +635,11 @@ func TestMonthlyReport_AuthorizationAndValidation(t *testing.T) {
 		{"anonymous reads", "", "?period=2027-01", 401},
 		{"future month", w.member, "?period=2027-06", 200},
 	} {
-		t.Run(tt.who, func(t *testing.T) { status(t, w.e.req("GET", path+tt.query, tt.token, nil, true), tt.want, "") })
+		t.Run(tt.who, func(t *testing.T) {
+			rec := w.e.req("GET", path+tt.query, tt.token, nil, true)
+			status(t, rec, tt.want, "")
+			contracttest.Row(t, "GET", path+tt.query, tt.who, rec.Code)
+		})
 	}
 	// Not valid against the contract's Period pattern, so only status and code are checked.
 	for _, q := range []string{"", "?period=2027-13", "?period=1999-12", "?period=2027-1"} {

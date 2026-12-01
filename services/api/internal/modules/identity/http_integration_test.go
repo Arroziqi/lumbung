@@ -381,6 +381,27 @@ func TestIdentity_Avatar(t *testing.T) {
 	status(t, e.do(call{method: "DELETE", path: "/me/avatar"}), 401, "unauthenticated")
 }
 
+// Testing strategy §4: every protected identity operation rejects a caller without a
+// token (SRS-AUTH-008). Photo access between users is covered by TestIdentity_Avatar and
+// the household peers test.
+func TestIdentity_AuthorizationMatrix(t *testing.T) {
+	e := newEnv(t)
+	photo := "/users/" + ids.New().String() + "/avatar"
+	for _, tt := range []struct{ who, method, path string }{
+		{"anonymous reads me", "GET", "/me"},
+		{"anonymous updates me", "PATCH", "/me"},
+		{"anonymous uploads a photo", "PUT", "/me/avatar"},
+		{"anonymous removes a photo", "DELETE", "/me/avatar"},
+		{"anonymous reads a photo", "GET", photo},
+	} {
+		t.Run(tt.who, func(t *testing.T) {
+			rec := e.do(call{method: tt.method, path: tt.path, body: map[string]string{"full_name": "Budi"}})
+			status(t, rec, 401, "unauthenticated")
+			contracttest.Row(t, tt.method, tt.path, tt.who, rec.Code)
+		})
+	}
+}
+
 // Testing strategy §8: every implemented identity operation is contract-checked.
 func TestIdentity_ContractCoverage(t *testing.T) {
 	if os.Getenv("TEST_DATABASE_URL") == "" {
@@ -390,10 +411,12 @@ func TestIdentity_ContractCoverage(t *testing.T) {
 	t.Run("reset", TestIdentity_PasswordReset)
 	t.Run("profile", TestIdentity_UpdateProfile)
 	t.Run("avatar", TestIdentity_Avatar)
+	t.Run("matrix", TestIdentity_AuthorizationMatrix)
 	for _, op := range []string{"register", "login", "refreshSession", "logout", "requestPasswordReset", "resetPassword", "getMe", "updateMe",
 		"putMyAvatar", "deleteMyAvatar", "getUserAvatar"} {
 		if !contracttest.Covered(op) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}
 	}
+	contracttest.AssertAuthz(t, "identity", nil) // testing strategy §4
 }

@@ -21,6 +21,7 @@ import (
 
 var (
 	once   sync.Once
+	doc    *openapi3.T
 	router routers.Router
 	errLd  error
 	mu     sync.Mutex
@@ -30,11 +31,12 @@ var (
 func load() {
 	_, file, _, _ := runtime.Caller(0)
 	path := filepath.Join(filepath.Dir(file), "../../../../../contracts/openapi/openapi.yaml")
-	doc, err := openapi3.NewLoader().LoadFromFile(path)
+	d, err := openapi3.NewLoader().LoadFromFile(path)
 	if err != nil {
 		errLd = err
 		return
 	}
+	doc = d
 	if err = doc.Validate(context.Background()); err != nil {
 		errLd = err
 		return

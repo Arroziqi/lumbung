@@ -2,7 +2,7 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.2.9
+version: 1.3.0
 owner: Tech Lead
 last_updated: 2026-12-01
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
@@ -42,10 +42,28 @@ related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
 
 ## 4. Authorization suite
 
-For every household-scoped operation in the OpenAPI file, a generated test runs as:
+For every household-scoped operation in the OpenAPI file, a test runs as:
 anonymous (401), non-member (404), member (allowed or 403 per SRS §4), owner (allowed),
 creator vs non-creator for transaction modification. A CI check fails if an operation
 has no authorization test (operation IDs are enumerated from the contract).
+
+How it is enforced (`internal/platform/contracttest`, M5.1):
+
+- Each module's matrix test records its rows with `contracttest.Row(t, method, path, who,
+  status)`. The role comes from the row label's first words (`anonymous`, `non-member`,
+  `member`, `owner`, `non-creator`). A row counts only when its status is the role's
+  outcome: 401, 404, 2xx or 403, 2xx, 403. Validation rows such as "owner bad period" →
+  422 do not count.
+- Each module's `…_ContractCoverage` test calls `contracttest.AssertAuthz(t, "<tag>",
+  extra)`. For every operation with that tag in the contract it requires:
+  - all four roles when the path has `{householdId}`;
+  - `anonymous` for other protected operations;
+  - nothing for public ones (`security: []`).
+  `extra` adds roles per operation; ledger requires `non-creator` for `updateTransaction`
+  and `deleteTransaction`.
+- `TestEveryOperationIsGuardedByAModuleGate` checks two things: every operation has
+  exactly one module tag, and every module's tests call `AssertAuthz` for it. A new
+  operation therefore cannot ship without its rows.
 
 ## 5. Concurrency tests
 

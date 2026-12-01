@@ -335,15 +335,22 @@ func TestBudgeting_AuthorizationAndValidation(t *testing.T) {
 		want                     int
 		code                     string
 	}{
+		{"owner puts the same amount", w.ownerTok, "PUT", base + "/2027-02", map[string]any{"amount": 2_000_000}, 200, ""},
 		{"member puts", w.memberTok, "PUT", base + "/2027-02", map[string]any{"amount": 1}, 403, "forbidden"},
 		{"non-member puts", w.strangers, "PUT", base + "/2027-02", map[string]any{"amount": 1}, 404, "not_found"},
 		{"anonymous puts", "", "PUT", base + "/2027-02", map[string]any{"amount": 1}, 401, "unauthenticated"},
+		{"owner reads", w.ownerTok, "GET", base + "/2027-02", nil, 200, ""},
 		{"member reads", w.memberTok, "GET", base + "/2027-02", nil, 200, ""},
 		{"non-member reads", w.strangers, "GET", base + "/2027-02", nil, 404, "not_found"},
 		{"anonymous reads", "", "GET", base + "/2027-02", nil, 401, "unauthenticated"},
+		{"owner lists", w.ownerTok, "GET", base + "?year=2027", nil, 200, ""},
 		{"member lists", w.memberTok, "GET", base + "?year=2027", nil, 200, ""},
 		{"non-member lists", w.strangers, "GET", base + "?year=2027", nil, 404, "not_found"},
+		{"anonymous lists", "", "GET", base + "?year=2027", nil, 401, "unauthenticated"},
+		{"owner reads revisions", w.ownerTok, "GET", base + "/2027-02/revisions", nil, 200, ""},
 		{"member reads revisions", w.memberTok, "GET", base + "/2027-02/revisions", nil, 200, ""},
+		{"non-member reads revisions", w.strangers, "GET", base + "/2027-02/revisions", nil, 404, "not_found"},
+		{"anonymous reads revisions", "", "GET", base + "/2027-02/revisions", nil, 401, "unauthenticated"},
 		{"unknown period", w.memberTok, "GET", base + "/2027-03", nil, 404, "not_found"},
 		{"unknown revisions", w.memberTok, "GET", base + "/2027-03/revisions", nil, 404, "not_found"},
 		{"negative amount (AC-015-3)", w.ownerTok, "PUT", base + "/2027-03", map[string]any{"amount": -1}, 422, "validation_failed"},
@@ -357,6 +364,7 @@ func TestBudgeting_AuthorizationAndValidation(t *testing.T) {
 		t.Run(tt.who, func(t *testing.T) {
 			rec := e.req(tt.method, tt.path, tt.token, tt.body, tt.code != "validation_failed" || !strings.Contains(tt.path, "2027-13"))
 			status(t, rec, tt.want, tt.code)
+			contracttest.Row(t, tt.method, tt.path, tt.who, rec.Code)
 		})
 	}
 	if !strings.Contains(e.req("PUT", base+"/2028-02", w.ownerTok, map[string]any{"amount": 1}, false).Body.String(), "period_too_far") {
@@ -412,4 +420,5 @@ func TestBudgeting_ContractCoverage(t *testing.T) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}
 	}
+	contracttest.AssertAuthz(t, "budgeting", nil) // testing strategy §4
 }
