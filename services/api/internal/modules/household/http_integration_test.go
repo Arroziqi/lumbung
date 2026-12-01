@@ -270,12 +270,23 @@ func TestHousehold_AuthorizationMatrix(t *testing.T) {
 	w := newWorld(t)
 	e := w.e
 	h := "/households/" + w.hid
+	newLink := func() string {
+		return decode[struct{ ID string }](t, e.do("POST", h+"/invitations", w.aniTok, map[string]any{})).ID
+	}
+	revokeMe, resendMe := newLink(), newLink()
+	dede, _ := e.named("Dede")
+	dedeMember := ids.New()
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO household.members (id, household_id, user_id, role, joined_at) VALUES ($1, $2, $3, 'member', now())`, dedeMember, w.hid, dede); err != nil {
+		t.Fatal(err)
+	}
 	tests := []struct {
 		who, token, method, path string
 		body                     any
 		want                     int
 		code                     string
 	}{
+		{"anonymous lists my households", "", "GET", "/me/households", nil, 401, "unauthenticated"},
+		{"anonymous creates a household", "", "POST", "/households", map[string]any{"name": "Rumah"}, 401, "unauthenticated"},
 		{"owner reads", w.aniTok, "GET", h, nil, 200, ""},
 		{"member reads", w.budiTok, "GET", h, nil, 200, ""},
 		{"non-member reads", w.ciciTok, "GET", h, nil, 404, "not_found"},
@@ -305,6 +316,7 @@ func TestHousehold_AuthorizationMatrix(t *testing.T) {
 		{"non-member lists invitations", w.ciciTok, "GET", h + "/invitations", nil, 404, "not_found"},
 		{"anonymous lists invitations", "", "GET", h + "/invitations", nil, 401, "unauthenticated"},
 		{"owner bad status filter", w.aniTok, "GET", h + "/invitations?status=bogus", nil, 422, "validation_failed"},
+		{"owner creates invitation", w.aniTok, "POST", h + "/invitations", map[string]any{}, 201, ""},
 		{"member creates invitation (AC-004-4)", w.budiTok, "POST", h + "/invitations", map[string]any{}, 403, "forbidden"},
 		{"non-member creates invitation", w.ciciTok, "POST", h + "/invitations", map[string]any{}, 404, "not_found"},
 		{"anonymous creates invitation", "", "POST", h + "/invitations", map[string]any{}, 401, "unauthenticated"},
@@ -313,10 +325,12 @@ func TestHousehold_AuthorizationMatrix(t *testing.T) {
 		{"non-member revokes", w.ciciTok, "DELETE", h + "/invitations/" + w.unknownMID, nil, 404, "not_found"},
 		{"anonymous revokes", "", "DELETE", h + "/invitations/" + w.unknownMID, nil, 401, "unauthenticated"},
 		{"owner revokes unknown", w.aniTok, "DELETE", h + "/invitations/" + w.unknownMID, nil, 404, "not_found"},
+		{"owner revokes", w.aniTok, "DELETE", h + "/invitations/" + revokeMe, nil, 204, ""},
 		{"member resends", w.budiTok, "POST", h + "/invitations/" + w.unknownMID + "/resend", nil, 403, "forbidden"},
 		{"non-member resends", w.ciciTok, "POST", h + "/invitations/" + w.unknownMID + "/resend", nil, 404, "not_found"},
 		{"anonymous resends", "", "POST", h + "/invitations/" + w.unknownMID + "/resend", nil, 401, "unauthenticated"},
 		{"owner resends unknown", w.aniTok, "POST", h + "/invitations/" + w.unknownMID + "/resend", nil, 404, "not_found"},
+		{"owner resends", w.aniTok, "POST", h + "/invitations/" + resendMe + "/resend", nil, 200, ""},
 		{"anonymous accepts", "", "POST", "/invitations/accept", map[string]any{"token": strings.Repeat("a", 43)}, 401, "unauthenticated"},
 		{"anyone previews an unknown token", "", "POST", "/invitations/preview", map[string]any{"token": strings.Repeat("a", 43)}, 400, "invitation_invalid"},
 
@@ -324,10 +338,13 @@ func TestHousehold_AuthorizationMatrix(t *testing.T) {
 		{"member removes the owner", w.budiTok, "DELETE", h + "/members/" + w.aniMember, nil, 403, "forbidden"},
 		{"non-member removes", w.ciciTok, "DELETE", h + "/members/" + w.budiMember, nil, 404, "not_found"},
 		{"anonymous removes", "", "DELETE", h + "/members/" + w.budiMember, nil, 401, "unauthenticated"},
+		{"owner removes a member (AC-007-3)", w.aniTok, "DELETE", h + "/members/" + dedeMember.String(), nil, 204, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.who, func(t *testing.T) {
-			status(t, e.do(tt.method, tt.path, tt.token, tt.body), tt.want, tt.code)
+			rec := e.do(tt.method, tt.path, tt.token, tt.body)
+			status(t, rec, tt.want, tt.code)
+			contracttest.Row(t, tt.method, tt.path, tt.who, rec.Code)
 		})
 	}
 	if got := decode[hh](t, e.do("GET", h, w.budiTok, nil)); got.MyRole != "member" {
@@ -657,4 +674,5 @@ func TestHousehold_ContractCoverage(t *testing.T) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}
 	}
+	contracttest.AssertAuthz(t, "household", nil) // testing strategy §4
 }

@@ -237,6 +237,12 @@ func TestLedger_AuthorizationMatrix(t *testing.T) {
 	first := decode[struct{ Data []category }](t, e.do("GET", base, w.ownerTok, nil)).Data[0].ID
 	unknown := ids.New().String()
 	ownerTx := decode[struct{ ID string }](t, e.do("POST", "/households/"+w.hid+"/transactions", w.ownerTok, quick(first, today()))).ID
+	memberTx := func() string {
+		return decode[struct{ ID string }](t, e.do("POST", "/households/"+w.hid+"/transactions", w.memberTok, quick(first, today()))).ID
+	}
+	ownCat := decode[struct{ ID string }](t, e.do("POST", base, w.ownerTok, map[string]any{"name": "Hobi"})).ID
+	tx := func(id string) string { return "/households/" + w.hid + "/transactions/" + id }
+	memberEdits, ownerEdits, memberDeletes, ownerDeletes := memberTx(), memberTx(), memberTx(), memberTx()
 	tests := []struct {
 		who, token, method, path string
 		body                     any
@@ -244,6 +250,16 @@ func TestLedger_AuthorizationMatrix(t *testing.T) {
 		code                     string
 	}{
 		{"owner lists", w.ownerTok, "GET", base, nil, 200, ""},
+		{"owner creates", w.ownerTok, "POST", base, map[string]any{"name": "Hewan"}, 201, ""},
+		{"owner updates", w.ownerTok, "PATCH", base + "/" + ownCat, map[string]any{"name": "Hobi & Seni"}, 200, ""},
+		{"owner records", w.ownerTok, "POST", "/households/" + w.hid + "/transactions", quick(first, today()), 201, ""},
+		{"owner lists transactions", w.ownerTok, "GET", "/households/" + w.hid + "/transactions", nil, 200, ""},
+		{"owner reads a member's", w.ownerTok, "GET", tx(memberEdits), nil, 200, ""},
+		{"owner gets suggestions", w.ownerTok, "GET", "/households/" + w.hid + "/item-suggestions?q=te", nil, 200, ""},
+		{"member edits own (AC-011-1)", w.memberTok, "PATCH", tx(memberEdits), map[string]any{"version": 1, "notes": "x"}, 200, ""},
+		{"owner edits a member's (SRS §4)", w.ownerTok, "PATCH", tx(ownerEdits), map[string]any{"version": 1, "notes": "x"}, 200, ""},
+		{"member deletes own (AC-012-1)", w.memberTok, "DELETE", tx(memberDeletes), nil, 204, ""},
+		{"owner deletes a member's (SRS §4)", w.ownerTok, "DELETE", tx(ownerDeletes), nil, 204, ""},
 		{"member lists", w.memberTok, "GET", base, nil, 200, ""},
 		{"non-member lists", w.xTok, "GET", base, nil, 404, "not_found"},
 		{"anonymous lists", "", "GET", base, nil, 401, "unauthenticated"},
@@ -260,6 +276,7 @@ func TestLedger_AuthorizationMatrix(t *testing.T) {
 		{"non-member archives", w.xTok, "DELETE", base + "/" + first, nil, 404, "not_found"},
 		{"anonymous archives", "", "DELETE", base + "/" + first, nil, 401, "unauthenticated"},
 		{"owner archives unknown", w.ownerTok, "DELETE", base + "/" + unknown, nil, 404, "not_found"},
+		{"owner archives", w.ownerTok, "DELETE", base + "/" + ownCat, nil, 204, ""},
 		{"member records (SRS §4)", w.memberTok, "POST", "/households/" + w.hid + "/transactions", quick(first, today()), 201, ""},
 		{"non-member records", w.xTok, "POST", "/households/" + w.hid + "/transactions", quick(first, today()), 404, "not_found"},
 		{"anonymous records", "", "POST", "/households/" + w.hid + "/transactions", quick(first, today()), 401, "unauthenticated"},
@@ -267,8 +284,8 @@ func TestLedger_AuthorizationMatrix(t *testing.T) {
 		{"non-member lists transactions", w.xTok, "GET", "/households/" + w.hid + "/transactions", nil, 404, "not_found"},
 		{"anonymous lists transactions", "", "GET", "/households/" + w.hid + "/transactions", nil, 401, "unauthenticated"},
 		{"member reads owner's", w.memberTok, "GET", "/households/" + w.hid + "/transactions/" + ownerTx, nil, 200, ""},
-		{"member edits owner's (AC-011-3)", w.memberTok, "PATCH", "/households/" + w.hid + "/transactions/" + ownerTx, map[string]any{"version": 1, "notes": "x"}, 403, "forbidden"},
-		{"member deletes owner's (AC-012-3)", w.memberTok, "DELETE", "/households/" + w.hid + "/transactions/" + ownerTx, nil, 403, "forbidden"},
+		{"non-creator member edits owner's (AC-011-3)", w.memberTok, "PATCH", "/households/" + w.hid + "/transactions/" + ownerTx, map[string]any{"version": 1, "notes": "x"}, 403, "forbidden"},
+		{"non-creator member deletes owner's (AC-012-3)", w.memberTok, "DELETE", "/households/" + w.hid + "/transactions/" + ownerTx, nil, 403, "forbidden"},
 		{"non-member reads", w.xTok, "GET", "/households/" + w.hid + "/transactions/" + ownerTx, nil, 404, "not_found"},
 		{"non-member edits", w.xTok, "PATCH", "/households/" + w.hid + "/transactions/" + ownerTx, map[string]any{"version": 1}, 404, "not_found"},
 		{"non-member deletes", w.xTok, "DELETE", "/households/" + w.hid + "/transactions/" + ownerTx, nil, 404, "not_found"},
@@ -283,7 +300,11 @@ func TestLedger_AuthorizationMatrix(t *testing.T) {
 		{"malformed transaction id", w.ownerTok, "GET", "/households/" + w.hid + "/transactions/abc", nil, 404, "not_found"},
 	}
 	for _, tt := range tests {
-		t.Run(tt.who, func(t *testing.T) { status(t, e.do(tt.method, tt.path, tt.token, tt.body), tt.want, tt.code) })
+		t.Run(tt.who, func(t *testing.T) {
+			rec := e.do(tt.method, tt.path, tt.token, tt.body)
+			status(t, rec, tt.want, tt.code)
+			contracttest.Row(t, tt.method, tt.path, tt.who, rec.Code)
+		})
 	}
 	// Another household's category is not reachable through this household (BR-001).
 	_, otherTok := e.user("Dede")
@@ -637,4 +658,8 @@ func TestLedger_ContractCoverage(t *testing.T) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}
 	}
+	// testing strategy §4: creator vs non-creator for transaction changes (SRS §4).
+	contracttest.AssertAuthz(t, "ledger", map[string][]string{
+		"updateTransaction": {contracttest.NonCreator}, "deleteTransaction": {contracttest.NonCreator},
+	})
 }
