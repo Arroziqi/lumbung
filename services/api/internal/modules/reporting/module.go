@@ -42,6 +42,7 @@ func New(d Deps) *Module {
 	return &Module{http: &http.Handlers{
 		Dashboard:   app.GetDashboard{Deps: core},
 		Weekly:      app.GetWeeklyReport{Deps: core},
+		Monthly:     app.GetMonthlyReport{Deps: core},
 		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
 	}}
 }
@@ -79,6 +80,18 @@ func (s spending) ByCategory(ctx context.Context, householdID ids.ID, from, to c
 	out := make([]domain.Share[app.CategoryRef], 0, len(rows))
 	for _, r := range rows {
 		out = append(out, domain.Share[app.CategoryRef]{Category: ref(r.Category), Amount: r.Amount})
+	}
+	return out, nil
+}
+
+func (s spending) TopItems(ctx context.Context, householdID ids.ID, from, to calendar.Date, limit int) ([]app.ItemSpending, error) {
+	rows, err := s.r.TopItems(ctx, householdID, from, to, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]app.ItemSpending, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, app.ItemSpending{Name: r.Name, Amount: r.Amount, Times: r.Times})
 	}
 	return out, nil
 }

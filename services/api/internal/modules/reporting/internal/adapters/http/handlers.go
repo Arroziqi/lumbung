@@ -21,6 +21,7 @@ import (
 type Handlers struct {
 	Dashboard     app.GetDashboard
 	Weekly        app.GetWeeklyReport
+	Monthly       app.GetMonthlyReport
 	RequireAuth   func(http.Handler) http.Handler
 	RequireMember func(http.Handler) http.Handler
 }
@@ -34,6 +35,7 @@ func (h *Handlers) Routes(r chi.Router) {
 	r.Route("/households/{householdId}/reports", func(r chi.Router) {
 		r.Use(h.RequireAuth, h.RequireMember)
 		r.Get("/weekly", h.weekly)
+		r.Get("/monthly", h.monthly)
 	})
 }
 
@@ -118,10 +120,6 @@ func toDashboard(d app.Dashboard) map[string]any {
 	for _, x := range d.Pace.Days {
 		days = append(days, paceDayDTO{Date: x.Date.String(), CumulativeActual: amount(x.Cumulative), PlannedCumulative: amount(x.Planned)})
 	}
-	cats := make([]map[string]any, 0, len(d.Categories))
-	for _, c := range d.Categories {
-		cats = append(cats, map[string]any{"category": category(c.Category), "amount": int64(c.Amount), "percent": percent(&c.Percent)})
-	}
 	recent := make([]map[string]any, 0, len(d.Recent))
 	for _, t := range d.Recent {
 		recent = append(recent, map[string]any{
@@ -143,7 +141,7 @@ func toDashboard(d app.Dashboard) map[string]any {
 		"current_week":         week(d.CurrentWeek),
 		"previous_week_actual": int64(d.PreviousWeek),
 		"week_change":          change(d.WeekChange),
-		"category_breakdown":   cats,
+		"category_breakdown":   shares(d.Categories),
 		"recent_transactions":  recent,
 	}
 }
@@ -190,5 +188,39 @@ func (h *Handlers) weekly(w http.ResponseWriter, r *http.Request) {
 	httpserver.WriteJSON(w, http.StatusOK, map[string]any{
 		"from": rep.From.String(), "to": rep.To.String(), "weeks": weeks,
 		"total_actual": int64(rep.TotalActual), "total_target": amount(rep.TotalTarget),
+	})
+}
+
+func shares(rows []domain.Share[app.CategoryRef]) []map[string]any {
+	out := make([]map[string]any, 0, len(rows))
+	for _, c := range rows {
+		out = append(out, map[string]any{"category": category(c.Category), "amount": int64(c.Amount), "percent": percent(&c.Percent)})
+	}
+	return out
+}
+
+func (h *Handlers) monthly(w http.ResponseWriter, r *http.Request) {
+	a, ok := auth.ActorFrom(r.Context())
+	if !ok {
+		httpserver.WriteError(w, r, apperr.NotFound())
+		return
+	}
+	rep, err := h.Monthly.Execute(r.Context(), a, r.URL.Query().Get("period"))
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	weeks := make([]weekDTO, 0, len(rep.Weeks))
+	for _, x := range rep.Weeks {
+		weeks = append(weeks, week(x))
+	}
+	items := make([]map[string]any, 0, len(rep.TopItems))
+	for _, it := range rep.TopItems {
+		items = append(items, map[string]any{"name": it.Name, "amount": int64(it.Amount), "times_bought": it.Times})
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{
+		"period": rep.Period.String(), "budget_amount": amount(rep.Month.Budget), "actual_amount": int64(rep.Month.Actual),
+		"remaining_amount": amount(rep.Month.Remaining), "utilization_percent": percent(rep.Month.Utilization),
+		"category_breakdown": shares(rep.Categories), "weeks": weeks, "top_items": items,
 	})
 }

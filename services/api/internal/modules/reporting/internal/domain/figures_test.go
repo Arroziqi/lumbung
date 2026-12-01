@@ -244,3 +244,29 @@ func TestWeekly_AC_019(t *testing.T) {
 		t.Fatalf("AC-019-3: %+v", r)
 	}
 }
+
+// US-020 / US-021: one entry per segment of the month, with the budget's (frozen) targets.
+func TestMonthWeeks(t *testing.T) {
+	p := calendar.Period{Year: 2026, Month: time.November}
+	today := d("2026-11-18")
+	b := budget(p, 1_000_000, []*money.IDR{nil, idr(300_000), idr(250_000), idr(250_000), idr(150_000), idr(50_000)}, today)
+	spent := table(map[string]int64{"2026-10-31": 9, "2026-11-01": 20_000, "2026-11-03": 350_000, "2026-11-17": 100_000, "2026-12-01": 9})
+	ws := MonthWeeks(p, &b, today, spent)
+	if len(ws) != 6 || !ws[0].Start.Equal(d("2026-11-01")) || !ws[0].End.Equal(d("2026-11-01")) || !ws[5].End.Equal(d("2026-11-30")) {
+		t.Fatalf("segments: %+v", ws)
+	}
+	if ws[0].Target != nil || !ws[0].Untracked || ws[0].Actual != 20_000 || ws[0].Status != "closed" {
+		t.Fatalf("untracked first day: %+v", ws[0])
+	}
+	if *ws[1].Target != 300_000 || ws[1].Actual != 350_000 || !ws[1].Over || *ws[1].Difference != -50_000 || *ws[1].Remaining != 0 {
+		t.Fatalf("over target: %+v", ws[1])
+	}
+	if ws[3].Status != "current" || ws[4].Status != "planned" || *ws[3].Remaining != 150_000 || len(ws[3].Segments) != 1 {
+		t.Fatalf("statuses: %+v %+v", ws[3], ws[4])
+	}
+	// No budget: every segment untracked, spending still counted.
+	ws = MonthWeeks(p, nil, today, spent)
+	if ws[1].Target != nil || !ws[1].Untracked || ws[1].Actual != 350_000 {
+		t.Fatalf("no budget: %+v", ws[1])
+	}
+}

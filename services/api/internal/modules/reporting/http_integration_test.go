@@ -421,7 +421,9 @@ func TestReporting_ContractCoverage(t *testing.T) {
 	t.Run("matrix", TestDashboard_AuthorizationAndValidation)
 	t.Run("weekly", TestWeeklyReport_AC_019)
 	t.Run("weekly matrix", TestWeeklyReport_AuthorizationAndValidation)
-	for _, op := range []string{"getDashboard", "getWeeklyReport"} {
+	t.Run("monthly", TestMonthlyReport_US020_US021)
+	t.Run("monthly matrix", TestMonthlyReport_AuthorizationAndValidation)
+	for _, op := range []string{"getDashboard", "getWeeklyReport", "getMonthlyReport"} {
 		if !contracttest.Covered(op) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}
@@ -517,4 +519,127 @@ func TestWeeklyReport_AuthorizationAndValidation(t *testing.T) {
 	}
 	// Malformed dates are not valid against the contract's `format: date`, so only the status is checked.
 	status(t, w.e.req("GET", path+"?from=01-01-2027&to=2027-01-20", w.member, nil, false), 422, "validation_failed")
+}
+
+type monthlyReport struct {
+	Period             string
+	BudgetAmount       *int64   `json:"budget_amount"`
+	ActualAmount       int64    `json:"actual_amount"`
+	RemainingAmount    *int64   `json:"remaining_amount"`
+	UtilizationPercent *float64 `json:"utilization_percent"`
+	CategoryBreakdown  []struct {
+		Category struct{ Name string }
+		Amount   int64
+		Percent  float64
+	} `json:"category_breakdown"`
+	Weeks    []week
+	TopItems []struct {
+		Name        string
+		Amount      int64
+		TimesBought int `json:"times_bought"`
+	} `json:"top_items"`
+}
+
+func (w world) monthly(t *testing.T, token, period string) monthlyReport {
+	t.Helper()
+	rec := w.e.req("GET", "/households/"+w.hid+"/reports/monthly?period="+period, token, nil, true)
+	status(t, rec, 200, "")
+	return decode[monthlyReport](t, rec)
+}
+
+// US-020 and US-021 through HTTP and PostgreSQL: October with a budget set on the 1st;
+// read in November: totals, categories (Σ = actual), top items grouped ignoring case,
+// one row per October segment with the targets frozen in October; an October expense
+// edited in November moves the actual, never the targets (BR-011).
+func TestMonthlyReport_US020_US021(t *testing.T) {
+	w := newWorld(t)
+	e := w.e
+	e.clock.day("2026-10-01")
+	status(t, e.req("PUT", "/households/"+w.hid+"/budgets/2026-10", w.owner, map[string]any{"amount": 3_100_000}, false), 201, "")
+	e.clock.day("2026-10-03")
+	w.spend(t, "Belanja Dapur", "2026-10-03", "Telur", 28_000, "")
+	beras := w.spend(t, "Belanja Dapur", "2026-10-03", "Beras", 120_000, "")
+	w.spend(t, "Makan & Minum", "2026-10-03", "Bakso", 25_000, "")
+	e.clock.day("2026-10-20")
+	w.spend(t, "Belanja Dapur", "2026-10-20", "telur", 30_000, "")
+	gone := w.spend(t, "Belanja", "2026-10-20", "Kulkas", 2_000_000, "")
+	status(t, e.req("DELETE", "/households/"+w.hid+"/transactions/"+gone, w.member, nil, false), 204, "") // AC-020-2
+
+	e.clock.day("2026-11-05")
+	frozen := decode[struct {
+		Segments []struct {
+			SegmentStart string `json:"segment_start"`
+			TargetAmount *int64 `json:"target_amount"`
+		}
+	}](t, e.req("GET", "/households/"+w.hid+"/budgets/2026-10", w.member, nil, false)).Segments
+
+	r := w.monthly(t, w.member, "2026-10")
+	if r.Period != "2026-10" || v(r.BudgetAmount) != 3_100_000 || r.ActualAmount != 203_000 || v(r.RemainingAmount) != 2_897_000 || *r.UtilizationPercent != 6.5 {
+		t.Fatalf("AC-020-1 totals: %+v", r)
+	}
+	c := r.CategoryBreakdown
+	if len(c) != 2 || c[0].Category.Name != "Belanja Dapur" || c[0].Amount != 178_000 || c[0].Percent != 87.7 || c[1].Percent != 12.3 || c[0].Amount+c[1].Amount != r.ActualAmount {
+		t.Fatalf("AC-020-1, AC-020-3 categories: %+v", c)
+	}
+	ti := r.TopItems
+	if len(ti) != 3 || ti[0].Name != "Beras" || ti[1].Name != "telur" || ti[1].Amount != 58_000 || ti[1].TimesBought != 2 || ti[2].Name != "Bakso" {
+		t.Fatalf("top items: %+v", ti)
+	}
+	if len(r.Weeks) != len(frozen) || len(r.Weeks) != 5 || r.Weeks[0].WeekStart != "2026-10-01" || r.Weeks[0].WeekEnd != "2026-10-04" || r.Weeks[4].WeekEnd != "2026-10-31" {
+		t.Fatalf("weeks: %+v", r.Weeks)
+	}
+	for i, wk := range r.Weeks {
+		if v(wk.TargetAmount) != v(frozen[i].TargetAmount) || wk.Status != "closed" || len(wk.Segments) != 1 || wk.Segments[0].Period != "2026-10" {
+			t.Fatalf("AC-021-1 week %d: %+v vs %v", i, wk, v(frozen[i].TargetAmount))
+		}
+	}
+	if r.Weeks[0].ActualAmount != 173_000 || r.Weeks[3].ActualAmount != 30_000 {
+		t.Fatalf("week actuals: %d %d", r.Weeks[0].ActualAmount, r.Weeks[3].ActualAmount)
+	}
+
+	// AC-021-2: edit the October Beras in November.
+	status(t, e.req("PATCH", "/households/"+w.hid+"/transactions/"+beras, w.member, map[string]any{
+		"version": 1, "items": []any{map[string]any{"name": "Beras", "quantity": "1", "line_total": 150_000}},
+	}, false), 200, "")
+	after := w.monthly(t, w.member, "2026-10")
+	if after.ActualAmount != 233_000 || after.Weeks[0].ActualAmount != 203_000 {
+		t.Fatalf("AC-021-2 actual: %d", after.ActualAmount)
+	}
+	for i := range after.Weeks {
+		if v(after.Weeks[i].TargetAmount) != v(r.Weeks[i].TargetAmount) {
+			t.Fatalf("AC-021-2: target of week %d moved", i)
+		}
+	}
+
+	// November so far, no budget: actual only, every week untracked.
+	n := w.monthly(t, w.owner, "2026-11")
+	if n.BudgetAmount != nil || n.RemainingAmount != nil || n.UtilizationPercent != nil || n.ActualAmount != 0 || len(n.Weeks) != 6 || n.Weeks[0].TargetAmount != nil || !n.Weeks[0].HasUntrackedSegments || len(n.TopItems) != 0 {
+		t.Fatalf("November: %+v", n)
+	}
+}
+
+// SRS §4 read row for reports, and the period validation.
+func TestMonthlyReport_AuthorizationAndValidation(t *testing.T) {
+	w := newWorld(t)
+	path := "/households/" + w.hid + "/reports/monthly"
+	for _, tt := range []struct {
+		who, token, query string
+		want              int
+	}{
+		{"owner reads", w.owner, "?period=2027-01", 200},
+		{"member reads", w.member, "?period=2027-01", 200},
+		{"non-member reads", w.strangers, "?period=2027-01", 404},
+		{"anonymous reads", "", "?period=2027-01", 401},
+		{"future month", w.member, "?period=2027-06", 200},
+	} {
+		t.Run(tt.who, func(t *testing.T) { status(t, w.e.req("GET", path+tt.query, tt.token, nil, true), tt.want, "") })
+	}
+	// Not valid against the contract's Period pattern, so only status and code are checked.
+	for _, q := range []string{"", "?period=2027-13", "?period=1999-12", "?period=2027-1"} {
+		rec := w.e.req("GET", path+q, w.member, nil, false)
+		status(t, rec, 422, "validation_failed")
+		if !strings.Contains(rec.Body.String(), `"field":"period","code":"invalid_format"`) {
+			t.Fatalf("%s: %s", q, rec.Body.String())
+		}
+	}
 }

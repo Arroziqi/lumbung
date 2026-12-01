@@ -22,6 +22,7 @@ type fakeSpending struct {
 	days     map[string]money.IDR
 	from, to calendar.Date
 	catRange [2]calendar.Date
+	topLimit int
 	err      error
 }
 
@@ -39,6 +40,12 @@ func (f *fakeSpending) ByDay(_ context.Context, _ ids.ID, from, to calendar.Date
 func (f *fakeSpending) ByCategory(_ context.Context, _ ids.ID, from, to calendar.Date) ([]domain.Share[CategoryRef], error) {
 	f.catRange = [2]calendar.Date{from, to}
 	return []domain.Share[CategoryRef]{{Category: CategoryRef{Name: "Makan"}, Amount: 400}, {Category: CategoryRef{Name: "Dapur"}, Amount: 70}}, nil
+}
+
+func (f *fakeSpending) TopItems(_ context.Context, _ ids.ID, from, to calendar.Date, limit int) ([]ItemSpending, error) {
+	f.catRange = [2]calendar.Date{from, to}
+	f.topLimit = limit
+	return []ItemSpending{{Name: "Beras", Amount: 300, Times: 2}}, nil
 }
 
 type fakeTx struct {

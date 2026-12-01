@@ -289,3 +289,32 @@ func Weekly(from, to calendar.Date, budgets []Budget, today calendar.Date, actua
 	}
 	return r
 }
+
+// MonthWeeks lists the segments of period p as weeks of the monthly report: each with the
+// budget's target for that segment (frozen ones as they were, BR-011), its own spending
+// and its status from its own days. budget is nil when the period has none.
+func MonthWeeks(p calendar.Period, budget *Budget, today calendar.Date, actual Actuals) []Week {
+	segs := calendar.Segments(p)
+	out := make([]Week, 0, len(segs))
+	for _, cs := range segs {
+		s := Segment{Segment: cs, Period: p, Status: Status(cs.Start, cs.End, today)}
+		if budget != nil {
+			for _, bs := range budget.Segments {
+				if bs.Start.Equal(cs.Start) {
+					s.Target = bs.Target
+				}
+			}
+		}
+		spent := actual(cs.Start, cs.End)
+		w := Week{Start: cs.Start, End: cs.End, Actual: spent, Status: s.Status, Untracked: s.Target == nil,
+			Segments: []WeekSegment{{Segment: s, Actual: spent}}}
+		if s.Target != nil {
+			t := *s.Target
+			diff := t - spent
+			rem := max(diff, 0)
+			w.Target, w.Difference, w.Remaining, w.Over = &t, &diff, &rem, spent > t
+		}
+		out = append(out, w)
+	}
+	return out
+}
