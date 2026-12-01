@@ -50,7 +50,7 @@ func New(ctx context.Context, cfg config.Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &App{Cfg: cfg, Log: log, Pool: pool, UoW: database.NewUnitOfWork(pool), Bus: events.NewBus(), Clock: clock.System{}}
+	a := &App{Cfg: cfg, Log: log, Pool: pool, UoW: database.NewUnitOfWork(pool), Bus: events.NewBus(), Clock: appClock(cfg, log)}
 	key := cfg.JWTKeyCurrent
 	if key == "" { // dev/test only (config enforces prod)
 		log.Warn("JWT_SIGNING_KEY_CURRENT not set: using an ephemeral key; access tokens die with the process")
@@ -70,6 +70,17 @@ func New(ctx context.Context, cfg config.Config) (*App, error) {
 	handler := httpserver.NewRouter(log, cfg.RequestTimeout, pool, a.mountModules)
 	a.server = &http.Server{Addr: cfg.HTTPAddr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	return a, nil
+}
+
+// appClock is the one clock every module gets: the system clock, or in APP_ENV=test with
+// TEST_CLOCK set (config rejects it elsewhere) a clock that starts at that instant and
+// then advances in real time (ADR-0022).
+func appClock(cfg config.Config, log *slog.Logger) clock.Clock {
+	if cfg.TestClock.IsZero() {
+		return clock.System{}
+	}
+	log.Warn("TEST_CLOCK set: the app clock starts at a fixed instant", "test_clock", cfg.TestClock.UTC().Format(time.RFC3339))
+	return clock.StartingAt(cfg.TestClock)
 }
 
 // Run serves until ctx is cancelled, then shuts down gracefully.

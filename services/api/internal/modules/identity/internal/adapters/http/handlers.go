@@ -4,7 +4,6 @@ package http
 
 import (
 	"net/http"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -76,7 +75,7 @@ func (h *Handlers) client(r *http.Request) app.Client {
 func (h *Handlers) writeSession(w http.ResponseWriter, status int, res app.SessionResult) {
 	http.SetCookie(w, &http.Cookie{ //nolint:gosec // Secure comes from config; false is allowed only in APP_ENV=dev
 		Name: CookieName, Value: res.RefreshToken, Path: cookiePath,
-		MaxAge: int(time.Until(res.RefreshExpires).Seconds()), HttpOnly: true, Secure: h.CookieSecure, SameSite: http.SameSiteLaxMode,
+		MaxAge: int(res.RefreshExpiresIn.Seconds()), HttpOnly: true, Secure: h.CookieSecure, SameSite: http.SameSiteLaxMode,
 	})
 	w.Header().Set("Cache-Control", "no-store")
 	httpserver.WriteJSON(w, status, authResponse{

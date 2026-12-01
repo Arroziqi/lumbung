@@ -39,6 +39,9 @@ type Config struct {
 	MailFrom       string
 	// CookieSecure sets Secure on the refresh cookie; may be false only in dev.
 	CookieSecure bool
+	// TestClock, when not zero, is the instant the app clock starts at; it then advances
+	// in real time. Allowed only with APP_ENV=test (E2E date control, ADR-0022).
+	TestClock time.Time
 }
 
 // Load reads configuration from the environment.
@@ -86,6 +89,13 @@ func load(get func(string) string) (Config, error) {
 	if c.CookieSecure, err = strconv.ParseBool(or(get("COOKIE_SECURE"), "true")); err != nil {
 		errs = append(errs, errors.New("COOKIE_SECURE must be true or false"))
 	}
+	if v := strings.TrimSpace(get("TEST_CLOCK")); v != "" {
+		if c.Env != EnvTest {
+			errs = append(errs, fmt.Errorf("TEST_CLOCK is allowed only with APP_ENV=test, got APP_ENV=%q", c.Env))
+		} else if c.TestClock, err = parseInstant(v); err != nil {
+			errs = append(errs, err)
+		}
+	}
 	if c.Env == EnvProd {
 		if c.JWTKeyCurrent == "" {
 			errs = append(errs, errors.New("JWT_SIGNING_KEY_CURRENT is required in prod (generate with `api keygen`)"))
@@ -95,6 +105,17 @@ func load(get func(string) string) (Config, error) {
 		}
 	}
 	return c, errors.Join(errs...)
+}
+
+// parseInstant reads an RFC 3339 instant or a date (YYYY-MM-DD, midnight UTC).
+func parseInstant(v string) (time.Time, error) {
+	if t, err := time.Parse(time.RFC3339, v); err == nil {
+		return t, nil
+	}
+	if t, err := time.Parse(time.DateOnly, v); err == nil {
+		return t, nil
+	}
+	return time.Time{}, fmt.Errorf("TEST_CLOCK must be an RFC 3339 instant or a YYYY-MM-DD date, got %q", v)
 }
 
 func or(v, def string) string {

@@ -46,3 +46,39 @@ func TestLoadCollectsAllErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadTestClock(t *testing.T) {
+	t.Parallel()
+	base := map[string]string{"APP_ENV": "test", "DATABASE_URL": "postgres://x"}
+	with := func(kv ...string) map[string]string {
+		m := map[string]string{}
+		for k, v := range base {
+			m[k] = v
+		}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i]] = kv[i+1]
+		}
+		return m
+	}
+	c, err := load(env(base))
+	if err != nil || !c.TestClock.IsZero() {
+		t.Fatalf("unset: %v, %v", c.TestClock, err)
+	}
+	c, err = load(env(with("TEST_CLOCK", " 2026-11-18T10:00:00+07:00 ")))
+	if want := time.Date(2026, time.November, 18, 3, 0, 0, 0, time.UTC); err != nil || !c.TestClock.Equal(want) {
+		t.Fatalf("instant: %v, %v", c.TestClock, err)
+	}
+	c, err = load(env(with("TEST_CLOCK", "2026-11-18")))
+	if want := time.Date(2026, time.November, 18, 0, 0, 0, 0, time.UTC); err != nil || !c.TestClock.Equal(want) {
+		t.Fatalf("date: %v, %v", c.TestClock, err)
+	}
+	if _, err := load(env(with("TEST_CLOCK", "18/11/2026"))); err == nil || !strings.Contains(err.Error(), "TEST_CLOCK") {
+		t.Fatalf("invalid value: err = %v", err)
+	}
+	for _, e := range []string{"dev", "prod"} {
+		_, err := load(env(with("APP_ENV", e, "TEST_CLOCK", "2026-11-18", "JWT_SIGNING_KEY_CURRENT", "k")))
+		if err == nil || !strings.Contains(err.Error(), "TEST_CLOCK is allowed only with APP_ENV=test") {
+			t.Fatalf("APP_ENV=%s: err = %v", e, err)
+		}
+	}
+}

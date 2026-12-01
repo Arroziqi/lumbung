@@ -42,8 +42,8 @@ func TestRegister_CreatesUserAndSession(t *testing.T) {
 	if got := h.users[res.User.ID].PasswordHash; got != "hashed:rahasia123" {
 		t.Fatalf("stored hash = %q", got)
 	}
-	if !res.RefreshExpires.Equal(h.clock.t.Add(domain.RefreshTTL)) {
-		t.Fatalf("refresh expiry = %v", res.RefreshExpires)
+	if !res.RefreshExpires.Equal(h.clock.t.Add(domain.RefreshTTL)) || res.RefreshExpiresIn != domain.RefreshTTL {
+		t.Fatalf("refresh expiry = %v, in %v", res.RefreshExpires, res.RefreshExpiresIn)
 	}
 }
 
