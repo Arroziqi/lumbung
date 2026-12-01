@@ -79,6 +79,12 @@ type Users interface {
 	Users(ctx context.Context, userIDs []ids.ID) (map[ids.ID]UserInfo, error)
 }
 
+// Households resolves a household's timezone through the actor of a ledger event
+// (household.Resolver); ok is false when that user is no longer an active member.
+type Households interface {
+	Timezone(ctx context.Context, householdID, userID ids.ID) (loc *time.Location, ok bool, err error)
+}
+
 // UnitOfWork runs fn in one database transaction (joining an outer one if present).
 type UnitOfWork interface {
 	Do(ctx context.Context, fn func(ctx context.Context) error) error
@@ -89,9 +95,10 @@ type Clock interface{ Now() time.Time }
 
 // Deps are the ports shared by all use cases.
 type Deps struct {
-	UoW      UnitOfWork
-	Budgets  BudgetRepo
-	Spending Spending
-	Users    Users
-	Clock    Clock
+	UoW        UnitOfWork
+	Budgets    BudgetRepo
+	Spending   Spending
+	Users      Users
+	Households Households
+	Clock      Clock
 }

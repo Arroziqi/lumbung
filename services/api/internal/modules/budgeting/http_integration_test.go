@@ -54,6 +54,7 @@ type env struct {
 	pool   *pgxpool.Pool
 	tokens *auth.Tokens
 	clock  *movable
+	bus    *events.Bus
 }
 
 func newEnv(t *testing.T) *env {
@@ -67,12 +68,14 @@ func newEnv(t *testing.T) *env {
 	clk.day("2027-01-20")
 	e := &env{t: t, pool: pool, clock: clk, tokens: auth.NewTokens(keys, clock.System{})}
 	bus := events.NewBus()
+	e.bus = bus
 	uow := database.NewUnitOfWork(pool)
 	ident := identity.New(identity.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Limiter: ratelimit.New(clock.System{})})
 	house := household.New(household.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Users: ident.Directory(), Limiter: ratelimit.New(clock.System{}), WebBaseURL: "http://web.test"})
 	led := ledger.New(ledger.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), Users: ident.Directory()})
 	bud := budgeting.New(budgeting.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), Spending: led.Spending(), Users: ident.Directory()})
 	bus.Subscribe(household.HouseholdCreated{}.EventName(), "ledger.SeedDefaultCategories", events.SyncInTx, led.SeedDefaultCategories())
+	bud.Subscribe(bus)
 	logOut := io.Discard
 	if os.Getenv("TEST_LOG") != "" {
 		logOut = os.Stderr
