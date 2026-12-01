@@ -2,7 +2,7 @@
 id: DOMAIN-MODEL
 title: Domain Model
 status: Living
-version: 1.2.0
+version: 1.2.1
 owner: Tech Lead
 last_updated: 2026-12-01
 related: [SRS-MVP1, BUDGET-ENGINE, DB-SCHEMA, ARCH-OVERVIEW]
@@ -114,7 +114,8 @@ func CanModify(actor actor.Actor, t Transaction) bool         // owner or creato
 ### Public contract
 `SpendingReader` (backend architecture §4.1: `Actual`, `ActualByDay`, and since M4.1
 `ActualByCategory` — categories with spending in a range, largest first, with their name,
-icon, color and archived flag) and:
+icon, color and archived flag; since M4.3 `TopItems` — item names grouped ignoring case,
+by spend, with the number of item lines) and:
 ```go
 // TransactionReader (M4.1): the overview's latest transactions (AC-018-1).
 type TransactionReader interface {

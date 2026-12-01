@@ -2,7 +2,7 @@
 id: MANUAL-TESTS
 title: Manual Test Scenarios
 status: Living
-version: 1.3.0
+version: 1.4.0
 owner: Product Owner
 last_updated: 2026-12-01
 related: [TEST-STRATEGY, US-MVP1]
@@ -283,7 +283,15 @@ on a Monday to see last week close and this week's new target.
 | MT-RP-14 | Weeks of a month without a budget, and a week across two months where one has no budget. | "Tidak dilacak" for weeks without a target; a split week with a target for one month only shows the target with "sebagian". *Total* adds the targets that exist and all spending. |
 | MT-RP-15 | A new household (no spending, no budget). | "Belum ada data mingguan" with a hint to record with + Catat. |
 
-Not yet: monthly report S-12 (M4.3).
+### 5.3 Laporan bulanan (S-12, US-020, US-021, M4.3)
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-RP-16 | **Laporan** → tab **Bulanan**. | This month (household timezone), ‹ › to move months; **Mingguan** goes back to S-11. |
+| MT-RP-17 | A month with a budget and spending in several categories, incl. `Telur` and `telur`, and one deleted expense. | *Pengeluaran*, *Sisa anggaran* (or "Melebihi anggaran" with "−Rp…" in danger style), "dari Rp… · x,x% terpakai" (AC-020-1). *Per kategori* largest first, amounts adding up to *Pengeluaran* (AC-020-3). *Barang terbesar*: up to 10 names by total, `Telur`/`telur` as one row "2×". The deleted expense appears nowhere (AC-020-2). |
+| MT-RP-18 | *Per minggu* of a month. | One row per week of the month (a 1-day week reads "1 Nov"); *Target* or "Tidak dilacak"; *Realisasi* ("—" for weeks not started); status badge; "Di atas target" under an over-target actual. |
+| MT-RP-19 | Needs a past month whose budget was set while it ran (e.g. October, opened in November). Note its weekly targets, then edit an October expense's amount in November; reopen the October report. | Targets are the ones frozen in October (AC-021-1); after the edit *Pengeluaran* and that week's *Realisasi* change, the targets do not (AC-021-2, BR-011). |
+| MT-RP-20 | A month without a budget; a future month. | "Belum diatur" instead of the remaining budget; all weeks "Tidak dilacak"; a future month shows Rp0 and "Akan datang". |
 
 ### Run log
 

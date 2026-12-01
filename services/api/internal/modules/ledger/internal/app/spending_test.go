@@ -42,3 +42,16 @@ func TestSummary_Title_DescriptionOrFirstItem(t *testing.T) {
 		}
 	}
 }
+
+func TestSpending_TopItems_ClampsAndSkipsEmptyRanges(t *testing.T) {
+	repo := &txs{deleted: map[ids.ID]bool{}}
+	uc := Spending{Deps: &Deps{Transactions: repo}}
+	if got, err := uc.TopItems(context.Background(), ids.New(), calendar.NewDate(2026, 11, 2), calendar.NewDate(2026, 11, 1), 10); err != nil || got != nil || repo.lastLimit != 0 {
+		t.Fatalf("empty range: %v %v %d", got, err, repo.lastLimit)
+	}
+	for _, tt := range []struct{ in, want int }{{10, 10}, {0, 1}, {99, 20}} {
+		if _, err := uc.TopItems(context.Background(), ids.New(), calendar.NewDate(2026, 11, 1), calendar.NewDate(2026, 11, 30), tt.in); err != nil || repo.lastLimit != tt.want {
+			t.Fatalf("limit %d → %d; want %d", tt.in, repo.lastLimit, tt.want)
+		}
+	}
+}

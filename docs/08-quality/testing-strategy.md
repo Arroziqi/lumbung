@@ -2,7 +2,7 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.2.8
+version: 1.2.9
 owner: Tech Lead
 last_updated: 2026-12-01
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
@@ -87,7 +87,7 @@ A journey runs once the milestone that builds it lands (ADR-0020 §5). Status
 | E2E-02 | runs in full (`reporting.spec.ts`: owner sets this month's budget from the overview CTA; quick entry Teh 10k over the overview → the week card's remaining target drops by Rp10.000 without a reload; then pace verdict "Rp178.333 di atas rencana", over target, week change, categories, over budget — AC-018-1..4, AC-009-2, AC-009-4) | — |
 | E2E-06, E2E-08 | run in full (one test: invite by link, register through the link, join; member sees no owner actions, API 403) | — |
 | E2E-07 | runs in full (email invitation read from Mailpit → register with that address → join) | — |
-| E2E-04 | list and overview parts run (edit a price → total recalculated, overview's latest transactions show it; stale edit refused; delete → gone from the list and the overview; undo after save) | M4.3 monthly report |
+| E2E-04 | runs in full (edit a price → total recalculated, the overview and the monthly report show it; stale edit refused; delete → gone from the list, the overview and the monthly report; undo after save) | — |
 | E2E-05 | runs in full (owner sets next month → all weeks planned, Σ targets = budget; change with reason → revision 2 listed; same amount → no revision; following month suggests the last amount; this month → one current week) | — |
 | E2E-09 | runs in full | — |
 

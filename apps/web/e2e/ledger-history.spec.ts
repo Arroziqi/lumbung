@@ -48,7 +48,7 @@ test.describe('ledger history', () => {
     await expect(list.getByRole('heading', { level: 2 })).toHaveText([/November 2025/, /Oktober 2025/]);
   });
 
-  test('US-011 + US-012 (E2E-04 list and overview part): edit a price → total recalculated, overview too; stale edit refused; delete → gone everywhere; undo after save', async ({ page }, info) => {
+  test('US-011 + US-012 (E2E-04): edit a price → total recalculated, overview and monthly report too; stale edit refused; delete → gone everywhere; undo after save', async ({ page }, info) => {
     await register(page, newUser(info, 'edit'));
     const householdId = await createHousehold(page, 'Keluarga Ani');
     const [id] = await seedTransactions(page, householdId, [{ category: 'Makan & Minum', date: jakartaDate(-1), name: 'Teh', amount: 10000 }]);
@@ -68,6 +68,10 @@ test.describe('ledger history', () => {
     // E2E-04 overview part: the dashboard shows the edited amount (MT-RP-08).
     await page.getByRole('banner').getByRole('link', { name: 'Ringkasan', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Transaksi terakhir' }).getByRole('link', { name: /Teh/ })).toContainText('Rp12.000');
+    // E2E-04 reports part: the monthly report of that month counts the new amount (MT-RP-20).
+    const reportURL = `/h/${householdId}/reports/monthly/${jakartaDate(-1).slice(0, 7)}`;
+    await page.goto(reportURL);
+    await expect(page.getByRole('region', { name: 'Ringkasan bulan' }).getByLabel('Pengeluaran')).toHaveText('Rp12.000');
     await page.goto(`/h/${householdId}/transactions/${id}`);
     await expect(page.getByLabel('Total', { exact: true })).toHaveText('Rp12.000'); // loaded at version 2 before the other device saves
 
@@ -98,6 +102,9 @@ test.describe('ledger history', () => {
     await page.getByRole('banner').getByRole('link', { name: 'Ringkasan', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Belum ada transaksi' })).toBeVisible();
     await expect(page.getByRole('region', { name: /^Laju pengeluaran/ }).getByLabel('Terpakai bulan ini')).toHaveText('Rp0');
+    await page.goto(reportURL);
+    await expect(page.getByRole('region', { name: 'Ringkasan bulan' }).getByLabel('Pengeluaran')).toHaveText('Rp0');
+    await expect(page.getByRole('region', { name: 'Barang terbesar' })).toContainText('Belum ada pengeluaran.');
 
     // Undo right after recording (UX spec §3.2): the new transaction is deleted again.
     await page.goto(`/h/${householdId}/transactions`);

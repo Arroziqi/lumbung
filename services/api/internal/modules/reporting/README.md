@@ -9,8 +9,8 @@
 | Owned schema / tables | none — reporting stores nothing; every figure is computed on read |
 | Public contract (`contract.go`) | none (downstream module) |
 | Published events (`events.go`) | none |
-| Consumed contracts / events | `household.Resolver` (membership and household timezone on every route), `ledger.SpendingReader` (`ActualByDay` once per request, `ActualByCategory`), `ledger.TransactionReader.Recent`, `budgeting.BudgetReader.Budget` (reconciles first, ADR-0007). No events. |
+| Consumed contracts / events | `household.Resolver` (membership and household timezone on every route), `ledger.SpendingReader` (`ActualByDay` once per request, `ActualByCategory`, `TopItems`), `ledger.TransactionReader.Recent`, `budgeting.BudgetReader.Budget` (reconciles first, ADR-0007). No events. |
 | Invariants | Integer IDR only; percents are integer tenths with one decimal, half away from zero, null when the divisor is 0 (SRS-RPT-004, 005); deleted transactions never count (SRS-RPT-006); "today" is the household's (BR-005); no direct table access (SRS-RPT-007) |
 | Requirements | SRS-RPT-001..008, budget engine §5, US-018 (M4.1); US-019 (M4.2), US-020, US-021 (M4.3) |
-| Figures | `internal/domain` (pure): `WeekView` (budget engine §5; week status from the whole week, OQ-13), `WeekChange` (SRS-RPT-004), `MonthFigures`, `Breakdown` (SRS-RPT-005), `MonthPace` (SRS-RPT-008), `Weekly` (SRS-RPT-002, 004), `Percent`. |
-| HTTP | `GET /households/{householdId}/dashboard?date=` (any member; `date` default today, not future, not before 2000-01-01); `GET /households/{householdId}/reports/weekly?from=&to=` (any member; whole weeks, ≤ 26) |
+| Figures | `internal/domain` (pure): `WeekView` (budget engine §5; week status from the whole week, OQ-13), `WeekChange` (SRS-RPT-004), `MonthFigures`, `Breakdown` (SRS-RPT-005), `MonthPace` (SRS-RPT-008), `Weekly` (SRS-RPT-002, 004), `MonthWeeks` (SRS-RPT-003, BR-011), `Percent`. |
+| HTTP | `GET /households/{householdId}/dashboard?date=` (any member; `date` default today, not future, not before 2000-01-01); `GET /households/{householdId}/reports/weekly?from=&to=` (any member; whole weeks, ≤ 26); `GET /households/{householdId}/reports/monthly?period=` (any member) |

@@ -9,6 +9,7 @@ import { Notice } from '@/shared/ui/notice';
 import { useWeeklyReport, type ReportWeek } from '../api/weekly';
 import { formatPercent, formatWeek } from '../model/format';
 import { CHART_H, CHART_W, lastWeeks, todayIn, weeklyChart } from '../model/weeks';
+import { ReportTabs } from './report-tabs';
 
 const WEEKS = 8; // prototype S-11: the 8 weeks ending with the current week
 const card = 'grid gap-3 rounded-md border border-border bg-surface p-4 shadow-1 sm:p-6';
@@ -68,6 +69,7 @@ export function WeeklyReportPage({ householdId, timeZone }: { householdId: strin
         <h1 className="text-title text-text">{t('title')}</h1>
         <p className="text-body-sm text-text-muted">{t('subtitle', { range: formatWeek(from, to) })}</p>
       </div>
+      <ReportTabs householdId={householdId} active="weekly" period={todayIn(timeZone).slice(0, 7)} />
       {body}
     </>
   );

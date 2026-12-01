@@ -110,6 +110,10 @@ func (s *txs) Recent(_ context.Context, _ ids.ID, upTo calendar.Date, limit int)
 	s.lastRange, s.lastLimit = [2]calendar.Date{upTo, upTo}, limit
 	return nil, nil
 }
+func (s *txs) TopItems(_ context.Context, _ ids.ID, from, to calendar.Date, limit int) ([]ItemSpending, error) {
+	s.lastRange, s.lastLimit = [2]calendar.Date{from, to}, limit
+	return []ItemSpending{{Name: "Telur", Amount: 28_000, Times: 1}}, nil
+}
 func (s *txs) SoftDelete(_ context.Context, _, id, _ ids.ID, _ time.Time) error {
 	s.deleted[id] = true
 	return nil

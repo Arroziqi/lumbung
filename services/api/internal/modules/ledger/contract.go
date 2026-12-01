@@ -27,6 +27,17 @@ type SpendingReader interface {
 	// ActualByCategory lists categories with spending in from..to, largest first (ties by
 	// name); categories without spending are absent (SRS-RPT-005).
 	ActualByCategory(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]CategorySpending, error)
+	// TopItems lists up to limit (1..20) item names by spend in from..to, grouped ignoring
+	// case and shown as the latest spelling; ties by name (SRS-RPT-003).
+	TopItems(ctx context.Context, householdID ids.ID, from, to calendar.Date, limit int) ([]ItemSpending, error)
+}
+
+// ItemSpending is the spend on one item name in a range.
+type ItemSpending struct {
+	Name   string
+	Amount money.IDR
+	// Times is how many item lines (purchases) carry the name.
+	Times int
 }
 
 // CategoryRef is a category as reports show it; archived categories still resolve.
@@ -76,6 +87,18 @@ func (s spending) ActualByCategory(ctx context.Context, householdID ids.ID, from
 	out := make([]CategorySpending, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, CategorySpending{Category: toRef(r.Category), Amount: r.Amount})
+	}
+	return out, nil
+}
+
+func (s spending) TopItems(ctx context.Context, householdID ids.ID, from, to calendar.Date, limit int) ([]ItemSpending, error) {
+	rows, err := s.uc.TopItems(ctx, householdID, from, to, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ItemSpending, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ItemSpending{Name: r.Name, Amount: r.Amount, Times: r.Times})
 	}
 	return out, nil
 }

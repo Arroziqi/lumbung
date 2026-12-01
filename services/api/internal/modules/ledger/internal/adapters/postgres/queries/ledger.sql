@@ -167,3 +167,16 @@ JOIN ledger.categories c ON c.id = t.category_id AND c.household_id = t.househol
 WHERE t.household_id = @household_id AND t.deleted_at IS NULL AND t.transaction_date <= @up_to
 ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC
 LIMIT @row_limit;
+
+-- name: TopItems :many
+-- SpendingReader.TopItems (SRS-RPT-003): items of live transactions in from..to grouped by
+-- name ignoring case (shown as the latest spelling), by spend; ties by name.
+SELECT (array_agg(i.name ORDER BY t.transaction_date DESC, t.created_at DESC, i.position))[1]::text AS name,
+       sum(i.subtotal)::bigint AS total, count(*)::bigint AS times
+FROM ledger.transaction_items i
+JOIN ledger.transactions t ON t.id = i.transaction_id AND t.household_id = i.household_id
+WHERE i.household_id = @household_id AND t.deleted_at IS NULL
+  AND t.transaction_date BETWEEN @from_date AND @to_date
+GROUP BY lower(i.name)
+ORDER BY total DESC, lower(i.name)
+LIMIT @row_limit;

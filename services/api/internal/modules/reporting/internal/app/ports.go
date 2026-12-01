@@ -38,6 +38,15 @@ type Spending interface {
 	ByDay(ctx context.Context, householdID ids.ID, from, to calendar.Date) (map[string]money.IDR, error)
 	// ByCategory returns spending per category in from..to, largest first.
 	ByCategory(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]domain.Share[CategoryRef], error)
+	// TopItems returns up to limit item names by spend in from..to.
+	TopItems(ctx context.Context, householdID ids.ID, from, to calendar.Date, limit int) ([]ItemSpending, error)
+}
+
+// ItemSpending is the spend on one item name (contract ItemSpending).
+type ItemSpending struct {
+	Name   string
+	Amount money.IDR
+	Times  int
 }
 
 // Transactions lists recent transactions from ledger (TransactionReader).

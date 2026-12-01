@@ -663,7 +663,20 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Monthly report for a period */
+        /**
+         * Monthly report for a period
+         * @description Any member (SRS-RPT-003, 005, US-020, US-021). Read-only; the period's budget is
+         *     reconciled first (ADR-0007). Figures cover the whole month (so far, for the current
+         *     month): `actual_amount` (BR-004), `remaining_amount` = budget − actual,
+         *     `utilization_percent` = actual ÷ budget × 100 (1 decimal, null without a budget or
+         *     when it is 0). `category_breakdown`: largest first (ties by name), zero omitted,
+         *     percent of the month's actual; amounts add up to `actual_amount` (AC-020-3).
+         *     `weeks`: one entry per segment of the month (budget engine §1), with the targets the
+         *     budget holds — frozen targets of closed weeks stay as they were (AC-021-1, BR-011).
+         *     `top_items`: up to 10 item names by spend, grouped ignoring case (latest spelling),
+         *     `times_bought` = number of item lines. Deleted transactions never count
+         *     (SRS-RPT-006). Field code for `period`: `invalid_format`.
+         */
         get: operations["getMonthlyReport"];
         put?: never;
         post?: never;
@@ -1137,7 +1150,12 @@ export interface components {
             remaining_amount: components["schemas"]["SignedMoney"] | null;
             utilization_percent: number | null;
             category_breakdown: components["schemas"]["CategorySpending"][];
-            /** @description Segments of this month only, one entry per week the month touches. */
+            /**
+             * @description Segments of this month only, one entry per week the month touches, in order:
+             *     `week_start`/`week_end` are the segment's first and last day inside the month,
+             *     `actual_amount` its spending, `target_amount` its target (null when untracked or
+             *     without a budget), `status` per BR-005 on those days, `segments` the one segment.
+             */
             weeks: components["schemas"]["Week"][];
             top_items: components["schemas"]["ItemSpending"][];
         };
