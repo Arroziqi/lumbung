@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useAvatarImage } from '@/shared/api/avatar';
 import { cn } from '@/shared/lib/cn';
 
@@ -29,11 +30,13 @@ interface AvatarProps {
 
 export function Avatar({ name, src, size = 'md', className }: AvatarProps) {
   const image = useAvatarImage(src);
+  // A photo that still fails to decode falls back to initials, never a broken image.
+  const [failed, setFailed] = useState<string | null>(null);
   const base = cn('grid shrink-0 place-items-center overflow-hidden rounded-full bg-primary-soft font-semibold text-primary-text', sizes[size], className);
-  if (image) {
+  if (image && failed !== image) {
     // Decorative: the name is always shown or announced next to the avatar.
     // eslint-disable-next-line @next/next/no-img-element -- object URL of an authenticated image; next/image cannot load it
-    return <img src={image} alt="" aria-hidden="true" data-avatar="photo" className={cn(base, 'object-cover')} />;
+    return <img src={image} alt="" aria-hidden="true" data-avatar="photo" className={cn(base, 'object-cover')} onError={() => setFailed(image)} />;
   }
   return (
     <span aria-hidden="true" data-avatar="initials" className={base}>
