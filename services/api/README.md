@@ -24,6 +24,7 @@ brew install mailpit   # local email inbox (ADR-0017); run `mailpit`, open http:
 | `make check` | Format check + vet + tests, including the architecture boundary test |
 | `make lint` | `golangci-lint` with `.golangci.yml` |
 | `make cover` | All tests with `-coverpkg=./...` + coverage gates (domain+kernel ≥ 90%, overall ≥ 75%) |
+| `make perf` | NFR-01 check: 10k transactions, p95 of dashboard (≤ 300 ms) and record (≤ 200 ms); `PERF_FACTOR` loosens the limits (CI: 2) |
 | `make vuln` | `govulncheck` (same pinned version as CI) |
 | `make sqlc` | Regenerate sqlc query code (`sqlc.yaml`; output is committed) |
 | `go run ./cmd/api keygen` | Print a new `JWT_SIGNING_KEY_CURRENT` value |
