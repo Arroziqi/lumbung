@@ -422,3 +422,16 @@ func (r *Transactions) Recent(ctx context.Context, householdID ids.ID, upTo cale
 	}
 	return out, nil
 }
+
+// TopItems groups live items by name ignoring case (ix_items_household_name).
+func (r *Transactions) TopItems(ctx context.Context, householdID ids.ID, from, to calendar.Date, limit int) ([]app.ItemSpending, error) {
+	rows, err := r.q(ctx).TopItems(ctx, sqlc.TopItemsParams{HouseholdID: householdID, FromDate: date(from), ToDate: date(to), RowLimit: int32(limit)}) //nolint:gosec // limit is clamped to 1..20
+	if err != nil {
+		return nil, err
+	}
+	out := make([]app.ItemSpending, 0, len(rows))
+	for _, x := range rows {
+		out = append(out, app.ItemSpending{Name: x.Name, Amount: money.IDR(x.Total), Times: int(x.Times)})
+	}
+	return out, nil
+}

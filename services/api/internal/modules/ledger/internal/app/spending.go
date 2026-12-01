@@ -64,3 +64,12 @@ func (s Summary) Title() string {
 	}
 	return s.FirstItem
 }
+
+// TopItems returns up to limit (1..20) item names by spend in from..to (SRS-RPT-003);
+// nothing when from is after to.
+func (uc Spending) TopItems(ctx context.Context, householdID ids.ID, from, to calendar.Date, limit int) ([]ItemSpending, error) {
+	if from.After(to) {
+		return nil, nil
+	}
+	return uc.Transactions.TopItems(ctx, householdID, from, to, min(max(limit, 1), maxRecent))
+}

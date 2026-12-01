@@ -60,6 +60,15 @@ type TransactionRepo interface {
 	SpendingByCategory(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]CategorySpending, error)
 	// Recent returns up to limit live transactions dated on or before upTo, newest first.
 	Recent(ctx context.Context, householdID ids.ID, upTo calendar.Date, limit int) ([]Summary, error)
+	// TopItems returns up to limit item names (grouped ignoring case) by spend in from..to.
+	TopItems(ctx context.Context, householdID ids.ID, from, to calendar.Date, limit int) ([]ItemSpending, error)
+}
+
+// ItemSpending is the spend on one item name in a range (SRS-RPT-003).
+type ItemSpending struct {
+	Name   string
+	Amount money.IDR
+	Times  int
 }
 
 // CategoryRef is a category as reports show it (archived ones still resolve, SRS-CAT-004).

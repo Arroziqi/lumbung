@@ -898,6 +898,58 @@ func (q *Queries) SuggestionRows(ctx context.Context, arg SuggestionRowsParams) 
 	return items, nil
 }
 
+const topItems = `-- name: TopItems :many
+SELECT (array_agg(i.name ORDER BY t.transaction_date DESC, t.created_at DESC, i.position))[1]::text AS name,
+       sum(i.subtotal)::bigint AS total, count(*)::bigint AS times
+FROM ledger.transaction_items i
+JOIN ledger.transactions t ON t.id = i.transaction_id AND t.household_id = i.household_id
+WHERE i.household_id = $1 AND t.deleted_at IS NULL
+  AND t.transaction_date BETWEEN $2 AND $3
+GROUP BY lower(i.name)
+ORDER BY total DESC, lower(i.name)
+LIMIT $4
+`
+
+type TopItemsParams struct {
+	HouseholdID uuid.UUID
+	FromDate    pgtype.Date
+	ToDate      pgtype.Date
+	RowLimit    int32
+}
+
+type TopItemsRow struct {
+	Name  string
+	Total int64
+	Times int64
+}
+
+// SpendingReader.TopItems (SRS-RPT-003): items of live transactions in from..to grouped by
+// name ignoring case (shown as the latest spelling), by spend; ties by name.
+func (q *Queries) TopItems(ctx context.Context, arg TopItemsParams) ([]TopItemsRow, error) {
+	rows, err := q.db.Query(ctx, topItems,
+		arg.HouseholdID,
+		arg.FromDate,
+		arg.ToDate,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TopItemsRow
+	for rows.Next() {
+		var i TopItemsRow
+		if err := rows.Scan(&i.Name, &i.Total, &i.Times); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateCategory = `-- name: UpdateCategory :exec
 UPDATE ledger.categories
 SET name = $1, icon = $2, color = $3, sort_order = $4, updated_at = $5
