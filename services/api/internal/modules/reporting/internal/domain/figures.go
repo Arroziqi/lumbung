@@ -89,8 +89,8 @@ type Week struct {
 // WeekView builds the week starting on Monday ws from the budgets found for the months
 // it touches (a month absent from budgets has none) — budget engine §5:
 // target = Σ non-null segment targets (nil if none), actual over the whole week,
-// untracked when a segment is null or a touched month has no budget, status of the
-// week's last segment.
+// untracked when a segment is null or a touched month has no budget, status from the
+// whole week (BR-005, OQ-13).
 func WeekView(ws calendar.Date, budgets []Budget, today calendar.Date, actual Actuals) Week {
 	we := ws.AddDays(6)
 	w := Week{Start: ws, End: we, Actual: actual(ws, we)}
@@ -119,12 +119,7 @@ func WeekView(ws calendar.Date, budgets []Budget, today calendar.Date, actual Ac
 			tracked = true
 		}
 	}
-	last := periods[len(periods)-1]
-	start := ws
-	if last.First().After(ws) {
-		start = last.First()
-	}
-	w.Status = Status(start, we, today)
+	w.Status = Status(ws, we, today)
 	if tracked {
 		diff := target - w.Actual
 		rem := max(diff, 0)

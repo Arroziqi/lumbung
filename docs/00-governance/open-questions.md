@@ -29,7 +29,7 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-10 | Limits on invitations | Resolved 2026-11-30 | ≤ 20 pending invitations per household; resend ≤ 3/hour per invitation |
 | OQ-11 | Second household for a user who already has one | Resolved 2026-11-30 | API allows it; web opens the first household; onboarding only with no household |
 | OQ-12 | TV-011 "4 rollover revision batches" vs §4 "same value → no revision" | Resolved 2026-11-30 | Keep §4: revisions only for changed targets; TV-011 = 4 rollovers, 3 revision batches |
-| OQ-13 | Status of a week that spans two months | Open (raised 2026-12-01) | — implemented as budget engine §5 says (last segment) until decided |
+| OQ-13 | Status of a week that spans two months | Resolved 2026-12-01 | BR-005 applied to the whole week: the week containing today is `current` |
 
 ---
 
@@ -180,6 +180,7 @@ resolved before the named phase. Resolved questions stay here as a record.
 - Recommendation: (b). The week containing today is always "Berjalan", which is what the
   overview week card and the weekly report table mean. If accepted, budget engine §5 and
   the contract's `Week` description change, with a reporting domain test for the split week.
-- Meanwhile M4.1 implements (a) exactly as written. The overview card shows no week
-  status, so S-05 looks the same under either option.
+- **Resolution (2026-12-01, Product Owner): (b).** Budget engine §5 (1.0.2) and the
+  contract's `Week` description reworded; reporting's `WeekView` applies BR-005 to the
+  whole week, with a domain test for the split week (M4.1, PR #20).
 
