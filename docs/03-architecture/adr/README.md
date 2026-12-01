@@ -37,7 +37,7 @@ ADRs (process: ADR-0001, template: `0000-template.md`, skill: `architecture-deci
 | [0021](0021-e2e-per-test-client-ip.md) | Amend ADR-0020 — per-test client IP in the E2E run | Accepted |
 | [0022](0022-test-clock-in-test-mode.md) | Amend ADR-0020 — fixed E2E date through a test-only clock (TEST_CLOCK) | Accepted |
 | [0023](0023-avatar-webp-reencode.md) | Amend ADR-0016 — pure-Go WebP decode and lossless re-encode for profile photos | Accepted |
-| [0024](0024-automated-accessibility-checks.md) | Automated accessibility checks with axe-core in the Playwright suite | Proposed |
+| [0024](0024-automated-accessibility-checks.md) | Automated accessibility checks with axe-core in the Playwright suite | Accepted |
 
-ADR-0001..0013 were accepted by the Product Owner on 2026-11-25; ADR-0014 on the same day (choice of design approach); ADR-0017, ADR-0018 and ADR-0019 on 2026-11-29; ADR-0020 and ADR-0021 on 2026-11-30; ADR-0022 and ADR-0023 on 2026-12-01. New ADRs start as `Proposed`. An Accepted ADR can be superseded
+ADR-0001..0013 were accepted by the Product Owner on 2026-11-25; ADR-0014 on the same day (choice of design approach); ADR-0017, ADR-0018 and ADR-0019 on 2026-11-29; ADR-0020 and ADR-0021 on 2026-11-30; ADR-0022, ADR-0023 and ADR-0024 on 2026-12-01. New ADRs start as `Proposed`. An Accepted ADR can be superseded
 by a new ADR, never edited in meaning.

@@ -1,7 +1,7 @@
 ---
 id: ADR-0024
 title: Automated accessibility checks with axe-core in the Playwright suite
-status: Proposed
+status: Accepted
 date: 2026-12-01
 deciders: [Product Owner, Tech Lead]
 ---

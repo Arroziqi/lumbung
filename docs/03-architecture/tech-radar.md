@@ -61,7 +61,7 @@ don't use yet) · **Hold** (do not use).
 | `next-intl` | Adopt | i18n | — |
 | Vitest, Testing Library, MSW | Adopt | Unit/component tests | — |
 | Playwright (Chromium only) | Adopt | E2E smoke (`apps/web/e2e`, `pnpm e2e`); starts API and web itself | ADR-0020 |
-| `@axe-core/playwright` | Adopt | WCAG 2.1 AA scan of every screen inside the E2E suite (`e2e/a11y.spec.ts`) | ADR-0024 (Proposed) |
+| `@axe-core/playwright` | Adopt | WCAG 2.1 AA scan of every screen inside the E2E suite (`e2e/a11y.spec.ts`) | ADR-0024 |
 | Lighthouse CI, Pa11y CI, `jest-axe`/`vitest-axe` | Hold | Duplicate the axe scan in the E2E suite or miss layout (jsdom) | ADR-0024 |
 | ESLint 9 + `eslint-config-next` + `eslint-plugin-boundaries` 7 | Adopt | Lint; feature import policies. ESLint 10 is on hold until Next's lint plugins support it | ADR-0010 |
 | pnpm 11 | Adopt | Package manager; optional native build scripts disabled in `pnpm-workspace.yaml` | ADR-0010 |
