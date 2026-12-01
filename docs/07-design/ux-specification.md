@@ -2,9 +2,9 @@
 id: UX-SPEC
 title: UX Specification — MVP 1
 status: Accepted
-version: 1.0.0
+version: 1.1.0
 owner: Product Designer
-last_updated: 2026-11-29
+last_updated: 2026-12-01
 related: [PRD-MVP1, US-MVP1, ARCH-FRONTEND]
 ---
 
@@ -58,12 +58,22 @@ flowchart TB
   settings --> sHousehold["Rumah tangga"]
   settings --> sMembers["Anggota & undangan"]
   settings --> sCategories["Kategori"]
-  settings --> sProfile["Profil & keluar"]
+  settings --> sProfile["Profil"]
+  settings --> sLogout["Keluar (bottom of Pengaturan)"]
 ```
 
-Navigation: mobile bottom bar (Ringkasan, Transaksi, **+ Catat** (center), Anggaran,
-Laporan) with Pengaturan in the header menu; desktop left sidebar with the same items
-and a persistent "+ Catat" button.
+Navigation (MVP 1.1, M6):
+- **Below 768 px:** a bottom bar with an icon and a label for each of Ringkasan,
+  Transaksi, Anggaran, Laporan and Pengaturan. "+ Catat" is a round floating button at
+  the bottom right, above the bar, so the header stays free of actions.
+- **From 768 px:** the same five items and a "+ Catat" button in the header.
+- MVP 1.0 planned a center "+ Catat" inside the bar, Pengaturan in a header menu, and a
+  desktop sidebar. The floating button keeps the bar to five equal destinations; the
+  header navigation replaces the sidebar.
+- **Logging out:** only at the bottom of Pengaturan. It is a separate danger button with
+  the logout icon, below the list of settings, so it is not mistaken for a setting.
+- **Choice fields** (category, period, timezone) use the Select molecule (design system
+  §4), never the browser's native menu.
 
 ## 3. Screens
 
@@ -84,7 +94,7 @@ and a persistent "+ Catat" button.
 | S-13 | Anggota & undangan | `/h/{id}/settings/members` | US-004, US-005, US-007 | members, roles, invite link, invite email, pending list |
 | S-14 | Kategori | `/h/{id}/settings/categories` | US-014 | list, add, edit, archive |
 | S-15 | Rumah tangga | `/h/{id}/settings/household` | US-008 | name, timezone, leave |
-| S-16 | Profil | `/h/{id}/settings/profile` | US-002, US-023 | avatar (photo or initials) with Tambah/Ganti/Hapus foto, name, email (read-only), logout |
+| S-16 | Profil | `/h/{id}/settings/profile` | US-002, US-023 | avatar (photo or initials) that is itself the photo control (M6), name, email (read-only). The avatar shows a camera overlay on hover/focus and a small camera badge for touch screens. Without a photo, a click opens the file picker; with one, a menu offers Ganti foto and Hapus foto. Logout moved to Pengaturan. |
 | S-17 | Lupa kata sandi | `/forgot-password` | US-022 | email field; always the same confirmation "Jika email terdaftar, tautan sudah dikirim" |
 | S-18 | Atur ulang kata sandi | `/reset-password` | US-022 | new password + confirm; invalid link → message + "Kirim ulang tautan"; success → Masuk |
 
@@ -189,13 +199,14 @@ flowchart LR
 
 ### 3.4 Header and brand
 
-- **Mobile top bar:**
-  - The Lumbung mark (links to Ringkasan) on top-level pages, or a back button on
-    sub-pages.
-  - The page title (bold) with a subtitle (household · date).
-  - On the right: the settings icon and a user avatar with initials (links to Profil).
-- **Desktop sidebar:** the mark plus the "Lumbung" wordmark, a household chip, the
-  primary "+ Catat" button, and the navigation.
+- **Mobile top bar (below 768 px, M6):**
+  - The Lumbung mark (links to Ringkasan).
+  - The household name with "name · role".
+  - On the right, the user's avatar (links to Profil).
+  - It holds no navigation and no actions: those are in the bottom bar and the floating
+    "+ Catat" (§2). The bar stays at the top while scrolling.
+- **Wide header (from 768 px):** the mark plus the "Lumbung" wordmark, the household, the
+  navigation, the primary "+ Catat" button and the avatar.
 - **Logo assets:** `design/brand/` (see its README).
 
 ## 5. States (every data screen)
@@ -255,6 +266,7 @@ Summary. The normative source is the [design system](design-system.md) (tokens i
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.1.0 | 2026-12-01 | MVP 1.1 (M6, Product Owner feedback): bottom bar with icons for all five destinations, floating "+ Catat" on phones, header navigation on wide screens instead of the sidebar, logout only at the bottom of Pengaturan, photo edited from the avatar on S-16, Select molecule for choice fields. |
 | 1.0.0 | 2026-11-29 | Accepted by the Product Owner; Phase 1 closed. |
 | 0.13.0 | 2026-11-27 | Profile photo (S-16, avatar everywhere); design system extracted to design-system.md; Design System page in prototype. |
 | 0.12.0 | 2026-11-27 | Phase 1 review: pace insight chart on S-05; S-07 withdrawn and merged into S-06 (one form, optional sections, suggestions, category dropdown, date picker); S-08 custom date range and month grouping; table and header styling; Lumbung logo. |
