@@ -546,6 +546,40 @@
       "totalTarget": "Total target",
       "totalActual": "Total realisasi",
       "note": "Selisih = target − realisasi. Negatif berarti di atas target. Persen \"—\" berarti minggu sebelumnya kosong."
+    },
+    "tabs": {
+      "label": "Jenis laporan",
+      "weekly": "Mingguan",
+      "monthly": "Bulanan"
+    },
+    "monthly": {
+      "title": "Laporan bulanan",
+      "loading": "Memuat laporan…",
+      "retry": "Coba lagi",
+      "monthNav": "Pilih bulan",
+      "prevMonth": "Bulan sebelumnya",
+      "nextMonth": "Bulan berikutnya",
+      "summary": "Ringkasan bulan",
+      "spent": "Pengeluaran",
+      "budget": "Anggaran",
+      "noBudget": "Belum diatur",
+      "remaining": "Sisa anggaran",
+      "overBudget": "Melebihi anggaran",
+      "of": "dari {budget} · {used}% terpakai",
+      "categories": "Per kategori",
+      "noSpending": "Belum ada pengeluaran.",
+      "topItems": "Barang terbesar",
+      "item": "Barang",
+      "times": "Dibeli",
+      "timesValue": "{count}×",
+      "total": "Total",
+      "weeks": "Per minggu",
+      "week": "Minggu",
+      "target": "Target",
+      "actual": "Realisasi",
+      "status": "Status",
+      "untracked": "Tidak dilacak",
+      "overTarget": "Di atas target"
     }
   }
 }

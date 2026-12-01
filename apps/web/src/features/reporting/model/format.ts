@@ -14,8 +14,9 @@ export function formatPercent(p: number): string {
   return p < 0 ? `−${s}` : s;
 }
 
-/** "24–30 Nov", or "30 Nov – 6 Des" across months. */
+/** "24–30 Nov"; "30 Nov – 6 Des" across months; "30 Nov" for one day. */
 export function formatWeek(start: string, end: string): string {
+  if (start === end) return dayMonth.format(utc(start));
   const [da, ma] = dayMonth.format(utc(start)).split(' ');
   const [db, mb] = dayMonth.format(utc(end)).split(' ');
   return ma === mb ? `${da}–${db} ${mb}` : `${da} ${ma} – ${db} ${mb}`;
@@ -26,6 +27,18 @@ export const formatDate = (d: string) => fullDate.format(utc(d));
 
 /** "18 Nov" */
 export const formatDay = (d: string) => dayMonth.format(utc(d));
+
+const monthYear = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** "2026-11" → "November 2026" */
+export const formatPeriod = (period: string) => monthYear.format(utc(`${period}-01`));
+
+/** "2026-11" + n months. */
+export function addPeriod(period: string, n: number): string {
+  const [y = 0, m = 1] = period.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
 
 /** "2026-11" → "November" */
 export const formatMonthName = (period: string) => monthName.format(utc(`${period}-01`));

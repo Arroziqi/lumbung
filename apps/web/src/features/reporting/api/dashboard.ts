@@ -14,6 +14,7 @@ export const reportingKeys = {
   all: (householdId: string) => ['reporting', householdId] as const,
   dashboard: (householdId: string) => ['reporting', householdId, 'dashboard'] as const,
   weekly: (householdId: string, from: string, to: string) => ['reporting', householdId, 'weekly', from, to] as const,
+  monthly: (householdId: string, period: string) => ['reporting', householdId, 'monthly', period] as const,
 };
 
 /** S-05: the dashboard as of today in the household timezone (SRS-RPT-001). */

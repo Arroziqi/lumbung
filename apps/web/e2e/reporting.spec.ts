@@ -140,4 +140,64 @@ test.describe('reporting', () => {
     await expect(rows.nth(1).locator('td').nth(4)).toHaveText('—'); // AC-019-2: the week before was empty
     await expect(table.getByLabel('Total realisasi')).toHaveText('Rp950.000');
   });
+
+  test('US-020: monthly report — totals, categories sorted and adding up, top items, weeks; a deleted expense counts nowhere', async ({ page }, info) => {
+    await register(page, newUser(info, 'bulanan'));
+    const householdId = await createHousehold(page, 'Keluarga Ani');
+    await page.getByRole('banner').getByRole('link', { name: 'Anggaran' }).click();
+    await page.getByRole('button', { name: 'Atur anggaran' }).click();
+    await page.getByLabel('Anggaran bulan ini').fill('1jt');
+    await page.getByRole('button', { name: 'Simpan' }).click();
+    await expect(page.getByText('Anggaran disimpan.')).toBeVisible();
+    const today = jakartaDate();
+    const [, , , , kulkas] = await seedTransactions(page, householdId, [
+      { category: 'Belanja Dapur', date: today, name: 'Telur', amount: 28_000 },
+      { category: 'Belanja Dapur', date: today, name: 'Beras', amount: 120_000 },
+      { category: 'Makan & Minum', date: today, name: 'Bakso', amount: 25_000 },
+      { category: 'Belanja Dapur', date: today, name: 'telur', amount: 30_000 },
+      { category: 'Belanja', date: today, name: 'Kulkas', amount: 2_000_000 },
+    ]);
+    await page.evaluate(async ({ householdId, id }) => { // AC-020-2
+      const r = await fetch('/api/v1/auth/refresh', { method: 'POST', headers: { 'X-Requested-With': 'pfa-web' } });
+      const { access_token } = (await r.json()) as { access_token: string };
+      await fetch(`/api/v1/households/${householdId}/transactions/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${access_token}` } });
+    }, { householdId, id: kulkas! });
+
+    await page.getByRole('banner').getByRole('link', { name: 'Laporan' }).click(); // MT-RP-16
+    await page.getByRole('navigation', { name: 'Jenis laporan' }).getByRole('link', { name: 'Bulanan' }).click();
+    await expect(page).toHaveURL(`/h/${householdId}/reports/monthly/${today.slice(0, 7)}`);
+    await expect(page.getByRole('heading', { name: 'Laporan bulanan', level: 1 })).toBeVisible();
+
+    // AC-020-1: 203.000 spent of 1.000.000 → 797.000 left, 20,3% used.
+    const summary = page.getByRole('region', { name: 'Ringkasan bulan' });
+    await expect(summary.getByLabel('Pengeluaran')).toHaveText('Rp203.000');
+    await expect(summary.getByLabel('Sisa anggaran')).toHaveText('Rp797.000');
+    await expect(summary).toContainText('dari Rp1.000.000 · 20,3% terpakai');
+
+    // AC-020-1, AC-020-3: categories largest first; their amounts add up to the month.
+    const cats = page.getByRole('region', { name: 'Per kategori' }).getByRole('listitem');
+    await expect(cats).toHaveCount(2);
+    await expect(cats.nth(0)).toContainText('Belanja Dapur');
+    await expect(cats.nth(0)).toContainText('Rp178.000 87,7%');
+    await expect(cats.nth(1)).toContainText('Rp25.000 12,3%');
+
+    // Top items: "Telur" and "telur" are one item bought twice; Kulkas (deleted) is absent.
+    const items = page.getByRole('region', { name: 'Barang terbesar' }).locator('tbody tr');
+    await expect(items).toHaveCount(3);
+    await expect(items.nth(0)).toHaveText(/^Beras1×Rp120\.000$/);
+    await expect(items.nth(1)).toHaveText(/^telur2×Rp58\.000$/);
+    await expect(page.getByText('Kulkas')).toHaveCount(0);
+
+    // Weeks: one row per week of the month; this week "Berjalan" with the spending.
+    const weeks = page.getByRole('region', { name: 'Per minggu' }).locator('tbody tr');
+    expect(await weeks.count()).toBeGreaterThanOrEqual(4);
+    const current = weeks.filter({ hasText: 'Berjalan' });
+    await expect(current).toHaveCount(1);
+    await expect(current.locator('td').nth(2)).toHaveText('Rp203.000');
+
+    // Month navigation: last month has no budget.
+    await page.getByRole('link', { name: 'Bulan sebelumnya' }).click();
+    await expect(summary.getByText('Belum diatur')).toBeVisible();
+    await expect(summary.getByLabel('Pengeluaran')).toHaveText('Rp0');
+  });
 });

@@ -10,6 +10,7 @@ import { Button } from '@/shared/ui/button';
 import { Notice } from '@/shared/ui/notice';
 import { useDashboard, type Dashboard, type Week } from '../api/dashboard';
 import { formatDate, formatDay, formatMonthName, formatPercent, formatWeek, monthProgress, paceVerdict } from '../model/format';
+import { CategoryBars } from './category-bars';
 import { PaceChart } from './pace-chart';
 
 const card = 'grid gap-3 rounded-md border border-border bg-surface p-4 shadow-1 sm:p-6';
@@ -266,33 +267,10 @@ function WeekChange({ d }: { d: Dashboard }) {
 /** This month's categories, largest first (UX spec §3.1 item 5; SRS-RPT-005). */
 function Categories({ d }: { d: Dashboard }) {
   const t = useTranslations('reporting.categories');
-  const rows = d.category_breakdown.slice(0, 5);
-  const max = rows[0]?.amount ?? 0;
   return (
     <section className={card} aria-labelledby="cats-title">
       <h2 id="cats-title" className="text-heading text-text">{t('title')}</h2>
-      {rows.length === 0 ? (
-        <p className="text-body-sm text-text-muted">{t('empty')}</p>
-      ) : (
-        <ul className="grid gap-3">
-          {rows.map((r) => (
-            <li key={r.category.id} className="grid gap-1">
-              <div className="flex items-center justify-between gap-2 text-body-sm">
-                <span className="flex min-w-0 items-center gap-2 text-text">
-                  <i className={cn('inline-block size-2.5 shrink-0 rounded-full', r.category.color ? '' : 'bg-text-muted')} style={r.category.color ? { backgroundColor: r.category.color } : undefined} aria-hidden="true" />
-                  <span className="truncate">{r.category.name}</span>
-                </span>
-                <span className="shrink-0 tabular-nums text-text">
-                  {formatIDR(r.amount)} <span className="text-caption text-text-muted">{formatPercent(r.percent)}%</span>
-                </span>
-              </div>
-              <span className="block h-1.5 overflow-hidden rounded-full bg-surface-muted" aria-hidden="true">
-                <span className="block h-full rounded-full bg-chart-actual" style={{ width: `${max > 0 ? Math.max(2, (r.amount * 100) / max) : 0}%` }} />
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <CategoryBars rows={d.category_breakdown.slice(0, 5)} empty={t('empty')} />
     </section>
   );
 }
