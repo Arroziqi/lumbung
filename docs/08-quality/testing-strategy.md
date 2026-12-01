@@ -2,7 +2,7 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.3.2
+version: 1.4.0
 owner: Tech Lead
 last_updated: 2026-12-01
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
@@ -127,6 +127,29 @@ Code: `apps/web/e2e/` (one spec per journey group; helpers in `e2e/support/`). T
 names start with the E2E ID. Specs import `test` from `e2e/support/test.ts`, which gives
 each test its own client IP for the per-IP rate limits (ADR-0021).
 
+### 6.1 Accessibility scan (NFR-05, M5.4)
+
+`e2e/a11y.spec.ts` runs axe-core (`@axe-core/playwright`, ADR-0024) with the WCAG 2.0/2.1
+A and AA rules on both viewports. Every violation fails the test; there is no allow-list.
+
+| Test | Screens scanned |
+| ---- | --------------- |
+| signed-out screens | S-01 Masuk and S-02 Daftar, each before and after submitting empty (field errors); S-17; S-18 with an invalid link; S-03 with an invalid invitation |
+| household screens with data | S-04; S-05 empty and with a budget and 3 transactions; S-06 open, then with field errors; S-08; S-09; the current month's Anggaran; S-10; S-11; S-12; Pengaturan; S-14; S-15; S-16; S-13 with an invitation link shown |
+
+- **Helper.** `expectAccessible(page, screen)` in `e2e/support/a11y.ts`. It scans a
+  screen after its title is visible and its requests have settled. It uses soft
+  assertions, so one run reports every screen's violations.
+- **New screens.** A new screen or overlay is added to the spec in the PR that builds
+  it (ADR-0024).
+- **Manual checks.** Keyboard order, focus visibility, screen-reader wording and zoom are
+  still checked by hand (e.g. MT-ID-28, MT-HH-09).
+- **First run (2026-12-01)** found and fixed 3 defects:
+  - the header profile link's name did not contain its initials (WCAG 2.5.3);
+  - the hidden photo file input on S-16 had no label;
+  - the report tables and chart scrolled sideways on phones without keyboard access
+    (WCAG 2.1.1). The shared `ScrollRegion` atom fixes this.
+
 ## 7. Test data
 
 - Builders per module (`ledgertest.NewTransaction().WithItem(...)`), no shared mutable
@@ -145,6 +168,7 @@ each test its own client IP for the per-IP rate limits (ADR-0021).
 | OpenAPI lint | pass, no warnings |
 | Contract + authorization tests | 100% of operations covered |
 | E2E smoke (E2E-01, 02, 03, 06) | pass (the parts that exist today, plus E2E-09: §6, ADR-0020) |
+| Accessibility scan (`e2e/a11y.spec.ts`, part of `pnpm e2e`) | no axe WCAG 2.1 AA violation on any scanned screen, both viewports (§6.1, ADR-0024) |
 | `govulncheck`, dependency audit | no high/critical |
 | NFR-01 performance (`make perf`, CI job `api / perf`) | p95 dashboard ≤ 300 ms, record transaction ≤ 200 ms with 10k transactions; CI allows 2× (`PERF_FACTOR=2`) |
 
