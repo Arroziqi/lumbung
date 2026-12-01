@@ -55,3 +55,33 @@ jobs:
         run: ./scripts/coverage-gate.sh cover.out
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+  # NFR-01 (testing strategy §8, M5.3): 10k transactions; p95 limits doubled because shared
+  # runners vary. The strict limits (dashboard 300 ms, record 200 ms) are checked locally.
+  perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/api
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: lumbung
+          POSTGRES_PASSWORD: lumbung
+          POSTGRES_DB: lumbung_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lumbung"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgres://lumbung:lumbung@localhost:5432/lumbung_test?sslmode=disable
+      PERF_FACTOR: '2'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: services/api/go.mod
+          cache-dependency-path: services/api/go.sum
+      - name: NFR-01 performance check
+        run: make perf
