@@ -35,7 +35,7 @@ ADRs (process: ADR-0001, template: `0000-template.md`, skill: `architecture-deci
 | [0019](0019-render-service-configured-manually.md) | Amend ADR-0018 — Render service configured in the dashboard, not by Blueprint | Accepted |
 | [0020](0020-e2e-smoke-workflow.md) | Amend ADR-0018 and ADR-0017 — E2E smoke workflow with Playwright and Mailpit | Accepted (§6 test budget amended by ADR-0021; E2E date by ADR-0022) |
 | [0021](0021-e2e-per-test-client-ip.md) | Amend ADR-0020 — per-test client IP in the E2E run | Accepted |
-| [0022](0022-test-clock-in-test-mode.md) | Amend ADR-0020 — fixed E2E date through a test-only clock (TEST_CLOCK) | Proposed |
+| [0022](0022-test-clock-in-test-mode.md) | Amend ADR-0020 — fixed E2E date through a test-only clock (TEST_CLOCK) | Accepted |
 
-ADR-0001..0013 were accepted by the Product Owner on 2026-11-25; ADR-0014 on the same day (choice of design approach); ADR-0017, ADR-0018 and ADR-0019 on 2026-11-29; ADR-0020 and ADR-0021 on 2026-11-30. New ADRs start as `Proposed`. An Accepted ADR can be superseded
+ADR-0001..0013 were accepted by the Product Owner on 2026-11-25; ADR-0014 on the same day (choice of design approach); ADR-0017, ADR-0018 and ADR-0019 on 2026-11-29; ADR-0020 and ADR-0021 on 2026-11-30; ADR-0022 on 2026-12-01. New ADRs start as `Proposed`. An Accepted ADR can be superseded
 by a new ADR, never edited in meaning.
