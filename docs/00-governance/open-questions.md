@@ -2,7 +2,7 @@
 id: GOV-OPEN-QUESTIONS
 title: Open Questions
 status: Accepted
-version: 1.5.0
+version: 1.6.0
 owner: Product Owner
 last_updated: 2026-12-01
 ---
@@ -30,6 +30,7 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-11 | Second household for a user who already has one | Resolved 2026-11-30 | API allows it; web opens the first household; onboarding only with no household |
 | OQ-12 | TV-011 "4 rollover revision batches" vs §4 "same value → no revision" | Resolved 2026-11-30 | Keep §4: revisions only for changed targets; TV-011 = 4 rollovers, 3 revision batches |
 | OQ-13 | Status of a week that spans two months | Resolved 2026-12-01 | BR-005 applied to the whole week: the week containing today is `current` |
+| OQ-14 | Amounts above 2^53 in the web app | Open | — |
 
 ---
 
@@ -183,4 +184,31 @@ resolved before the named phase. Resolved questions stay here as a record.
 - **Resolution (2026-12-01, Product Owner): (b).** Budget engine §5 (1.0.2) and the
   contract's `Week` description reworded; reporting's `WeekView` applies BR-005 to the
   whole week, with a domain test for the split week (M4.1, PR #20).
+
+### OQ-14 — Amounts above 2^53 in the web app
+- Raised: 2026-12-01 (M5.5, amounts parity fixture) · Blocking: No · Affects: ADR-0004,
+  SRS-TRX-004, contract amount fields, ledger validation, web money helpers
+- Finding: ADR-0004 says a TypeScript `number` is safe for money because the limits keep
+  values below 2^53 (9 007 199 254 740 991). Two places break that:
+  1. **Fixed in M5.5.** The BR-002 product q × p reaches 10^18. The S-06 preview computed
+     it as a `number` and could differ from the backend by Rp1 (for example 397063.129 ×
+     Rp56.235.531). The preview now uses `BigInt`; the results (≤ 10^15) are safe.
+  2. **Open.** SRS-TRX-004 allows 100 items of up to 10^15 each, so a transaction total
+     can reach 10^17. Monthly actuals and reports add many transactions together. Such
+     amounts arrive as JSON numbers and lose precision in the browser, both when parsed
+     and when shown. Real household amounts are many orders of magnitude smaller.
+- Options:
+  - (a) Add limits: item subtotal ≤ Rp1.000.000.000 and transaction total
+    ≤ Rp100.000.000.000 (`out_of_range`). A month would then need more than 90 000
+    maximal transactions to pass 2^53.
+  - (b) Keep the limits. Amend ADR-0004 to say that values above 2^53 are possible but
+    out of household scale, and that the web shows them approximately.
+  - (c) Send amounts as JSON strings and use `BigInt` throughout the web app.
+- Recommendation: (a). It is one validation rule, with no format change, and it makes
+  ADR-0004's statement true again. If accepted, these change together:
+  - SRS-TRX-004;
+  - the contract's item and transaction descriptions;
+  - ledger domain validation and its tests;
+  - the item cases above 10^9 in `contracts/fixtures/amounts.json`, which become
+    `out_of_range` cases.
 

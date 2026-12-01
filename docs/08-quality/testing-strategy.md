@@ -2,7 +2,7 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.4.0
+version: 1.5.0
 owner: Tech Lead
 last_updated: 2026-12-01
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
@@ -26,19 +26,39 @@ related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
 | Integration | some | repositories + cross-module flows on real PostgreSQL via `TEST_DATABASE_URL` (ADR-0017) | components with MSW | every PR |
 | Contract | per endpoint | HTTP responses validated against OpenAPI | MSW handlers typed from contract | every PR |
 | Authorization | per endpoint | matrix tests (owner/member/non-member/anonymous) | — | every PR |
-| E2E | few, critical | real API + DB | Playwright | every PR (smoke), nightly (full) |
+| E2E | few, critical | real API + DB | Playwright | every PR: the full suite (E2E-01..09, a11y scan) on both viewports |
 
 ## 3. Financial correctness
 
 - **Golden vectors** TV-001..TV-012 and TV-C1..TV-C6 from the budget engine are
   table-driven tests named after their IDs.
 - **BR-002 examples** (SRS §3) are table-driven tests for `ComputeItem`.
-- **Property tests** (Go `testing/quick` or `rapid`):
-  - `Σ distribute(a, days) = a` for `a > 0`; all targets ≥ 0; `|t_i − a·d_i/D| < 1`.
-  - `segments(period)` contiguous, covers period, Σ days = days in month.
-  - `total_amount = Σ subtotal` for random valid item lists.
-- **Frontend parity**: `parseIDR` and live-total preview share a JSON fixture file of
-  cases with backend tests (`contracts/fixtures/amounts.json`, created in Phase 2).
+- **Property tests**. They use seeded `math/rand/v2` loops or exhaustive ranges; no
+  property-testing library is needed.
+
+  | Property | Test |
+  | -------- | ---- |
+  | `Σ distribute(a, days) = a`; all targets ≥ 0; `\|t_i − a·d_i/D\| < 1` | `TestDistribute_Properties` |
+  | For every month 2000–2100, `segments(period)` are contiguous, cover the period, Σ days = days in month, each segment lies inside one week, and there are 4–6 | `TestSegments_PropertiesEveryMonth` |
+  | For random valid item lists (1–100 items), each amount equals BR-002 computed with `math/big`, and `total_amount = Σ subtotal` | `TestBuildItems_TotalIsSumOfSubtotals` |
+- **Frontend parity** (M5.5). The BR-002 cases live once, in
+  `contracts/fixtures/amounts.json`. Expected values are computed with exact integers,
+  not with either implementation. The file has four sections:
+  - `items`: amounts, including half-up and limit cases;
+  - `transactions`: totals;
+  - `quantities`: API strings with canonical form or error code;
+  - `amount_inputs`: `parseIDR` input. This section is web only, because the API takes
+    integers.
+
+  Both sides read the file:
+  - Go: `ledger/internal/domain/amounts_parity_test.go`, through `ItemAmounts`,
+    `BuildItems` and `quantity.Parse`;
+  - web: `features/ledger/model/amounts.parity.test.ts`, through `computeItem`, the S-06
+    preview (`itemSubtotal`, `totalPreview`), `parseQty`/`qtyToApi` and `parseIDR`.
+
+  A new money rule adds its cases to the fixture first. The fixture's limit cases showed
+  that the preview lost precision when q × p is above 2^53; it now uses `BigInt`
+  (OQ-14).
 
 ## 4. Authorization suite
 
@@ -152,10 +172,14 @@ A and AA rules on both viewports. Every violation fails the test; there is no al
 
 ## 7. Test data
 
-- Builders per module (`ledgertest.NewTransaction().WithItem(...)`), no shared mutable
-  fixtures.
+- Each test builds its own data: through the module's HTTP API in integration tests (a
+  per-test `world` or `env` helper), or with plain struct literals and small helpers in
+  unit tests. There are no shared mutable fixtures. Shared read-only cases live in
+  `contracts/fixtures/` (§3).
 - Fake clock and timezone always explicit in tests.
-- Each integration test runs in its own transaction or schema reset.
+- Each integration test gets a fresh database with the migrations applied
+  (`dbtest.New`), so tests never share rows and can run in parallel.
+- E2E tests create their own users and households on one fixed date (§6, §9).
 
 ## 8. Quality gates (CI)
 
@@ -167,7 +191,8 @@ A and AA rules on both viewports. Every violation fails the test; there is no al
 | Frontend typecheck, lint (boundaries), unit tests | pass |
 | OpenAPI lint | pass, no warnings |
 | Contract + authorization tests | 100% of operations covered |
-| E2E smoke (E2E-01, 02, 03, 06) | pass (the parts that exist today, plus E2E-09: §6, ADR-0020) |
+| E2E (E2E-01..E2E-09) | pass on both viewports; the full suite runs on every PR (§6, ADR-0020) |
+| BR-002 parity (`contracts/fixtures/amounts.json`) | Go and web tests pass on the same cases (§3) |
 | Accessibility scan (`e2e/a11y.spec.ts`, part of `pnpm e2e`) | no axe WCAG 2.1 AA violation on any scanned screen, both viewports (§6.1, ADR-0024) |
 | `govulncheck`, dependency audit | no high/critical |
 | NFR-01 performance (`make perf`, CI job `api / perf`) | p95 dashboard ≤ 300 ms, record transaction ≤ 200 ms with 10k transactions; CI allows 2× (`PERF_FACTOR=2`) |
