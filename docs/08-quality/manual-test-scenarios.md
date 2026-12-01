@@ -2,7 +2,7 @@
 id: MANUAL-TESTS
 title: Manual Test Scenarios
 status: Living
-version: 1.2.0
+version: 1.3.0
 owner: Product Owner
 last_updated: 2026-12-01
 related: [TEST-STRATEGY, US-MVP1]
@@ -273,7 +273,17 @@ on a Monday to see last week close and this week's new target.
 | MT-RP-09 | Needs a day in a week across two months (e.g. 1–6 Dec 2026). Household A: budgets for November and December; household B: November only. Open Ringkasan in each. | Week card "Minggu ini (30 Nov – 6 Des)": target = November's 30 Nov target + December's 1–6 Dec target (AC-016-5, TV-007); spending of both months counts. Household B: only November's day has a target, and the note "Sebagian minggu ini jatuh di bulan yang belum punya anggaran…" shows. |
 | MT-RP-10 | Phone width (390 px) and desktop; dark theme (system setting). | Mobile: cards stacked in UX spec §3.1 order. Desktop: week and pace cards side by side, then recent transactions next to the week change and categories. Text and chart lines readable in both themes; direction is said in words, not color only. |
 
-Not yet: weekly report S-11 (M4.2), monthly report S-12 (M4.3).
+### 5.2 Laporan mingguan (S-11, US-019, M4.2)
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-RP-11 | Header → **Laporan**. | Opens "Laporan mingguan", subtitle "8 minggu terakhir · 28 Sep – 22 Nov" (the 8 weeks ending this week). On a phone the navigation and the chart scroll sideways; the page itself does not. |
+| MT-RP-12 | With a budget this month and spending in several weeks. | Chart: one bar per week (actual), a dark tick for the target, over-target bars in warning color, legend; hovering a week shows its range, *Realisasi*, *Target*. Table newest first: this week highlighted with "Berjalan", earlier weeks "Selesai"; *Target*, *Realisasi*, *Selisih* = target − realisasi (negative in warning tone with "Di atas target") (AC-019-1). |
+| MT-RP-13 | Last week Rp500.000, this week Rp450.000; nothing the week before last. | This week: "vs minggu lalu" "−Rp50.000 (−10,0%)" (AC-019-3); last week: "—" (AC-019-2). |
+| MT-RP-14 | Weeks of a month without a budget, and a week across two months where one has no budget. | "Tidak dilacak" for weeks without a target; a split week with a target for one month only shows the target with "sebagian". *Total* adds the targets that exist and all spending. |
+| MT-RP-15 | A new household (no spending, no budget). | "Belum ada data mingguan" with a hint to record with + Catat. |
+
+Not yet: monthly report S-12 (M4.3).
 
 ### Run log
 
