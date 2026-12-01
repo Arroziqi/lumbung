@@ -38,10 +38,10 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 7 | UX-SPEC | [UX specification](07-design/ux-specification.md) | Accepted | 1.0.0 |
 | 7 | DESIGN-SYSTEM | [Design system](07-design/design-system.md) | Accepted | 1.1.0 |
 | 7 | DESIGN | [Design tokens + prototype](../design/README.md) | Accepted | 2.1.0 |
-| 7 | TEST-STRATEGY | [Testing strategy](08-quality/testing-strategy.md) | Accepted | 1.3.0 |
+| 7 | TEST-STRATEGY | [Testing strategy](08-quality/testing-strategy.md) | Accepted | 1.3.1 |
 | 7 | MANUAL-TESTS | [Manual test scenarios](08-quality/manual-test-scenarios.md) | Living | 1.6.0 |
 | 7 | ENG-STANDARDS | [Engineering standards](09-engineering/engineering-standards.md) | Accepted | 1.0.1 |
-| 7 | DELIVERY-PLAN | [Delivery plan](09-engineering/delivery-plan.md) | Accepted | 1.9.0 |
+| 7 | DELIVERY-PLAN | [Delivery plan](09-engineering/delivery-plan.md) | Accepted | 1.10.0 |
 | 7 | DEPLOYMENT | [Deployment runbook](09-engineering/deployment.md) | Living | 1.3.0 |
 
 Agent operating manual: [`AGENTS.md`](../AGENTS.md). Skills: [`.agents/skills/`](../.agents/skills/README.md).

@@ -2,7 +2,7 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.3.0
+version: 1.3.1
 owner: Tech Lead
 last_updated: 2026-12-01
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
@@ -72,6 +72,16 @@ How it is enforced (`internal/platform/contracttest`, M5.1):
 - Concurrent reconcile calls → identical result, no duplicate rollover revisions.
 - Two updates with the same `version` → one succeeds, one gets `version_conflict`.
 - Concurrent demotion of the last two owners → at most one succeeds.
+
+Where they live: `TestBudgeting_ConcurrentChanges` and `TestBudgeting_ConcurrentReconcile`
+(`budgeting/concurrency_integration_test.go`, M5.2). Each runs three rounds and compares
+every stored budget, allocation and revision row with a fresh household that received the
+same requests one at a time. Also: `TestBudgeting_ConcurrentCreate` (first PUTs),
+`TestLedger_EditDelete` (two concurrent edits with one `version` → one `version_conflict`), `TestHousehold_LastOwnerConcurrency`.
+Removing the budget row lock (`GetBudgetForUpdate … FOR UPDATE`) makes the changes test
+fail with 500s. The reconcile test did not fail without the lock on a local run, because
+its window is too short to hit reliably. It guards the outcome (equal to one reconcile,
+no duplicate rollovers); the lock itself is guarded by the changes test.
 
 ## 6. E2E suites (Playwright)
 
