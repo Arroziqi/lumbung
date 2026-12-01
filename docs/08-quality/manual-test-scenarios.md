@@ -2,7 +2,7 @@
 id: MANUAL-TESTS
 title: Manual Test Scenarios
 status: Living
-version: 1.5.0
+version: 1.6.0
 owner: Product Owner
 last_updated: 2026-12-01
 related: [TEST-STRATEGY, US-MVP1]
@@ -91,6 +91,17 @@ Tip: Developer tools → Application → Cookies shows the `pfa_refresh` cookie.
 | MT-ID-32 | Set *Nama* to `  Ani   Putri ` and press **Simpan**. | "Profil disimpan."; the field shows `Ani Putri`; the header reads "Ani Putri · Pemilik" and the initials become "AP". |
 | MT-ID-33 | Open **Anggota & undangan**, and a transaction you recorded. A second member reloads their member list. | "Ani Putri (kamu)" in your list; the other member sees "Ani Putri". |
 | MT-ID-34 | On **Profil**, press **Keluar** at the bottom. | You are on **Masuk** (AC-002-4). |
+
+### 1.6 Profile photo (S-16, US-023 part 2)
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-ID-35 | On **Profil** without a photo. | Initials in a circle; the button reads **Tambah foto** (AC-023-1). |
+| MT-ID-36 | **Tambah foto** → pick a GIF; then a JPG larger than 5 MB. | "Format harus JPG, PNG, atau WebP." / "Ukuran foto maksimal 5 MB."; nothing changes (AC-023-3). |
+| MT-ID-37 | **Tambah foto** → pick a landscape phone photo (about 3 MB JPG). | "Foto profil disimpan."; the middle of the photo shows as a circle on Profil and in the header; the button reads **Ganti foto** and **Hapus foto** appears (AC-023-2). |
+| MT-ID-38 | Open **Anggota & undangan** and a transaction you recorded. A second member of the household reloads their member list. | Your photo next to your name in the list and at "Dicatat oleh"; the second member sees it too (AC-023-2, SRS-PRF-004). |
+| MT-ID-39 | Optional, with `psql lumbung_dev`: `SELECT octet_length(bytes), position('Exif' in encode(bytes, 'escape')) FROM identity.user_avatars;` | Size ≤ 204800; position `0` (no EXIF kept, SRS-PRF-003). |
+| MT-ID-40 | Press **Hapus foto**. | "Foto profil dihapus."; initials everywhere again (AC-023-4). |
 
 ## 2. Household — M1 (US-003)
 

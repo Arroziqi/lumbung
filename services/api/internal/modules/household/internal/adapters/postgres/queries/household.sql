@@ -112,3 +112,10 @@ WHERE id = @id AND household_id = @household_id AND status = 'pending';
 -- name: MarkInvitationSent :exec
 UPDATE household.invitations SET last_sent_at = @sent_at
 WHERE id = @id AND status = 'pending';
+
+-- name: ShareHousehold :one
+SELECT EXISTS (
+    SELECT 1 FROM household.members a
+    JOIN household.members b ON b.household_id = a.household_id AND b.removed_at IS NULL
+    WHERE a.user_id = @a AND b.user_id = @b AND a.removed_at IS NULL
+);

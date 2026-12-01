@@ -2,9 +2,9 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.7.0
+version: 1.7.1
 owner: Tech Lead
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
 ---
 
@@ -90,7 +90,7 @@ CREATE TABLE identity.password_resets (
 CREATE INDEX ix_password_resets_user_valid ON identity.password_resets (user_id)
     WHERE used_at IS NULL AND invalidated_at IS NULL;
 
-CREATE TABLE identity.user_avatars (                 -- ADR-0016
+CREATE TABLE identity.user_avatars (                 -- ADR-0016, ADR-0023 (identity migration 0003)
     user_id       UUID PRIMARY KEY REFERENCES identity.users(id),
     content_type  VARCHAR(20) NOT NULL DEFAULT 'image/webp',
     bytes         BYTEA       NOT NULL,
@@ -423,6 +423,8 @@ target, status or revision moved. A concurrent first `PUT` hits
 | Members of a household; lock its owner rows (BR-013) | household | `uq_members_active` (`household_id` prefix) |
 | Invitation by token (preview, accept) | household | `uq_invitations_token` |
 | Invitations of a household, newest first; pending count (SRS-HH-015) | household | `ix_invitations_household` |
+| User with its photo's etag (`LEFT JOIN user_avatars`; me, login, directory) | identity | `users_pkey`, `uq_users_email_lower`; `user_avatars_pkey` |
+| Do two users share a household (photo access, SRS-PRF-004) | household | `ix_members_user` (both sides) |
 
 ## 8. Change log
 
@@ -430,6 +432,7 @@ target, status or revision moved. A concurrent first `PUT` hits
 | ------- | ---- | ------ |
 | 1.7.0 | 2026-11-30 | budgeting migration 0002 (budgets, revisions, allocations); locking and revision notes; query catalog rows. |
 | 1.0.0 | 2026-11-24 | Initial schema from brainstorming. |
+| 1.7.1 | 2026-12-01 | identity migration 0003 (`user_avatars`, as specified in 1.3.0); query catalog: user with photo etag, shared household (ADR-0023). |
 | 1.6.3 | 2026-11-30 | Query catalog: entry suggestions (no DDL change). |
 | 1.6.2 | 2026-11-30 | Query catalog: history, totals, items of a page (no DDL change). Updates rewrite items (delete + insert) and bump `version`. |
 | 1.6.1 | 2026-11-30 | ledger migration 0003 (transactions, items, totals trigger). |

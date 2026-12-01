@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { ApiError } from '@/shared/api/problem';
 import { formatIDR } from '@/shared/lib/money';
+import { Avatar } from '@/shared/ui/avatar';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Notice } from '@/shared/ui/notice';
@@ -123,7 +124,7 @@ export function TransactionDetail({ householdId, timeZone, transactionId }: { ho
         </table>
         {d.notes ? <p className="whitespace-pre-line rounded-sm bg-surface-muted px-3 py-2 text-body-sm text-text">{d.notes}</p> : null}
         <dl className="grid gap-1 text-body-sm">
-          <div className="flex justify-between gap-2"><dt className="text-text-muted">{t('createdBy')}</dt><dd className="text-text">{d.created_by.full_name}</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-text-muted">{t('createdBy')}</dt><dd className="flex items-center gap-2 text-text"><Avatar name={d.created_by.full_name} src={d.created_by.avatar_url} size="sm" />{d.created_by.full_name}</dd></div>
           <div className="flex justify-between gap-2"><dt className="text-text-muted">{t('source')}</dt><dd className="text-text">{t('web')}</dd></div>
           <div className="flex justify-between gap-2"><dt className="text-text-muted">{t('itemCount')}</dt><dd className="text-text">{d.items.length}</dd></div>
         </dl>

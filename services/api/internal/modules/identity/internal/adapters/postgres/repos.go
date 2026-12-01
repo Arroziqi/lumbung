@@ -65,6 +65,27 @@ func (r *Repos) Sessions() app.SessionRepo { return sessions{r} }
 // Resets returns the password reset repository.
 func (r *Repos) Resets() app.ResetRepo { return resets{r} }
 
+// Avatars returns the profile photo repository (ADR-0016).
+func (r *Repos) Avatars() app.AvatarRepo { return avatars{r} }
+
+type avatars struct{ *Repos }
+
+func (r avatars) Put(ctx context.Context, userID ids.ID, b []byte, etag string, now time.Time) error {
+	return r.q(ctx).UpsertAvatar(ctx, sqlc.UpsertAvatarParams{UserID: userID, Bytes: b, Etag: etag, UpdatedAt: ts(now)})
+}
+
+func (r avatars) Delete(ctx context.Context, userID ids.ID) error {
+	return r.q(ctx).DeleteAvatar(ctx, userID)
+}
+
+func (r avatars) Get(ctx context.Context, userID ids.ID) (app.Avatar, error) {
+	row, err := r.q(ctx).GetAvatar(ctx, userID)
+	if err != nil {
+		return app.Avatar{}, notFound(err)
+	}
+	return app.Avatar{Bytes: row.Bytes, ETag: row.Etag}, nil
+}
+
 type users struct{ *Repos }
 
 func (r users) Create(ctx context.Context, u domain.User, now time.Time) error {
@@ -81,7 +102,7 @@ func (r users) ByEmail(ctx context.Context, email string) (domain.User, error) {
 	if err != nil {
 		return domain.User{}, notFound(err)
 	}
-	return domain.User{ID: row.ID, Email: row.Email, PasswordHash: row.PasswordHash, FullName: row.FullName, Locale: row.Locale}, nil
+	return domain.User{ID: row.ID, Email: row.Email, PasswordHash: row.PasswordHash, FullName: row.FullName, Locale: row.Locale, AvatarETag: row.AvatarEtag.String}, nil
 }
 
 func (r users) ByID(ctx context.Context, id ids.ID) (domain.User, error) {
@@ -89,7 +110,7 @@ func (r users) ByID(ctx context.Context, id ids.ID) (domain.User, error) {
 	if err != nil {
 		return domain.User{}, notFound(err)
 	}
-	return domain.User{ID: row.ID, Email: row.Email, PasswordHash: row.PasswordHash, FullName: row.FullName, Locale: row.Locale}, nil
+	return domain.User{ID: row.ID, Email: row.Email, PasswordHash: row.PasswordHash, FullName: row.FullName, Locale: row.Locale, AvatarETag: row.AvatarEtag.String}, nil
 }
 
 func (r users) Summaries(ctx context.Context, userIDs []ids.ID) ([]domain.User, error) {
@@ -99,7 +120,7 @@ func (r users) Summaries(ctx context.Context, userIDs []ids.ID) ([]domain.User, 
 	}
 	out := make([]domain.User, 0, len(rows))
 	for _, x := range rows {
-		out = append(out, domain.User{ID: x.ID, Email: x.Email, FullName: x.FullName})
+		out = append(out, domain.User{ID: x.ID, Email: x.Email, FullName: x.FullName, AvatarETag: x.AvatarEtag.String})
 	}
 	return out, nil
 }

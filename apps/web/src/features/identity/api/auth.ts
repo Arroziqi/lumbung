@@ -83,6 +83,45 @@ export function useUpdateProfile() {
   });
 }
 
+function useApplyUser() {
+  const qc = useQueryClient();
+  return (user: User) => {
+    qc.setQueryData(identityKeys.session, user);
+    void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'identity' && q.queryKey[0] !== 'avatar' });
+  };
+}
+
+/** US-023 SRS-PRF-002/003: upload the prepared 256×256 WebP; returns the user with the new avatar_url. */
+export function usePutAvatar() {
+  const apply = useApplyUser();
+  return useMutation({
+    mutationFn: async (image: Blob) =>
+      unwrap(
+        await api.PUT('/me/avatar', {
+          body: image as unknown as string,
+          bodySerializer: (b: unknown) => b as Blob,
+          headers: { 'Content-Type': 'image/webp' },
+        }),
+      ),
+    onSuccess: apply,
+  });
+}
+
+/** US-023 AC-023-4: remove the photo; initials show again everywhere. */
+export function useDeleteAvatar() {
+  const apply = useApplyUser();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      unwrap(await api.DELETE('/me/avatar'));
+    },
+    onSuccess: () => {
+      const me = qc.getQueryData<User | null>(identityKeys.session);
+      if (me) apply({ ...me, avatar_url: null });
+    },
+  });
+}
+
 export function useRequestReset() {
   return useMutation({
     mutationFn: async (body: { email: string }) => {

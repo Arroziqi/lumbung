@@ -3,10 +3,14 @@ INSERT INTO identity.users (id, email, password_hash, full_name, created_at, upd
 VALUES ($1, $2, $3, $4, $5, $5);
 
 -- name: GetUserByEmail :one
-SELECT id, email, password_hash, full_name, locale FROM identity.users WHERE lower(email) = lower(@email::text);
+SELECT u.id, u.email, u.password_hash, u.full_name, u.locale, a.etag AS avatar_etag
+FROM identity.users u LEFT JOIN identity.user_avatars a ON a.user_id = u.id
+WHERE lower(u.email) = lower(@email::text);
 
 -- name: GetUserByID :one
-SELECT id, email, password_hash, full_name, locale FROM identity.users WHERE id = $1;
+SELECT u.id, u.email, u.password_hash, u.full_name, u.locale, a.etag AS avatar_etag
+FROM identity.users u LEFT JOIN identity.user_avatars a ON a.user_id = u.id
+WHERE u.id = $1;
 
 -- name: UpdatePassword :exec
 UPDATE identity.users SET password_hash = $2, updated_at = $3 WHERE id = $1;
@@ -46,7 +50,20 @@ UPDATE identity.password_resets SET used_at = $2
 WHERE id = $1 AND used_at IS NULL AND invalidated_at IS NULL;
 
 -- name: GetUserSummaries :many
-SELECT id, email, full_name FROM identity.users WHERE id = ANY(@ids::uuid[]);
+SELECT u.id, u.email, u.full_name, a.etag AS avatar_etag
+FROM identity.users u LEFT JOIN identity.user_avatars a ON a.user_id = u.id
+WHERE u.id = ANY(@ids::uuid[]);
 
 -- name: UpdateFullName :execrows
 UPDATE identity.users SET full_name = $2, updated_at = $3 WHERE id = $1;
+
+-- name: UpsertAvatar :exec
+INSERT INTO identity.user_avatars (user_id, content_type, bytes, etag, updated_at)
+VALUES ($1, 'image/webp', $2, $3, $4)
+ON CONFLICT (user_id) DO UPDATE SET bytes = EXCLUDED.bytes, etag = EXCLUDED.etag, updated_at = EXCLUDED.updated_at;
+
+-- name: DeleteAvatar :exec
+DELETE FROM identity.user_avatars WHERE user_id = $1;
+
+-- name: GetAvatar :one
+SELECT bytes, etag FROM identity.user_avatars WHERE user_id = $1;

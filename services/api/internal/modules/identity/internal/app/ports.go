@@ -102,6 +102,33 @@ type Notifier interface {
 	PasswordResetRequested(ctx context.Context, e ResetRequested) error
 }
 
+// Avatar is a stored profile photo (ADR-0016).
+type Avatar struct {
+	Bytes []byte
+	ETag  string
+}
+
+// AvatarRepo stores one profile photo per user.
+type AvatarRepo interface {
+	// Put inserts or replaces the user's photo.
+	Put(ctx context.Context, userID ids.ID, b []byte, etag string, now time.Time) error
+	Delete(ctx context.Context, userID ids.ID) error
+	// Get returns ErrNotFound when the user has no photo.
+	Get(ctx context.Context, userID ids.ID) (Avatar, error)
+}
+
+// ImageNormalizer checks an uploaded photo and re-encodes it without metadata
+// (SRS-PRF-003, ADR-0023). It returns a validation error for bad input.
+type ImageNormalizer interface {
+	Normalize(b []byte) ([]byte, error)
+}
+
+// HouseholdPeers answers whether two users are active members of a common household
+// (SRS-PRF-004). Served by the household module, wired in bootstrap (ADR-0023).
+type HouseholdPeers interface {
+	ShareHousehold(ctx context.Context, a, b ids.ID) (bool, error)
+}
+
 // Clock returns the current instant.
 type Clock interface{ Now() time.Time }
 
@@ -116,6 +143,9 @@ type Deps struct {
 	Limiter  Limiter
 	Notifier Notifier
 	Clock    Clock
+	Avatars  AvatarRepo
+	Images   ImageNormalizer
+	Peers    HouseholdPeers
 	// NewToken returns a fresh opaque token: 32 random bytes, base64url (SRS-AUTH-010).
 	NewToken func() string
 }

@@ -642,6 +642,26 @@ func (q *Queries) SetMemberRole(ctx context.Context, arg SetMemberRoleParams) er
 	return err
 }
 
+const shareHousehold = `-- name: ShareHousehold :one
+SELECT EXISTS (
+    SELECT 1 FROM household.members a
+    JOIN household.members b ON b.household_id = a.household_id AND b.removed_at IS NULL
+    WHERE a.user_id = $1 AND b.user_id = $2 AND a.removed_at IS NULL
+)
+`
+
+type ShareHouseholdParams struct {
+	A uuid.UUID
+	B uuid.UUID
+}
+
+func (q *Queries) ShareHousehold(ctx context.Context, arg ShareHouseholdParams) (bool, error) {
+	row := q.db.QueryRow(ctx, shareHousehold, arg.A, arg.B)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const updateHousehold = `-- name: UpdateHousehold :exec
 UPDATE household.households
 SET name = coalesce($1, name),

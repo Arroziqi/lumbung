@@ -34,14 +34,18 @@ func MigrationSets() []database.MigrationSet {
 // buildModules constructs modules and registers event subscriptions.
 // Sync-in-transaction subscriptions (ADR-0006) must be listed explicitly here.
 func (a *App) buildModules() error {
+	// Identity serves profile photos to household peers (ADR-0023), but household needs
+	// identity's directory first, so the peers contract is bound after both exist.
+	peers := &latePeers{}
 	ident := identity.New(identity.Deps{
 		UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Limiter: a.Limiter,
-		CookieSecure: a.Cfg.CookieSecure, TrustedProxyHops: a.Cfg.TrustedProxyHops,
+		CookieSecure: a.Cfg.CookieSecure, TrustedProxyHops: a.Cfg.TrustedProxyHops, Peers: peers,
 	})
 	house := household.New(household.Deps{
 		UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Users: ident.Directory(), Limiter: a.Limiter,
 		WebBaseURL: a.Cfg.WebBaseURL, TrustedProxyHops: a.Cfg.TrustedProxyHops,
 	})
+	peers.Peers = house.Peers()
 	notif, err := notification.New(notification.Deps{
 		SMTPURL: a.Cfg.SMTPURL, MailFrom: a.Cfg.MailFrom, WebBaseURL: a.Cfg.WebBaseURL, Log: a.Log,
 		Invitations: house.Delivery(),
@@ -72,3 +76,6 @@ func (a *App) mountModules(api chi.Router) {
 		m.Routes(api)
 	}
 }
+
+// latePeers forwards to household.Peers once the household module exists.
+type latePeers struct{ household.Peers }

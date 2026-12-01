@@ -90,7 +90,7 @@ function Shell({ householdId, back, children, me }: ShellProps & { me: User }) {
           </nav>
           {hh.data ? <RecordExpenseButton householdId={hh.data.id} timeZone={hh.data.timezone} /> : null}
           <Link href={`${settings}/profile`} className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" aria-label={t('profileLink', { name: userName })}>
-            <Avatar name={userName} size="sm" />
+            <Avatar name={userName} src={me.avatar_url} size="sm" />
           </Link>
           <Button variant="ghost" size="sm" onClick={() => logout.mutate()} disabled={logout.isPending}>{t('logout')}</Button>
         </div>

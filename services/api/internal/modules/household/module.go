@@ -47,6 +47,7 @@ type Module struct {
 	http     *http.Handlers
 	resolver Resolver
 	delivery InvitationDelivery
+	peers    Peers
 }
 
 // New constructs the module.
@@ -67,11 +68,14 @@ func New(d Deps) *Module {
 		TrustedProxyHops: d.TrustedProxyHops,
 		RequireAuth:      auth.Require(d.Tokens), RequireMember: auth.RequireMember(res),
 	}
-	return &Module{http: h, resolver: res, delivery: delivery{app.RecordInvitationSent{Deps: core}}}
+	return &Module{http: h, resolver: res, delivery: delivery{app.RecordInvitationSent{Deps: core}}, peers: peers{app.SharesHousehold{Deps: core}}}
 }
 
 // Resolver returns the membership resolver for other modules' household-scoped routes.
 func (m *Module) Resolver() Resolver { return m.resolver }
+
+// Peers returns the contract identity uses for profile photo access (ADR-0023).
+func (m *Module) Peers() Peers { return m.peers }
 
 // Delivery returns the contract notification uses to record sent invitation emails.
 func (m *Module) Delivery() InvitationDelivery { return m.delivery }

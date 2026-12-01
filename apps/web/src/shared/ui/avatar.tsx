@@ -1,7 +1,10 @@
+'use client';
+
+import { useAvatarImage } from '@/shared/api/avatar';
 import { cn } from '@/shared/lib/cn';
 
-// Avatar atom (design system, UX spec S-16): initials on primary-soft. The photo variant
-// arrives with profile photos (SRS-PRF-002..004, ADR-0016).
+// Avatar atom (design system, UX spec S-16): the profile photo when the user has one
+// (SRS-PRF-002..004, ADR-0016), otherwise initials on primary-soft.
 const sizes = {
   sm: 'size-7 text-caption',
   md: 'size-10 text-label',
@@ -16,12 +19,24 @@ export function initials(name: string): string {
   return (first + last).toUpperCase();
 }
 
-export function Avatar({ name, size = 'md', className }: { name: string; size?: keyof typeof sizes; className?: string }) {
+interface AvatarProps {
+  name: string;
+  /** `avatar_url` from the API; null or absent shows initials. */
+  src?: string | null;
+  size?: keyof typeof sizes;
+  className?: string;
+}
+
+export function Avatar({ name, src, size = 'md', className }: AvatarProps) {
+  const image = useAvatarImage(src);
+  const base = cn('grid shrink-0 place-items-center overflow-hidden rounded-full bg-primary-soft font-semibold text-primary-text', sizes[size], className);
+  if (image) {
+    // Decorative: the name is always shown or announced next to the avatar.
+    // eslint-disable-next-line @next/next/no-img-element -- object URL of an authenticated image; next/image cannot load it
+    return <img src={image} alt="" aria-hidden="true" data-avatar="photo" className={cn(base, 'object-cover')} />;
+  }
   return (
-    <span
-      aria-hidden="true"
-      className={cn('grid shrink-0 place-items-center rounded-full bg-primary-soft font-semibold text-primary-text', sizes[size], className)}
-    >
+    <span aria-hidden="true" data-avatar="initials" className={base}>
       {initials(name)}
     </span>
   );
