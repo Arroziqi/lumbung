@@ -1,7 +1,7 @@
 ---
 id: ADR-0023
 title: Amend ADR-0016 — pure-Go WebP decode and lossless re-encode for profile photos
-status: Proposed
+status: Accepted
 date: 2026-12-01
 deciders: [Product Owner, Tech Lead]
 ---
