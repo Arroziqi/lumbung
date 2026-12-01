@@ -2,9 +2,9 @@
 id: SRS-MVP1
 title: Software Requirements Specification — MVP 1
 status: Accepted
-version: 1.5.0
+version: 1.6.0
 owner: Tech Lead
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 related: [PRD-MVP1, US-MVP1, DOMAIN-MODEL, BUDGET-ENGINE, API-CONTRACT]
 ---
 
@@ -87,7 +87,7 @@ Priority: Must / Should / Could. "Source" links to PRD functional requirement.
 | SRS-TRX-001 | The system MUST support quick entry (one item) and detailed entry (1–100 items); both create the same `transaction` entity through the same use case. | Must | FR-05 |
 | SRS-TRX-002 | A transaction MUST have: category (active, same household), transaction date, ≥ 1 item; MAY have description (≤ 255) and notes (≤ 2000). | Must | FR-05 |
 | SRS-TRX-003 | Transaction date MUST NOT be after today in the household timezone, and MUST NOT be before 2000-01-01. | Must | D-11 |
-| SRS-TRX-004 | Each item MUST have name (1–200), quantity (> 0, ≤ 1,000,000, max 3 decimals), unit (1–30, default `pcs`), and exactly one of `unit_price` or `line_total` (integer IDR, 0–1,000,000,000). | Must | FR-05, D-10 |
+| SRS-TRX-004 | Each item MUST have name (1–200), quantity (> 0, ≤ 1,000,000, max 3 decimals), unit (1–30, default `pcs`), and exactly one of `unit_price` or `line_total` (integer IDR, 0–1,000,000,000). The item subtotal (BR-002) MUST be at most 1,000,000,000 (`out_of_range` on `unit_price`), so a transaction total is at most 100,000,000,000 (OQ-14). | Must | FR-05, D-10 |
 | SRS-TRX-005 | The backend MUST compute item subtotals and the transaction total per BR-002; client-supplied totals MUST be ignored. | Must | FR-05 |
 | SRS-TRX-006 | Create/update of a transaction and its items MUST be atomic. | Must | NFR-02 |
 | SRS-TRX-007 | Update MUST use optimistic concurrency: the request carries `version`; mismatch returns 409 `version_conflict`. | Must | NFR-02 |
@@ -160,7 +160,10 @@ For each item with quantity `q` (exact, 3 decimals):
 Reference implementation: quantity as milli-units `qm = q × 1000` (int64);
 `round_half_up(q × p) = (qm × p + 500) / 1000` (integer division, non-negative values);
 `round_half_up(t ÷ q) = (t × 1000 × 2 + qm) / (2 × qm)`.
-Limits in SRS-TRX-004 guarantee no int64 overflow.
+Limits in SRS-TRX-004 guarantee no int64 overflow, and keep every stored amount
+(subtotal ≤ 10^9, total ≤ 10^11, derived unit price ≤ 10^12) below 2^53, so the web
+app reads them exactly (OQ-14). The intermediate q × p can reach 10^18: compute it
+in int64 (Go) or BigInt (TypeScript).
 
 Examples:
 
@@ -312,6 +315,7 @@ Summary — normative sources: PRD §5 (NFR), constitution §6,
 | Version | Date | Change |
 | ------- | ---- | ------ |
 | 1.0.0 | 2026-11-24 | Initial SRS from brainstorming. |
+| 1.6.0 | 2026-12-01 | OQ-14 resolved (a): item subtotal ≤ 1,000,000,000 (SRS-TRX-004); BR-002 note on 2^53. |
 | 1.5.0 | 2026-11-30 | OQ-10 resolved: invitation limits SRS-HH-015, SRS-HH-016. |
 | 1.4.0 | 2026-11-27 | Profile: SRS-PRF-001..004 (ADR-0016). |
 | 1.3.0 | 2026-11-27 | Added SRS-TRX-014 (entry suggestions) and SRS-RPT-008 (dashboard pace). |

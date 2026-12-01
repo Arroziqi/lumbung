@@ -30,7 +30,7 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-11 | Second household for a user who already has one | Resolved 2026-11-30 | API allows it; web opens the first household; onboarding only with no household |
 | OQ-12 | TV-011 "4 rollover revision batches" vs §4 "same value → no revision" | Resolved 2026-11-30 | Keep §4: revisions only for changed targets; TV-011 = 4 rollovers, 3 revision batches |
 | OQ-13 | Status of a week that spans two months | Resolved 2026-12-01 | BR-005 applied to the whole week: the week containing today is `current` |
-| OQ-14 | Amounts above 2^53 in the web app | Open | — |
+| OQ-14 | Amounts above 2^53 in the web app | Resolved 2026-12-01 | (a) item subtotal ≤ Rp1.000.000.000, so a transaction total ≤ Rp100.000.000.000 |
 
 ---
 
@@ -211,4 +211,13 @@ resolved before the named phase. Resolved questions stay here as a record.
   - ledger domain validation and its tests;
   - the item cases above 10^9 in `contracts/fixtures/amounts.json`, which become
     `out_of_range` cases.
+- **Resolution (2026-12-01, Product Owner): (a).** With at most 100 items, the subtotal
+  limit alone keeps a transaction total ≤ Rp100.000.000.000, so only the subtotal is a
+  new validation rule (`out_of_range` on `items[i].unit_price`); the total limit is a
+  database check.
+  - SRS 1.6.0 (SRS-TRX-004, BR-002 note), contract 1.11.0, ledger migration 0004
+    (database schema 1.8.0), ledger domain, web entry validation, `amounts.json`.
+  - The change also fixed a 500: a total-basis item with a tiny quantity derives a unit
+    price up to 10^12, which the old `ck_items_price` (≤ 10^9) rejected. That check now
+    allows 10^12.
 

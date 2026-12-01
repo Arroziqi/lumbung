@@ -23,12 +23,12 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 3 | PRODUCT-VISION | [Vision and roadmap](01-product/vision-and-roadmap.md) | Accepted | 1.1.0 |
 | 3 | PRD-MVP1 | [PRD — MVP 1](01-product/prd-mvp1.md) | Accepted | 1.4.0 |
 | 3 | GLOSSARY | [Glossary](01-product/glossary.md) | Accepted | 1.3.0 |
-| 4 | SRS-MVP1 | [SRS — MVP 1](02-requirements/srs-mvp1.md) | Accepted | 1.5.0 |
+| 4 | SRS-MVP1 | [SRS — MVP 1](02-requirements/srs-mvp1.md) | Accepted | 1.6.0 |
 | 4 | US-MVP1 | [User stories — MVP 1](02-requirements/user-stories-mvp1.md) | Accepted | 1.4.0 |
 | 5 | DOMAIN-MODEL | [Domain model](04-domain/domain-model.md) | Living | 1.3.0 |
 | 5 | BUDGET-ENGINE | [Budget engine](04-domain/budget-engine.md) | Accepted | 1.0.2 |
-| 6 | API-CONTRACT | [OpenAPI contract](../contracts/openapi/openapi.yaml) | Living | 1.10.0 |
-| 6 | DB-SCHEMA | [Database schema](05-data/database-schema.md) | Living | 1.7.1 |
+| 6 | API-CONTRACT | [OpenAPI contract](../contracts/openapi/openapi.yaml) | Living | 1.11.0 |
+| 6 | DB-SCHEMA | [Database schema](05-data/database-schema.md) | Living | 1.8.0 |
 | 7 | ARCH-OVERVIEW | [System overview](03-architecture/system-overview.md) | Accepted | 1.2.0 |
 | 7 | ARCH-BACKEND | [Backend architecture](03-architecture/backend-architecture.md) | Accepted | 1.0.0 |
 | 7 | ARCH-FRONTEND | [Frontend architecture](03-architecture/frontend-architecture.md) | Accepted | 1.2.0 |
