@@ -25,7 +25,7 @@ The Go API must run on `API_ORIGIN` (default `http://localhost:8080`); see
 | `pnpm gen:api` | Regenerate `src/shared/api/schema.d.ts` from `contracts/openapi/openapi.yaml` |
 | `pnpm gen:tokens` | Regenerate `src/shared/ui/tokens.css` (and the prototype CSS) from `design/tokens/tokens.json` |
 | `pnpm e2e:install` | Install Chromium for Playwright (once) |
-| `pnpm e2e` | E2E smoke (`e2e/`): builds, starts API on 8082 + web on 3002, runs Chromium. Needs local PostgreSQL with `lumbung_e2e` and `mailpit` running; see testing strategy §9. Runs on a fixed date (`E2E_TEST_CLOCK`, default in `e2e/support/clock.ts`; ADR-0022) |
+| `pnpm e2e` | E2E smoke (`e2e/`): builds, starts API on 8082 + web on 3002, runs Chromium. Needs local PostgreSQL with `lumbung_e2e` and `mailpit` running; see testing strategy §9. Runs on a fixed date (`E2E_TEST_CLOCK`, default in `e2e/support/clock.ts`; ADR-0022). Includes the axe WCAG 2.1 AA scan of every screen (`e2e/a11y.spec.ts`, ADR-0024) |
 
 ## Layout
 

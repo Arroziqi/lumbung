@@ -2,9 +2,9 @@
 id: ENG-STANDARDS
 title: Engineering Standards
 status: Accepted
-version: 1.0.1
+version: 1.1.0
 owner: Tech Lead
-last_updated: 2026-11-29
+last_updated: 2026-12-01
 related: [ARCH-BACKEND, ARCH-FRONTEND, TEST-STRATEGY]
 ---
 
@@ -67,7 +67,7 @@ rules (see `rules.go`):
 | Forms | React Hook Form + Zod; schema next to the form in `model/` |
 | Money | `formatIDR`/`parseIDR` from `shared/lib/money`; integers only; never `toFixed` on money |
 | Styling | Tailwind utility classes + `cn()`; design tokens via theme; no inline hex colors |
-| Accessibility | Every input labeled; interactive elements reachable by keyboard; `jsx-a11y` errors fail CI |
+| Accessibility | Every input labeled; interactive elements reachable by keyboard; `jsx-a11y` errors fail CI; every screen passes the axe WCAG 2.1 AA scan in `e2e/a11y.spec.ts` (ADR-0024); wide content scrolls inside `ScrollRegion` |
 | i18n | No hard-coded UI strings; keys per feature |
 | Tests | Vitest + Testing Library; test behavior (roles, text), not implementation |
 
