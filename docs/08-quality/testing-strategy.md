@@ -77,7 +77,7 @@ Where they live: `TestBudgeting_ConcurrentChanges` and `TestBudgeting_Concurrent
 (`budgeting/concurrency_integration_test.go`, M5.2). Each runs three rounds and compares
 every stored budget, allocation and revision row with a fresh household that received the
 same requests one at a time. Also: `TestBudgeting_ConcurrentCreate` (first PUTs),
-`TestLedger_…` concurrent edits (`version_conflict`), `TestHousehold_LastOwnerConcurrency`.
+`TestLedger_EditDelete` (two concurrent edits with one `version` → one `version_conflict`), `TestHousehold_LastOwnerConcurrency`.
 Removing the budget row lock (`GetBudgetForUpdate … FOR UPDATE`) makes the changes test
 fail with 500s. The reconcile test did not fail without the lock on a local run, because
 its window is too short to hit reliably. It guards the outcome (equal to one reconcile,
