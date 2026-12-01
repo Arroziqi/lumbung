@@ -17,8 +17,12 @@ export function qtyToApi(milli: number): string {
 /**
  * Preview of BR-002 item amounts (the backend is authoritative):
  * unit basis → subtotal = round_half_up(q × price); total basis → unit = round_half_up(total ÷ q).
+ * Integer arithmetic in BigInt, as the Go int64 code: q × price reaches 10^18, beyond
+ * 2^53, while the results stay ≤ 10^15 and fit a number exactly (contracts/fixtures/amounts.json).
  */
 export function computeItem(qtyMilli: number, basis: 'unit' | 'total', price: number) {
-  if (basis === 'unit') return { unitPrice: price, subtotal: Math.floor((qtyMilli * price + 500) / 1000) };
-  return { unitPrice: Math.floor((price * 1000 * 2 + qtyMilli) / (2 * qtyMilli)), subtotal: price };
+  const q = BigInt(qtyMilli);
+  const p = BigInt(price);
+  if (basis === 'unit') return { unitPrice: price, subtotal: Number((q * p + 500n) / 1000n) };
+  return { unitPrice: Number((p * 2000n + q) / (2n * q)), subtotal: price };
 }
