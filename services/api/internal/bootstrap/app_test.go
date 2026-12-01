@@ -2,11 +2,13 @@ package bootstrap
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	"lumbung/services/api/internal/platform/clock"
 	"lumbung/services/api/internal/platform/config"
 	"lumbung/services/api/internal/platform/database/dbtest"
 )
@@ -50,5 +52,19 @@ func TestApp_StartServeShutdown(t *testing.T) {
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("Run did not return after cancel")
+	}
+}
+
+// TEST_CLOCK (APP_ENV=test only, ADR-0022) replaces the system clock for every module.
+func TestAppClock(t *testing.T) {
+	t.Parallel()
+	log := slog.New(slog.DiscardHandler)
+	if _, ok := appClock(config.Config{Env: config.EnvDev}, log).(clock.System); !ok {
+		t.Fatal("without TEST_CLOCK the app must use the system clock")
+	}
+	start := time.Date(2026, time.November, 18, 3, 0, 0, 0, time.UTC)
+	got := appClock(config.Config{Env: config.EnvTest, TestClock: start}, log).Now()
+	if got.Before(start) || got.Sub(start) > time.Minute {
+		t.Fatalf("Now = %v; want just after %v", got, start)
 	}
 }

@@ -23,6 +23,9 @@ type SessionResult struct {
 	ExpiresIn      time.Duration
 	RefreshToken   string
 	RefreshExpires time.Time
+	// RefreshExpiresIn is RefreshExpires measured on the app clock (the cookie Max-Age),
+	// so it stays right when the clock is not the wall clock (TEST_CLOCK, ADR-0022).
+	RefreshExpiresIn time.Duration
 }
 
 // startSession stores a new refresh session in family and issues an access token.
@@ -41,7 +44,7 @@ func startSession(ctx context.Context, d *Deps, u domain.User, family ids.ID, c 
 	if err != nil {
 		return SessionResult{}, err
 	}
-	return SessionResult{User: u, AccessToken: access, ExpiresIn: ttl, RefreshToken: token, RefreshExpires: s.ExpiresAt}, nil
+	return SessionResult{User: u, AccessToken: access, ExpiresIn: ttl, RefreshToken: token, RefreshExpires: s.ExpiresAt, RefreshExpiresIn: s.ExpiresAt.Sub(now)}, nil
 }
 
 func truncate(s string, n int) string {

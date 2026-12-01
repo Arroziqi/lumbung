@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { TEST_CLOCK } from './e2e/support/clock';
 
 // E2E smoke (testing strategy §6/§8, ADR-0020). Playwright starts the Go API and the
 // production web build itself, on their own ports, so a local `next dev` on 3000 or an
@@ -7,6 +8,9 @@ import { defineConfig, devices } from '@playwright/test';
 // Rate limits are in-process (SRS-AUTH-007) and stay on. Each test is its own client IP
 // (e2e/support/test.ts sends X-Forwarded-For; the API trusts one hop here only), so the
 // per-IP budget applies per test: at most 4 registrations per test (ADR-0020 §6).
+//
+// The whole run happens on one fixed date (ADR-0022): the API gets TEST_CLOCK and every
+// browser context installs the same clock (e2e/support/clock.ts; E2E_TEST_CLOCK overrides).
 const webPort = Number(process.env.E2E_WEB_PORT ?? 3002);
 const apiPort = Number(process.env.E2E_API_PORT ?? 8082);
 const webURL = `http://localhost:${webPort}`;
@@ -58,6 +62,7 @@ export default defineConfig({
         JWT_SIGNING_KEY_PREVIOUS: '',
         COOKIE_SECURE: 'true',
         TRUSTED_PROXY_HOPS: '1', // per-test client IP, ADR-0020 §6 (E2E only)
+        TEST_CLOCK, // the E2E date, ADR-0022 (APP_ENV=test only)
       },
     },
     {

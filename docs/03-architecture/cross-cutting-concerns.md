@@ -75,6 +75,8 @@ filtering + tests); may be added later as defense in depth (tech radar: Assess).
   `JWT_SIGNING_KEY_CURRENT`, `JWT_SIGNING_KEY_PREVIOUS`, `WEB_BASE_URL`,
   `SMTP_URL` (`smtp://[user:pass@]host:port`), `MAIL_FROM`, `TRUSTED_PROXY_HOPS`,
   `COOKIE_SECURE` (default `true`; `false` allowed only with `APP_ENV=dev`),
+  `TEST_CLOCK` (RFC 3339 instant or `YYYY-MM-DD`; the app clock starts there and runs on;
+  allowed only with `APP_ENV=test`, startup fails otherwise; ADR-0022),
   `SENTRY_DSN` (API); `API_ORIGIN`,
   `NEXT_PUBLIC_SENTRY_DSN` (web).
 - `.env.example` committed; real `.env` never committed.

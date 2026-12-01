@@ -31,6 +31,14 @@ brew install mailpit   # local email inbox (ADR-0017); run `mailpit`, open http:
 CI (`.github/workflows/api.yml`, ADR-0018) runs `check`, `lint`, `cover` (with `-race`) and
 `vuln`. The production image is built from `Dockerfile` by Render; service settings: `docs/09-engineering/deployment.md` §4 (ADR-0019).
 
+## Test clock (`APP_ENV=test` only)
+
+`TEST_CLOCK` (an RFC 3339 instant such as `2026-11-18T10:00:00+07:00`, or a date
+`YYYY-MM-DD` = midnight UTC) makes the app clock start at that instant and then advance
+in real time, for every module. The E2E run sets it so all journeys share one date
+(ADR-0022). Any other `APP_ENV` with `TEST_CLOCK` set fails at startup. Configuration
+reference: cross-cutting concerns §7.
+
 ## Layout
 
 ```
