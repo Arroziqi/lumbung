@@ -5,7 +5,8 @@ import { useTranslations } from 'next-intl';
 import { useDeferredValue, useEffect, useState } from 'react';
 import { formatIDR } from '@/shared/lib/money';
 import { Button } from '@/shared/ui/button';
-import { Field, Input, Select } from '@/shared/ui/field';
+import { Field, Input } from '@/shared/ui/field';
+import { Select } from '@/shared/ui/select';
 import { Notice } from '@/shared/ui/notice';
 import { Toast } from '@/shared/ui/toast';
 import { useCategories } from '../api/categories';
@@ -138,22 +139,30 @@ export function HistoryPage({ householdId, timeZone }: { householdId: string; ti
         <div className="grid grid-cols-2 gap-3">
           <Field id="f-range" label={t('period')}>
             {(aria) => (
-              <Select {...aria} value={range} onChange={(e) => setRange(e.target.value as Range)}>
-                <option value="all">{t('rangeAll')}</option>
-                <option value="this-month">{t('rangeThisMonth')}</option>
-                <option value="last-month">{t('rangeLastMonth')}</option>
-                <option value="custom">{t('rangeCustom')}</option>
-              </Select>
+              <Select
+                {...aria}
+                value={range}
+                onValueChange={(v) => setRange(v as Range)}
+                options={[
+                  { value: 'all', label: t('rangeAll') },
+                  { value: 'this-month', label: t('rangeThisMonth') },
+                  { value: 'last-month', label: t('rangeLastMonth') },
+                  { value: 'custom', label: t('rangeCustom') },
+                ]}
+              />
             )}
           </Field>
           <Field id="f-category" label={t('category')}>
             {(aria) => (
-              <Select {...aria} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                <option value="">{t('allCategories')}</option>
-                {(categories.data ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>{c.archived_at ? t('archivedOption', { name: c.name }) : c.name}</option>
-                ))}
-              </Select>
+              <Select
+                {...aria}
+                value={categoryId}
+                onValueChange={setCategoryId}
+                options={[
+                  { value: '', label: t('allCategories') },
+                  ...(categories.data ?? []).map((c) => ({ value: c.id, label: c.archived_at ? t('archivedOption', { name: c.name }) : c.name })),
+                ]}
+              />
             )}
           </Field>
         </div>

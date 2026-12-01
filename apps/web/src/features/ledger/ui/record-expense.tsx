@@ -5,7 +5,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '@/shared/api/problem';
 import { formatIDR } from '@/shared/lib/money';
 import { Button } from '@/shared/ui/button';
-import { Field, Input, Select } from '@/shared/ui/field';
+import { Field, Input } from '@/shared/ui/field';
+import { Icon } from '@/shared/ui/icon';
+import { Select } from '@/shared/ui/select';
 import { Notice } from '@/shared/ui/notice';
 import { Toast } from '@/shared/ui/toast';
 import { useCategories } from '../api/categories';
@@ -197,9 +199,12 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
             <div className="grid grid-cols-2 gap-3">
               <Field id="e-category" label={t('category')} error={msg('category_id')}>
                 {(aria) => (
-                  <Select {...aria} value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
-                    {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </Select>
+                  <Select
+                    {...aria}
+                    value={form.categoryId}
+                    onValueChange={(v) => setForm({ ...form, categoryId: v })}
+                    options={categories.map((c) => ({ value: c.id, label: c.name }))}
+                  />
                 )}
               </Field>
               <Field id="e-date" label={t('date')} error={msg('transaction_date')}>
@@ -268,7 +273,16 @@ export function RecordExpenseButton({ householdId, timeZone }: { householdId: st
 
   return (
     <>
-      <Button size="sm" onClick={() => setInitial(freshForm(householdId, timeZone, categories.data ?? []))} disabled={categories.isPending}>{t('open')}</Button>
+      {/* Phones: a floating round button above the bottom bar (M6); wider screens: in the header. */}
+      <Button
+        size="sm"
+        className="max-md:fixed max-md:right-4 max-md:bottom-[calc(var(--lb-nav-bottom-height)+env(safe-area-inset-bottom)+1rem)] max-md:z-30 max-md:size-[var(--lb-nav-fab-size)] max-md:rounded-full max-md:p-0 max-md:shadow-2"
+        onClick={() => setInitial(freshForm(householdId, timeZone, categories.data ?? []))}
+        disabled={categories.isPending}
+      >
+        <Icon name="plus" size="lg" className="md:hidden" />
+        <span className="max-md:sr-only">{t('open')}</span>
+      </Button>
       <Toast
         message={toast?.message ?? null}
         action={toast?.undoId ? { label: t('undo'), onClick: () => undo(toast.undoId as string) } : undefined}

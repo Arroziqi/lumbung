@@ -26,7 +26,7 @@ export async function expectOverview(page: Page, householdName: string) {
 
 /** S-15 Rumah tangga (US-008, AC-008-1): rename through Pengaturan. */
 export async function renameHousehold(page: Page, from: string, to: string) {
-  await page.getByRole('banner').getByRole('link', { name: 'Pengaturan' }).click();
+  await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Pengaturan' }).click();
   await page.getByRole('link', { name: 'Rumah tangga' }).click();
   await expect(page.getByRole('heading', { name: 'Rumah tangga', level: 1 })).toBeVisible();
   await formReady(page);

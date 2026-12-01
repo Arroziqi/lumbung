@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { createHousehold } from './support/household';
-import { newUser, register } from './support/identity';
+import { choose, newUser, register } from './support/identity';
 import { jakartaDate, openEntry, seedTransactions } from './support/ledger';
 import { expect, test } from './support/test';
 
@@ -44,7 +44,7 @@ test.describe('reporting', () => {
     await page.getByLabel('Anggaran bulan ini').fill('2jt');
     await page.getByRole('button', { name: 'Simpan' }).click();
     await expect(page.getByText('Anggaran disimpan.')).toBeVisible();
-    await page.getByRole('banner').getByRole('link', { name: 'Ringkasan', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Ringkasan', exact: true }).click();
 
     let d = await dashboard(page, householdId);
     const target = d.current_week.target_amount;
@@ -57,7 +57,7 @@ test.describe('reporting', () => {
     const sheet = await openEntry(page);
     await sheet.getByLabel('Nama barang').fill('Teh');
     await sheet.getByLabel('Harga').fill('10k');
-    await sheet.getByLabel('Kategori').selectOption({ label: 'Makan & Minum' });
+    await choose(page, sheet.getByLabel('Kategori'), 'Makan & Minum');
     await sheet.getByRole('button', { name: 'Simpan' }).click();
     await expect(page.getByText('Tersimpan · Rp10.000')).toBeVisible();
     await expect(week.getByLabel('Sisa target')).toHaveText(rp(target! - 10_000));
@@ -102,7 +102,7 @@ test.describe('reporting', () => {
   test('US-019: weekly report — target, actual, difference, status per week; change −Rp50.000 (−10,0%); "—" after an empty week', async ({ page }, info) => {
     await register(page, newUser(info, 'mingguan'));
     const householdId = await createHousehold(page, 'Keluarga Ani');
-    await page.getByRole('banner').getByRole('link', { name: 'Anggaran' }).click();
+    await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Anggaran' }).click();
     await page.getByRole('button', { name: 'Atur anggaran' }).click();
     await page.getByLabel('Anggaran bulan ini').fill('2jt');
     await page.getByRole('button', { name: 'Simpan' }).click();
@@ -113,7 +113,7 @@ test.describe('reporting', () => {
       { category: 'Makan & Minum', date: jakartaDate(), name: 'Bakso', amount: 450_000 },
     ]);
 
-    await page.getByRole('banner').getByRole('link', { name: 'Laporan' }).click(); // MT-RP-11
+    await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Laporan' }).click(); // MT-RP-11
     await expect(page).toHaveURL(`/h/${householdId}/reports/weekly`);
     await expect(page.getByRole('heading', { name: 'Laporan mingguan', level: 1 })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Realisasi vs target, 8 minggu terakhir' }).getByRole('img')).toBeVisible();
@@ -144,7 +144,7 @@ test.describe('reporting', () => {
   test('US-020: monthly report — totals, categories sorted and adding up, top items, weeks; a deleted expense counts nowhere', async ({ page }, info) => {
     await register(page, newUser(info, 'bulanan'));
     const householdId = await createHousehold(page, 'Keluarga Ani');
-    await page.getByRole('banner').getByRole('link', { name: 'Anggaran' }).click();
+    await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Anggaran' }).click();
     await page.getByRole('button', { name: 'Atur anggaran' }).click();
     await page.getByLabel('Anggaran bulan ini').fill('1jt');
     await page.getByRole('button', { name: 'Simpan' }).click();
@@ -163,7 +163,7 @@ test.describe('reporting', () => {
       await fetch(`/api/v1/households/${householdId}/transactions/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${access_token}` } });
     }, { householdId, id: kulkas! });
 
-    await page.getByRole('banner').getByRole('link', { name: 'Laporan' }).click(); // MT-RP-16
+    await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Laporan' }).click(); // MT-RP-16
     await page.getByRole('navigation', { name: 'Jenis laporan' }).getByRole('link', { name: 'Bulanan' }).click();
     await expect(page).toHaveURL(`/h/${householdId}/reports/monthly/${today.slice(0, 7)}`);
     await expect(page.getByRole('heading', { name: 'Laporan bulanan', level: 1 })).toBeVisible();

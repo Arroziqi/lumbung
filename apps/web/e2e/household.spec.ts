@@ -15,7 +15,7 @@ test.describe('household', () => {
     await register(page, ani);
     const householdId = await createHousehold(page, 'Keluarga Ani');
     const [aniTx] = await seedTransactions(page, householdId, [{ category: 'Makan & Minum', date: jakartaDate(), name: 'Teh Ani', amount: 10000 }]);
-    await page.getByRole('banner').getByRole('link', { name: 'Pengaturan' }).click();
+    await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Pengaturan' }).click();
     await page.getByRole('link', { name: 'Anggota & undangan' }).click();
     await page.getByRole('button', { name: 'Buat tautan undangan' }).click(); // MT-HH-22, AC-004-1
     const link = (await page.getByRole('status', { name: 'Tautan undangan' }).textContent()) ?? '';
@@ -47,7 +47,7 @@ test.describe('household', () => {
       await expect(pace.getByRole('link', { name: 'Atur anggaran bulan ini' })).toHaveCount(0);
 
       // E2E-08: no owner actions for a member (SRS §4, MT-HH-13, MT-HH-19).
-      await device.getByRole('banner').getByRole('link', { name: 'Pengaturan' }).click();
+      await device.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Pengaturan' }).click();
       await device.getByRole('link', { name: 'Anggota & undangan' }).click();
       await expect(device.getByText('Ani Lestari')).toBeVisible();
       await expect(device.getByRole('button', { name: /Keluarkan|Jadikan/ })).toHaveCount(0);
@@ -76,7 +76,7 @@ test.describe('household', () => {
       expect(status).toBe(403);
 
       // E2E-08 / SRS §4 "Put monthly budget": a member reads budgets but cannot set them.
-      await device.getByRole('banner').getByRole('link', { name: 'Anggaran' }).click();
+      await device.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Anggaran' }).click();
       await expect(device.getByText('Pemilik rumah tangga belum mengatur anggaran bulan ini.')).toBeVisible();
       await expect(device.getByRole('button', { name: /Atur anggaran/ })).toHaveCount(0);
 

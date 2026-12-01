@@ -4,29 +4,48 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { useForm, type Path } from 'react-hook-form';
-import type { User } from '@/features/identity';
+import { Controller, useForm, type Path } from 'react-hook-form';
+import { useLogout, type User } from '@/features/identity';
 import { ApiError } from '@/shared/api/problem';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
-import { Field, Input, Select } from '@/shared/ui/field';
+import { Field, Input } from '@/shared/ui/field';
+import { Icon, type IconName } from '@/shared/ui/icon';
+import { Select } from '@/shared/ui/select';
 import { Notice } from '@/shared/ui/notice';
 import { useMembers, useRemoveMember, useUpdateHousehold, type Household } from '../api/households';
 import { timezoneOptions, updateHouseholdSchema, type UpdateHouseholdInput } from '../model/schemas';
 
-/** Pengaturan: links to the settings screens built so far. */
+/**
+ * Pengaturan: the settings screens, then "Keluar" on its own at the bottom (M6: the only
+ * place to log out; danger styling so it is not mistaken for a settings entry).
+ */
 export function SettingsIndex({ household }: { household: Household }) {
-  const t = useTranslations('household.settings');
+  const t = useTranslations('household');
+  const logout = useLogout();
   const base = `/h/${household.id}/settings`;
+  const entries: { href: string; label: string; icon: IconName }[] = [
+    { href: `${base}/profile`, label: t('settings.profile'), icon: 'user' },
+    { href: `${base}/members`, label: t('settings.members'), icon: 'users' },
+    { href: `${base}/categories`, label: t('settings.categories'), icon: 'tag' },
+    { href: `${base}/household`, label: t('settings.household'), icon: 'home' },
+  ];
   return (
     <>
-      <h1 className="text-title text-text">{t('title')}</h1>
-      <nav aria-label={t('title')} className="grid divide-y divide-border rounded-md border border-border bg-surface shadow-1">
-        <Link className="px-4 py-4 text-label text-text hover:bg-surface-muted" href={`${base}/members`}>{t('members')}</Link>
-        <Link className="px-4 py-4 text-label text-text hover:bg-surface-muted" href={`${base}/categories`}>{t('categories')}</Link>
-        <Link className="px-4 py-4 text-label text-text hover:bg-surface-muted" href={`${base}/household`}>{t('household')}</Link>
-        <Link className="px-4 py-4 text-label text-text hover:bg-surface-muted" href={`${base}/profile`}>{t('profile')}</Link>
+      <h1 className="text-title text-text">{t('settings.title')}</h1>
+      <nav aria-label={t('settings.title')} className="grid divide-y divide-border overflow-hidden rounded-md border border-border bg-surface shadow-1">
+        {entries.map((e) => (
+          <Link key={e.href} className="flex min-h-14 items-center gap-3 px-4 text-label text-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring" href={e.href}>
+            <Icon name={e.icon} className="text-text-muted" />
+            <span className="grow">{e.label}</span>
+            <Icon name="next" size="sm" className="text-text-muted" />
+          </Link>
+        ))}
       </nav>
+      <Button variant="danger" className="mt-4 w-full" onClick={() => logout.mutate()} disabled={logout.isPending}>
+        <Icon name="logout" />
+        {t('logout')}
+      </Button>
     </>
   );
 }
@@ -45,7 +64,7 @@ export function HouseholdSettings({ household, me }: { household: Household; me:
   const [notice, setNotice] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const isOwner = household.my_role === 'owner';
-  const { register, handleSubmit, setError, formState } = useForm<UpdateHouseholdInput>({
+  const { register, control, handleSubmit, setError, formState } = useForm<UpdateHouseholdInput>({
     values: { name: household.name, timezone: household.timezone },
   });
 
@@ -100,11 +119,22 @@ export function HouseholdSettings({ household, me }: { household: Household; me:
           </Field>
           <Field id="timezone" label={t('fields.timezone')} help={t('settings.timezoneHelp')} error={fieldMessage('timezone', errors.timezone?.message)}>
             {(aria) => (
-              <Select {...aria} disabled={!isOwner} {...register('timezone')}>
-                {timezoneOptions(household.timezone).map((tz) => (
-                  <option key={tz} value={tz}>{t.has(`timezones.${tz.replace('/', '_')}`) ? t(`timezones.${tz.replace('/', '_')}`) : tz}</option>
-                ))}
-              </Select>
+              <Controller
+                control={control}
+                name="timezone"
+                render={({ field }) => (
+                  <Select
+                    {...aria}
+                    disabled={!isOwner}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    options={timezoneOptions(household.timezone).map((tz) => ({
+                      value: tz,
+                      label: t.has(`timezones.${tz.replace('/', '_')}`) ? t(`timezones.${tz.replace('/', '_')}`) : tz,
+                    }))}
+                  />
+                )}
+              />
             )}
           </Field>
           {isOwner ? (

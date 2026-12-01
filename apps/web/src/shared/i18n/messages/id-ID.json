@@ -85,8 +85,6 @@
       "save": "Simpan",
       "saving": "Menyimpan…",
       "saved": "Profil disimpan.",
-      "logout": "Keluar",
-      "addPhoto": "Tambah foto",
       "changePhoto": "Ganti foto",
       "removePhoto": "Hapus foto",
       "photoUploading": "Mengunggah…",
@@ -97,7 +95,8 @@
         "format": "Format harus JPG, PNG, atau WebP.",
         "size": "Ukuran foto maksimal 5 MB.",
         "unreadable": "Foto tidak bisa dibaca. Coba foto lain."
-      }
+      },
+      "editPhoto": "Ubah foto profil"
     }
   },
   "errors": {

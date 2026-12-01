@@ -1,4 +1,4 @@
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 // Test data and steps shared by the identity journeys. Made-up accounts only
 // (manual test scenarios §0): every test gets its own email so tests never share state
@@ -59,6 +59,19 @@ export async function login(page: Page, email: string, password: string) {
 export async function expectOnboarding(page: Page, user: TestUser) {
   await expect(page).toHaveURL('/onboarding');
   await expect(page.getByRole('heading', { name: `Halo, ${user.fullName}` })).toBeVisible();
+}
+
+/** Pengaturan → Keluar (M6: the only place to log out). */
+export async function logout(page: Page) {
+  await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Pengaturan' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Keluar', exact: true }).click();
+}
+
+/** Picks an option in a Select molecule (M6: a listbox, not a native <select>). */
+export async function choose(page: Page, field: Locator, option: string) {
+  await field.click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+  await expect(field).toHaveText(option);
 }
 
 export async function expectOnLogin(page: Page) {

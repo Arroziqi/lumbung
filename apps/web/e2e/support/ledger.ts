@@ -10,7 +10,7 @@ export const DEFAULT_CATEGORIES = [
 
 /** Pengaturan → Kategori (S-14). */
 export async function openCategories(page: Page) {
-  await page.getByRole('banner').getByRole('link', { name: 'Pengaturan' }).click();
+  await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Pengaturan' }).click();
   await page.getByRole('link', { name: 'Kategori' }).click();
   await expect(page.getByRole('heading', { name: 'Kategori', level: 1 })).toBeVisible();
 }
@@ -74,6 +74,6 @@ export async function seedTransactions(page: Page, householdId: string, txs: See
 
 /** Header → Transaksi (S-08). */
 export async function openHistory(page: Page) {
-  await page.getByRole('banner').getByRole('link', { name: 'Transaksi', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Transaksi', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Transaksi', level: 1 })).toBeVisible();
 }

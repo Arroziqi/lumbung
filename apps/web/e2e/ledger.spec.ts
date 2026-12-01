@@ -1,5 +1,5 @@
 import { createHousehold } from './support/household';
-import { newUser, register } from './support/identity';
+import { choose, newUser, register } from './support/identity';
 import { expectDefaultCategories, jakartaDate, openCategories, openEntry, seedTransactions } from './support/ledger';
 import { expect, test } from './support/test';
 
@@ -52,14 +52,14 @@ test.describe('ledger', () => {
     await expect(sheet.getByLabel('Nama barang')).toBeVisible();
     await expect(sheet.getByLabel('Jumlah', { exact: true })).toBeHidden(); // quantity/unit collapsed
     await expect(sheet.getByLabel('Keterangan')).toBeHidden();
-    await expect(sheet.getByLabel('Kategori')).toHaveValue(/.+/);
+    await expect(sheet.getByLabel('Kategori')).toHaveText(/.+/);
     await expect(sheet.getByLabel('Tanggal')).toHaveValue(jakartaDate());
 
     await sheet.getByLabel('Nama barang').fill('Teh');
     await sheet.getByLabel('Harga').fill('10k'); // AC-009-1: the amount reads Rp10.000
     await expect(sheet.getByText('= Rp10.000')).toBeVisible();
     await expect(sheet.getByRole('status', { name: 'Total' })).toHaveText('Rp10.000');
-    await sheet.getByLabel('Kategori').selectOption({ label: 'Makan & Minum' });
+    await choose(page, sheet.getByLabel('Kategori'), 'Makan & Minum');
 
     await sheet.getByLabel('Tanggal').fill(jakartaDate(1)); // MT-LG-11, AC-009-3
     await sheet.getByRole('button', { name: 'Simpan' }).click();
@@ -80,7 +80,7 @@ test.describe('ledger', () => {
   test('E2E-03: entry form with 4 items via "Tambah item lain" (incl. line total 0.5 kg) → total Rp80.000, without leaving the page', async ({ page }, info) => {
     await register(page, newUser(info, 'receipt'));
     const householdId = await createHousehold(page, 'Keluarga Ani');
-    await page.getByRole('banner').getByRole('link', { name: 'Pengaturan' }).click();
+    await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Pengaturan' }).click();
     await expect(page).toHaveURL(`/h/${householdId}/settings`);
     const sheet = await openEntry(page); // from another page (AC-009-6)
 
@@ -102,7 +102,7 @@ test.describe('ledger', () => {
         await block.getByRole('button', { name: it.basis as string, exact: true }).click();
       }
     }
-    await sheet.getByLabel('Kategori').selectOption({ label: 'Belanja Dapur' });
+    await choose(page, sheet.getByLabel('Kategori'), 'Belanja Dapur');
     await expect(sheet.getByRole('status', { name: 'Total' })).toHaveText('Rp80.000'); // MT-LG-12, AC-010-1 (live)
     await expect(sheet.getByText('Total · 4 item')).toBeVisible();
 
@@ -135,14 +135,14 @@ test.describe('ledger', () => {
     await page.reload(); // the categories of the sheet were loaded before the seed
 
     const sheet = await openEntry(page); // MT-LG-30
-    await expect(sheet.getByLabel('Kategori')).toHaveValue(/.+/);
+    await expect(sheet.getByLabel('Kategori')).toHaveText(/.+/);
     const names = sheet.getByRole('group', { name: 'Saran nama barang' });
     await expect(names.getByRole('button')).toHaveText(['Telur', 'Teh']); // most frequent overall
     await sheet.getByLabel('Nama barang', { exact: true }).fill('te');
     await expect(names.getByRole('button')).toHaveText(['Telur', 'Teh']); // prefix, then frequency
     await names.getByRole('button', { name: 'Telur' }).click();
     await expect(sheet.getByLabel('Nama barang', { exact: true })).toHaveValue('Telur');
-    await expect(sheet.getByLabel('Kategori').locator('option:checked')).toHaveText('Belanja Dapur');
+    await expect(sheet.getByLabel('Kategori')).toHaveText('Belanja Dapur');
     await expect(sheet.getByLabel('Harga', { exact: true })).toBeFocused();
     await expect(names).toHaveCount(0); // exact match: no more name pills
 
