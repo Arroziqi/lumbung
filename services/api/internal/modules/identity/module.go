@@ -57,7 +57,8 @@ func New(d Deps) *Module {
 		Register: app.Register{Deps: core}, Login: app.Login{Deps: core}, Refresh: app.Refresh{Deps: core},
 		Logout: app.Logout{Deps: core}, RequestReset: app.RequestPasswordReset{Deps: core},
 		ResetPassword: app.ResetPassword{Deps: core}, GetMe: app.GetMe{Deps: core},
-		RequireAuth: auth.Require(d.Tokens), CookieSecure: d.CookieSecure, TrustedProxyHops: d.TrustedProxyHops,
+		UpdateProfile: app.UpdateProfile{Deps: core},
+		RequireAuth:   auth.Require(d.Tokens), CookieSecure: d.CookieSecure, TrustedProxyHops: d.TrustedProxyHops,
 	}
 	return &Module{deps: d, http: h, dir: directory{app.LookupUsers{Deps: core}}}
 }

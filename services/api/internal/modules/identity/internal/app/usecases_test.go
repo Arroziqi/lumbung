@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 
@@ -228,5 +229,41 @@ func TestLookupUsers(t *testing.T) {
 	}
 	if got, err := uc.Execute(context.Background(), nil); err != nil || len(got) != 0 {
 		t.Fatalf("empty: %+v, %v", got, err)
+	}
+}
+
+// US-023 AC (SRS-PRF-001): name 2–150 characters, spaces collapsed; unknown user is unauthenticated.
+func TestUpdateProfile(t *testing.T) {
+	h := newHarness()
+	res := register(t, h, "ani@mail.com", "rahasia123")
+	uc := UpdateProfile{h.deps}
+
+	u, err := uc.Execute(ctx, UpdateProfileCmd{UserID: res.User.ID, FullName: "  Ani   Lestari  Putri "})
+	if err != nil || u.FullName != "Ani Lestari Putri" || u.Email != "ani@mail.com" {
+		t.Fatalf("UpdateProfile = %+v, %v", u, err)
+	}
+	if h.users[res.User.ID].FullName != "Ani Lestari Putri" {
+		t.Fatalf("stored name = %q", h.users[res.User.ID].FullName)
+	}
+
+	for _, tc := range []struct{ name, code string }{
+		{"", "required"}, {"   ", "required"}, {"A", "too_short"}, {strings.Repeat("a", 151), "too_long"},
+	} {
+		_, err := uc.Execute(ctx, UpdateProfileCmd{UserID: res.User.ID, FullName: tc.name})
+		wantField(t, err, "full_name", tc.code)
+	}
+	if h.users[res.User.ID].FullName != "Ani Lestari Putri" {
+		t.Fatal("a rejected name must not change the stored one")
+	}
+
+	_, err = uc.Execute(ctx, UpdateProfileCmd{UserID: ids.New(), FullName: "Budi"})
+	wantCode(t, err, "unauthenticated")
+}
+
+func wantField(t *testing.T, err error, field, code string) {
+	t.Helper()
+	e, ok := apperr.As(err)
+	if !ok || e.Code != "validation_failed" || len(e.Fields) != 1 || e.Fields[0].Field != field || e.Fields[0].Code != code {
+		t.Fatalf("err = %+v; want %s %s", err, field, code)
 	}
 }

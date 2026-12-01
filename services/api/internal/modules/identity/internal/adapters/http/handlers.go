@@ -31,6 +31,7 @@ type Handlers struct {
 	RequestReset  app.RequestPasswordReset
 	ResetPassword app.ResetPassword
 	GetMe         app.GetMe
+	UpdateProfile app.UpdateProfile
 	RequireAuth   func(http.Handler) http.Handler
 	// CookieSecure sets the Secure attribute (always true outside local development).
 	CookieSecure bool
@@ -47,6 +48,7 @@ func (h *Handlers) Routes(r chi.Router) {
 	r.Post("/auth/password/forgot", h.forgot)
 	r.Post("/auth/password/reset", h.reset)
 	r.With(h.RequireAuth).Get("/me", h.me)
+	r.With(h.RequireAuth).Patch("/me", h.updateMe)
 }
 
 type userDTO struct {
@@ -201,6 +203,24 @@ func (h *Handlers) reset(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) me(w http.ResponseWriter, r *http.Request) {
 	uid, _ := auth.UserID(r.Context())
 	u, err := h.GetMe.Execute(r.Context(), uid)
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, toUser(u))
+}
+
+// updateMe changes the caller's full name (SRS-PRF-001).
+func (h *Handlers) updateMe(w http.ResponseWriter, r *http.Request) {
+	uid, _ := auth.UserID(r.Context())
+	var in struct {
+		FullName string `json:"full_name"`
+	}
+	if err := httpserver.DecodeJSON(r, &in); err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	u, err := h.UpdateProfile.Execute(r.Context(), app.UpdateProfileCmd{UserID: uid, FullName: in.FullName})
 	if err != nil {
 		httpserver.WriteError(w, r, err)
 		return

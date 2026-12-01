@@ -108,6 +108,17 @@ func (r users) SetPassword(ctx context.Context, id ids.ID, hash string, now time
 	return r.q(ctx).UpdatePassword(ctx, sqlc.UpdatePasswordParams{ID: id, PasswordHash: hash, UpdatedAt: ts(now)})
 }
 
+func (r users) SetFullName(ctx context.Context, id ids.ID, name string, now time.Time) error {
+	n, err := r.q(ctx).UpdateFullName(ctx, sqlc.UpdateFullNameParams{ID: id, FullName: name, UpdatedAt: ts(now)})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return app.ErrNotFound
+	}
+	return nil
+}
+
 type sessions struct{ *Repos }
 
 func (r sessions) Create(ctx context.Context, s app.NewSession) error {

@@ -25,6 +25,8 @@ type UserRepo interface {
 	ByEmail(ctx context.Context, email string) (domain.User, error)
 	ByID(ctx context.Context, id ids.ID) (domain.User, error)
 	SetPassword(ctx context.Context, id ids.ID, hash string, now time.Time) error
+	// SetFullName changes the user's name; ErrNotFound when the user does not exist.
+	SetFullName(ctx context.Context, id ids.ID, name string, now time.Time) error
 	// Summaries returns the users with the given IDs (ID, email, name only); unknown IDs are skipped.
 	Summaries(ctx context.Context, ids []ids.ID) ([]domain.User, error)
 }

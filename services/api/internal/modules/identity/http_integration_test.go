@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -242,11 +243,44 @@ func TestIdentity_PasswordReset(t *testing.T) {
 	status(t, e.do(call{method: "POST", path: "/auth/password/forgot", body: map[string]string{"email": "ani@mail.com"}}), 429, "rate_limited")
 }
 
+// US-023 SRS-PRF-001: change the own name; email stays; validation and auth.
+func TestIdentity_UpdateProfile(t *testing.T) {
+	e := newEnv(t)
+	reg := e.do(call{method: "POST", path: "/auth/register", body: map[string]string{"email": "ani@mail.com", "password": "rahasia123", "full_name": "Ani Lestari"}})
+	status(t, reg, 201, "")
+	token := decode(t, reg).AccessToken
+
+	upd := e.do(call{method: "PATCH", path: "/me", bearer: token, body: map[string]string{"full_name": "  Ani   Putri "}})
+	status(t, upd, 200, "")
+	var u struct {
+		FullName string `json:"full_name"`
+		Email    string `json:"email"`
+	}
+	if err := json.Unmarshal(upd.Body.Bytes(), &u); err != nil || u.FullName != "Ani Putri" || u.Email != "ani@mail.com" {
+		t.Fatalf("updated user = %+v, %v", u, err)
+	}
+	if !strings.Contains(e.do(call{method: "GET", path: "/me", bearer: token}).Body.String(), `"full_name":"Ani Putri"`) {
+		t.Fatal("GET /me does not show the new name")
+	}
+	var updatedAt, createdAt time.Time
+	if err := e.pool.QueryRow(t.Context(), `SELECT updated_at, created_at FROM identity.users`).Scan(&updatedAt, &createdAt); err != nil || !updatedAt.After(createdAt) {
+		t.Fatalf("updated_at = %v, created_at = %v, %v", updatedAt, createdAt, err)
+	}
+
+	status(t, e.do(call{method: "PATCH", path: "/me", bearer: token, body: map[string]string{"full_name": "A"}}), 422, "validation_failed")
+	status(t, e.do(call{method: "PATCH", path: "/me", bearer: token, body: map[string]string{}}), 422, "validation_failed")
+	status(t, e.do(call{method: "PATCH", path: "/me", body: map[string]string{"full_name": "Budi"}}), 401, "unauthenticated")
+}
+
 // Testing strategy §8: every implemented identity operation is contract-checked.
 func TestIdentity_ContractCoverage(t *testing.T) {
+	if os.Getenv("TEST_DATABASE_URL") == "" {
+		t.Skip("TEST_DATABASE_URL not set; the subtests that cover the operations skip too")
+	}
 	t.Run("register-login", TestIdentity_RegisterLoginRefreshLogout)
 	t.Run("reset", TestIdentity_PasswordReset)
-	for _, op := range []string{"register", "login", "refreshSession", "logout", "requestPasswordReset", "resetPassword", "getMe"} {
+	t.Run("profile", TestIdentity_UpdateProfile)
+	for _, op := range []string{"register", "login", "refreshSession", "logout", "requestPasswordReset", "resetPassword", "getMe", "updateMe"} {
 		if !contracttest.Covered(op) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}

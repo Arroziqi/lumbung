@@ -73,6 +73,16 @@ func (s users) SetPassword(_ context.Context, id ids.ID, hash string, _ time.Tim
 	return nil
 }
 
+func (s users) SetFullName(_ context.Context, id ids.ID, name string, _ time.Time) error {
+	u, ok := s.users[id]
+	if !ok {
+		return ErrNotFound
+	}
+	u.FullName = name
+	s.users[id] = u
+	return nil
+}
+
 // SessionRepo
 type sessions struct{ *store }
 

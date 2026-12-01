@@ -11,6 +11,6 @@
 | Published events (`events.go`) | `PasswordResetRequested.v1` (after commit; carries the plaintext token in memory only) |
 | Consumed contracts / events | none |
 | Invariants | Email unique case-insensitively (SRS-AUTH-002); Argon2id hashes (SRS-AUTH-003); refresh tokens and reset tokens stored only as SHA-256 (SRS-AUTH-005, 010); reuse of a rotated refresh token revokes its family; reset revokes all sessions in one transaction (SRS-AUTH-011). |
-| Requirements | SRS-AUTH-001..012, US-001, US-002, US-022 |
-| HTTP | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/password/forgot`, `/auth/password/reset`; `GET /me` |
+| Requirements | SRS-AUTH-001..012, SRS-PRF-001, US-001, US-002, US-022, US-023 (name; photo pending) |
+| HTTP | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/password/forgot`, `/auth/password/reset`; `GET /me`, `PATCH /me` |
 | Rate limits | register 5/h per IP; login 5/min per email+IP; reset request 3/h per email and 10/h per IP (in-process, `platform/ratelimit`) |
