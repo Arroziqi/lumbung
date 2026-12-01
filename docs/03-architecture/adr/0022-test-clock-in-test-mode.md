@@ -1,7 +1,7 @@
 ---
 id: ADR-0022
 title: Amend ADR-0020 — fixed E2E date through a test-only clock (TEST_CLOCK)
-status: Proposed
+status: Accepted
 date: 2026-12-01
 deciders: [Product Owner, Tech Lead]
 ---
