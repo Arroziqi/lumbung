@@ -306,6 +306,24 @@ func (q *Queries) RotateSession(ctx context.Context, arg RotateSessionParams) (i
 	return result.RowsAffected(), nil
 }
 
+const updateFullName = `-- name: UpdateFullName :execrows
+UPDATE identity.users SET full_name = $2, updated_at = $3 WHERE id = $1
+`
+
+type UpdateFullNameParams struct {
+	ID        uuid.UUID
+	FullName  string
+	UpdatedAt pgtype.Timestamptz
+}
+
+func (q *Queries) UpdateFullName(ctx context.Context, arg UpdateFullNameParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateFullName, arg.ID, arg.FullName, arg.UpdatedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updatePassword = `-- name: UpdatePassword :exec
 UPDATE identity.users SET password_hash = $2, updated_at = $3 WHERE id = $1
 `

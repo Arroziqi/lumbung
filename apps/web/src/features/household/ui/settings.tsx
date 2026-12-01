@@ -25,6 +25,7 @@ export function SettingsIndex({ household }: { household: Household }) {
         <Link className="px-4 py-4 text-label text-text hover:bg-surface-muted" href={`${base}/members`}>{t('members')}</Link>
         <Link className="px-4 py-4 text-label text-text hover:bg-surface-muted" href={`${base}/categories`}>{t('categories')}</Link>
         <Link className="px-4 py-4 text-label text-text hover:bg-surface-muted" href={`${base}/household`}>{t('household')}</Link>
+        <Link className="px-4 py-4 text-label text-text hover:bg-surface-muted" href={`${base}/profile`}>{t('profile')}</Link>
       </nav>
     </>
   );

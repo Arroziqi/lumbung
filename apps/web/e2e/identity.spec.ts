@@ -94,4 +94,39 @@ test.describe('identity', () => {
       await other.close();
     }
   });
+
+  test('US-023: change my name in Profil → header and member list follow (SRS-PRF-001)', async ({ page }, info) => {
+    const user = newUser(info, 'profile');
+    await register(page, user);
+    const householdId = await createHousehold(page, 'Keluarga Ani');
+
+    await page.getByRole('banner').getByRole('link', { name: `Profil ${user.fullName}` }).click(); // UX spec §2: avatar opens Profil
+    await expect(page).toHaveURL(`/h/${householdId}/settings/profile`);
+    await formReady(page);
+    await expect(page.getByRole('heading', { name: 'Profil' })).toBeVisible();
+    await expect(page.getByLabel('Email', { exact: true })).toBeDisabled(); // email changes are out of scope in MVP 1
+    await expect(page.getByLabel('Email', { exact: true })).toHaveValue(user.email);
+
+    const name = page.getByLabel('Nama', { exact: true });
+    await name.fill('A');
+    await page.getByRole('button', { name: 'Simpan' }).click();
+    await expect(page.getByText('Minimal 2 karakter.')).toBeVisible();
+
+    await name.fill('  Ani   Putri ');
+    await page.getByRole('button', { name: 'Simpan' }).click();
+    await expect(page.getByText('Profil disimpan.')).toBeVisible();
+    await expect(name).toHaveValue('Ani Putri'); // the server's value is shown
+    await expect(page.getByRole('banner').getByText('Ani Putri · Pemilik')).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByLabel('Nama', { exact: true })).toHaveValue('Ani Putri');
+    await page.getByRole('link', { name: '← Pengaturan' }).click();
+    await page.getByRole('link', { name: 'Anggota & undangan' }).click();
+    await expect(page.getByText('Ani Putri (kamu)')).toBeVisible();
+
+    await page.getByRole('link', { name: '← Pengaturan' }).click();
+    await page.getByRole('link', { name: 'Profil', exact: true }).click();
+    await page.getByRole('main').getByRole('button', { name: 'Keluar', exact: true }).click(); // US-002 logout from Profil
+    await expectOnLogin(page);
+  });
 });

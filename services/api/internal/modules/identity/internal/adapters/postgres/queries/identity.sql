@@ -47,3 +47,6 @@ WHERE id = $1 AND used_at IS NULL AND invalidated_at IS NULL;
 
 -- name: GetUserSummaries :many
 SELECT id, email, full_name FROM identity.users WHERE id = ANY(@ids::uuid[]);
+
+-- name: UpdateFullName :execrows
+UPDATE identity.users SET full_name = $2, updated_at = $3 WHERE id = $1;

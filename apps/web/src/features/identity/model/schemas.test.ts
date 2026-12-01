@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fieldErrors, forgotSchema, loginSchema, registerSchema, resetSchema, tokenFromHash } from './schemas';
+import { fieldErrors, forgotSchema, loginSchema, profileSchema, registerSchema, resetSchema, tokenFromHash } from './schemas';
 
 describe('registerSchema (AC-001-3)', () => {
   it('accepts valid input and trims', () => {
@@ -47,5 +47,21 @@ describe('tokenFromHash (SRS-AUTH-012)', () => {
     expect(tokenFromHash(`#t=${tok}`)).toBe(tok);
     expect(tokenFromHash('')).toBeNull();
     expect(tokenFromHash('#t=short')).toBeNull();
+  });
+});
+
+describe('profileSchema (SRS-PRF-001)', () => {
+  it('trims and accepts 2–150 characters', () => {
+    const r = profileSchema.safeParse({ full_name: '  Ani Putri ' });
+    expect(r.success && r.data).toEqual({ full_name: 'Ani Putri' });
+  });
+  it.each([
+    ['', 'required'],
+    ['A', 'too_short'],
+    ['x'.repeat(151), 'too_long'],
+  ])('%j → %s', (full_name, code) => {
+    const r = profileSchema.safeParse({ full_name });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(fieldErrors(r.error).full_name).toBe(code);
   });
 });

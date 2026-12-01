@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { User } from '@/features/identity';
 import { ApiError } from '@/shared/api/problem';
+import { Avatar } from '@/shared/ui/avatar';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Notice } from '@/shared/ui/notice';
@@ -70,9 +71,7 @@ export function MembersPage({ household, me }: { household: Household; me: User 
           return (
             <li key={m.id} className="grid gap-2 py-3">
               <div className="flex items-center gap-3">
-                <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-label text-primary-text">
-                  {initials(m.full_name)}
-                </span>
+                <Avatar name={m.full_name} />
                 <span className="grid min-w-0 flex-1">
                   <span className="truncate text-label text-text">{mine ? t('you', { name: m.full_name }) : m.full_name}</span>
                   <span className="truncate text-caption text-text-muted">{m.email}</span>
@@ -125,7 +124,3 @@ export function MembersPage({ household, me }: { household: Household; me: User 
   );
 }
 
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? '') : '')).toUpperCase();
-}

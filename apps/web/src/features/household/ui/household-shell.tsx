@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { ApiError } from '@/shared/api/problem';
 import { BRAND } from '@/shared/config';
+import { Avatar } from '@/shared/ui/avatar';
 import { Button } from '@/shared/ui/button';
 import { LogoMark } from '@/shared/ui/logo';
 import { Notice } from '@/shared/ui/notice';
@@ -88,6 +89,9 @@ function Shell({ householdId, back, children, me }: ShellProps & { me: User }) {
             <Link className={navLink} href={settings} aria-current={path.startsWith(settings) ? 'page' : undefined}>{t('settings.title')}</Link>
           </nav>
           {hh.data ? <RecordExpenseButton householdId={hh.data.id} timeZone={hh.data.timezone} /> : null}
+          <Link href={`${settings}/profile`} className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" aria-label={t('profileLink', { name: userName })}>
+            <Avatar name={userName} size="sm" />
+          </Link>
           <Button variant="ghost" size="sm" onClick={() => logout.mutate()} disabled={logout.isPending}>{t('logout')}</Button>
         </div>
       </header>

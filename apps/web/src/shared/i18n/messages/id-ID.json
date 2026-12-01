@@ -77,6 +77,15 @@
       "requestAgain": "Kirim ulang tautan",
       "doneTitle": "Kata sandi diganti",
       "doneLead": "Silakan masuk dengan kata sandi baru."
+    },
+    "profile": {
+      "title": "Profil",
+      "name": "Nama",
+      "emailHelp": "Email belum bisa diubah di MVP 1.",
+      "save": "Simpan",
+      "saving": "Menyimpan…",
+      "saved": "Profil disimpan.",
+      "logout": "Keluar"
     }
   },
   "errors": {
@@ -165,7 +174,8 @@
       "save": "Simpan",
       "saving": "Menyimpan…",
       "saved": "Pengaturan disimpan.",
-      "categories": "Kategori"
+      "categories": "Kategori",
+      "profile": "Profil"
     },
     "leave": {
       "title": "Keluar dari rumah tangga",
@@ -257,7 +267,8 @@
       "resendFor": "Kirim ulang undangan untuk {who}",
       "sentAt": "terkirim {date}",
       "notSent": "email belum terkirim"
-    }
+    },
+    "profileLink": "Profil {name}"
   },
   "ledger": {
     "categories": {
