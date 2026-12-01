@@ -41,6 +41,7 @@ func New(d Deps) *Module {
 	core := &app.Deps{Spending: spending{d.Spending}, Transactions: transactions{d.Transactions}, Budgets: budgets{d.Budgets}, Clock: d.Clock}
 	return &Module{http: &http.Handlers{
 		Dashboard:   app.GetDashboard{Deps: core},
+		Weekly:      app.GetWeeklyReport{Deps: core},
 		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
 	}}
 }

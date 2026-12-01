@@ -247,3 +247,45 @@ func MonthPace(asOf calendar.Date, budget *money.IDR, actual Actuals) Pace {
 	}
 	return pc
 }
+
+// MaxWeeks bounds a weekly report (SRS-RPT-002).
+const MaxWeeks = 26
+
+// ReportWeek is a week of the weekly report with its change against the week before.
+type ReportWeek struct {
+	Week
+	Change Change
+}
+
+// WeeklyReport is the weekly report of SRS-RPT-002 and 004.
+type WeeklyReport struct {
+	From, To    calendar.Date // Monday of the first week, Sunday of the last
+	Weeks       []ReportWeek  // oldest first
+	TotalActual money.IDR
+	TotalTarget *money.IDR // Σ non-null week targets; nil when no week has one
+}
+
+// Weekly builds the report for the weeks from the Monday on or before from to the Sunday
+// on or after to. The first week is compared with the week before it.
+func Weekly(from, to calendar.Date, budgets []Budget, today calendar.Date, actual Actuals) WeeklyReport {
+	ws := calendar.MondayOnOrBefore(from)
+	end := calendar.MondayOnOrBefore(to).AddDays(6)
+	r := WeeklyReport{From: ws, To: end}
+	previous := actual(ws.AddDays(-7), ws.AddDays(-1))
+	var target money.IDR
+	tracked := false
+	for w := ws; !w.After(end); w = w.AddDays(7) {
+		wk := WeekView(w, budgets, today, actual)
+		r.Weeks = append(r.Weeks, ReportWeek{Week: wk, Change: WeekChange(wk.Actual, previous)})
+		previous = wk.Actual
+		r.TotalActual += wk.Actual
+		if wk.Target != nil {
+			target += *wk.Target
+			tracked = true
+		}
+	}
+	if tracked {
+		r.TotalTarget = &target
+	}
+	return r
+}
