@@ -20,7 +20,7 @@ have linked Telegram accounts, and the history snapshot of
 [SRS MVP 2 Appendix B](srs-mvp2.md#appendix-b-parser-vectors) applies. Bot replies are
 shown in short form; the exact wording comes from the message catalogue (SRS-CHT-013).
 
-| Epic | Module (working names, ADR to decide) | Stories |
+| Epic | Module (ADR-0025, ADR-0026) | Stories |
 | ---- | ------------------------------------- | ------- |
 | E6 Channel link | capture, telegram adapter, identity | US-024, US-025 |
 | E7 Text entry on the web | capture, ledger | US-026, US-027 |
