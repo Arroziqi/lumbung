@@ -29,14 +29,14 @@ UI labels (Bahasa Indonesia) are shown for reference; the English term is used i
 | `quick entry` | Catat pengeluaran | Default state of the entry form: one item with name, price, category, date. Same entity as detailed entry. | ledger |
 | `detailed entry` | Tambah item lain / detail | The same entry form with optional sections expanded: quantity, unit, price basis, extra items (like a receipt), description, notes. | ledger |
 | `entry suggestion` | Saran | Frequent item name or price shown as a pill under the field. | ledger |
-| `entry text` | Tulis atau tempel | Text a member types, pastes or sends by chat to record expenses: free text or a table (MVP 2, PRD-MVP2 FR-13). | capture (working name) |
-| `entry parser` | — | Deterministic rules that turn entry text into an entry draft (MVP 2). | capture (working name) |
-| `entry draft` | Draf | Proposed transactions with items, not yet recorded, with uncertain fields marked (MVP 2). | capture (working name) |
-| `Lumbung table` | Format tabel Lumbung | Documented column order `nama \| jumlah \| satuan \| harga \| total` the parser always accepts (MVP 2). | capture (working name) |
-| `import` | Impor | Bulk recording from a CSV/XLSX file or a pasted spreadsheet range, through a preview (MVP 2). | capture (working name) |
-| `channel` | — | Where an input arrives: `web`, `telegram`, later `whatsapp`; stored as the transaction `source` (MVP 2). | capture (working name) |
-| `channel link` | Hubungkan Telegram | Link between one chat account and one user, made with a one-time code (MVP 2). | capture (working name) |
-| `weekly recap` | Rekap mingguan | Monday chat message with last week's actual, target and top categories (MVP 2). | capture (working name) |
+| `entry text` | Tulis atau tempel | Text a member types, pastes or sends by chat to record expenses: free text or a table (MVP 2, PRD-MVP2 FR-13). | capture |
+| `entry parser` | — | Deterministic rules that turn entry text into an entry draft (MVP 2). | capture |
+| `entry draft` | Draf | Proposed transactions with items, not yet recorded, with uncertain fields marked (MVP 2). | capture |
+| `Lumbung table` | Format tabel Lumbung | Documented column order `nama \| jumlah \| satuan \| harga \| total` the parser always accepts (MVP 2). | capture |
+| `import` | Impor | Bulk recording from a CSV/XLSX file or a pasted spreadsheet range, through a preview (MVP 2). | capture |
+| `channel` | — | Where an input arrives: `web`, `telegram`, later `whatsapp`; stored as the transaction `source` (MVP 2). | capture |
+| `channel link` | Hubungkan Telegram | Link between one chat account and one user, made with a one-time code (MVP 2). | capture |
+| `weekly recap` | Rekap mingguan | Monday chat message with last week's actual, target and top categories (MVP 2). | capture |
 | `pace` | Laju pengeluaran | Cumulative actual of the month compared with the budget spread evenly by day. | reporting |
 | `price basis` | — | Whether the user entered `unit` price or the line `total`. | ledger |
 | `subtotal` | Subtotal | Authoritative amount of one item (integer IDR). | ledger |

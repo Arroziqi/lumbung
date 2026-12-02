@@ -2,7 +2,7 @@
 id: SRS-MVP2
 title: Software Requirements Specification — MVP 2
 status: Draft
-version: 0.2.0
+version: 0.2.1
 owner: Tech Lead
 last_updated: 2026-12-02
 related: [PRD-MVP2, SRS-MVP1, GOV-OPEN-QUESTIONS]
@@ -48,8 +48,11 @@ Priority: Must / Should / Could. "Source" links to a PRD MVP 2 requirement or de
 Appendix B assume today = **2026-12-02 (Wednesday)**.
 
 ### 1.5 Module placement (indicative)
-Requirements are grouped by capability. The module split (working name `capture` for
-parsing, drafts, import and chat; a Telegram adapter) is decided by ADR. Whatever the
+Requirements are grouped by capability. Module split: [ADR-0025](../03-architecture/adr/0025-capture-module.md)
+(`capture` owns parsing, drafts, import, links and chat logic),
+[ADR-0026](../03-architecture/adr/0026-telegram-channel-adapter.md) (Telegram adapter),
+[ADR-0027](../03-architecture/adr/0027-in-process-job-runner.md) (jobs),
+[ADR-0028](../03-architecture/adr/0028-xlsx-reading.md) (XLSX), all Proposed. Whatever the
 split, `ledger` stays the only writer of transactions (constitution A2) and reporting
 stays the only source of report figures (P4).
 
@@ -561,5 +564,6 @@ fixed here first, then the code.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 0.2.1 | 2026-12-02 | §1.5 links ADR-0025..0028. |
 | 0.2.0 | 2026-12-02 | With user stories MVP 2: BR-018 reference date (chat uses the message's sent date), SRS-CHN-011 hides linking without a token, traceability stories filled. |
 | 0.1.0 | 2026-12-02 | First draft from PRD MVP 2 0.2.0: channel link, entry parser, drafts, chat, web text entry, import, weekly recap; BR-014..BR-028; parser vectors PV-001..PV-030; OQ-20 raised. |
