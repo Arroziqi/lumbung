@@ -1,8 +1,8 @@
 ---
 id: UX-SPEC-MVP2
 title: UX Specification — MVP 2 additions
-status: Draft
-version: 0.1.0
+status: Accepted
+version: 1.0.0
 owner: Product Designer
 last_updated: 2026-12-02
 related: [UX-SPEC, PRD-MVP2, SRS-MVP2, US-MVP2, DESIGN-SYSTEM]
@@ -12,8 +12,8 @@ related: [UX-SPEC, PRD-MVP2, SRS-MVP2, US-MVP2, DESIGN-SYSTEM]
 
 Adds the MVP 2 screens and changes to the [UX specification](ux-specification.md)
 (MVP 1.1). Everything there still applies: principles, header and navigation, tables,
-states, formatting, foundations. When this document is accepted, its sections are
-merged into the main UX specification and this file is withdrawn.
+states, formatting, foundations. When MVP 2 is implemented, its sections are merged
+into the main UX specification and this file is withdrawn.
 
 Prototype: `design/prototype` (`node design/serve.mjs`), screens S-06 (text mode), S-16
 (Telegram), S-19 and S-20.
@@ -213,4 +213,5 @@ frontend implementation (tech radar: Assess) and gets a tech-radar row then.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.0.0 | 2026-12-02 | Accepted by the Product Owner. |
 | 0.1.0 | 2026-12-02 | First draft: S-06 text mode, S-16 Telegram card, S-19 Impor, S-20 bot catalogue, new components. |

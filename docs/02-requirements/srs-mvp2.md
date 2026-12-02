@@ -1,8 +1,8 @@
 ---
 id: SRS-MVP2
 title: Software Requirements Specification — MVP 2
-status: Draft
-version: 0.3.0
+status: Accepted
+version: 1.0.0
 owner: Tech Lead
 last_updated: 2026-12-02
 related: [PRD-MVP2, SRS-MVP1, GOV-OPEN-QUESTIONS]
@@ -568,6 +568,7 @@ fixed here first, then the code.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.0.0 | 2026-12-02 | Accepted by the Product Owner. |
 | 0.3.0 | 2026-12-02 | Found while prototyping the parser: `a/b` + unit is a quantity, not a date (BR-018); store-name line only when a later line is an item (BR-020); PV-031 added. |
 | 0.2.1 | 2026-12-02 | §1.5 links ADR-0025..0028. |
 | 0.2.0 | 2026-12-02 | With user stories MVP 2: BR-018 reference date (chat uses the message's sent date), SRS-CHN-011 hides linking without a token, traceability stories filled. |

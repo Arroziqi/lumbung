@@ -1,8 +1,8 @@
 ---
 id: DELIVERY-PLAN-MVP2
 title: Delivery Plan — MVP 2
-status: Draft
-version: 0.1.1
+status: Accepted
+version: 1.0.0
 owner: Product Owner
 last_updated: 2026-12-02
 related: [PRD-MVP2, SRS-MVP2, US-MVP2, DELIVERY-PLAN, TEST-STRATEGY]
@@ -20,16 +20,16 @@ Production deployment (OQ-09) and with it the MVP 1 release and pilot stay **on 
 until the end** (Product Owner, 2026-12-02). Everything below runs with the API on the
 Product Owner's machine (PRD MVP 2 §3.4).
 
-## Phase 0 (MVP 2) — Planning documents
+## Phase 0 (MVP 2) — Planning documents (done 2026-12-02)
 
 | Document | Status |
 | -------- | ------ |
-| [PRD MVP 2](../01-product/prd-mvp2.md) | Draft 0.2.1 (decisions D2-01..D2-12 locked) |
-| [SRS MVP 2](../02-requirements/srs-mvp2.md) | Draft 0.3.0 |
-| [User stories MVP 2](../02-requirements/user-stories-mvp2.md) | Draft 0.1.0 |
+| [PRD MVP 2](../01-product/prd-mvp2.md) | Accepted 1.0.0 (decisions D2-01..D2-12) |
+| [SRS MVP 2](../02-requirements/srs-mvp2.md) | Accepted 1.0.0 |
+| [User stories MVP 2](../02-requirements/user-stories-mvp2.md) | Accepted 1.0.0 |
 | ADR-0025..ADR-0028 | Accepted 2026-12-02 |
-| [UX spec MVP 2](../07-design/ux-specification-mvp2.md) + prototype | Draft 0.1.0 |
-| This plan | Draft 0.1.0 |
+| [UX spec MVP 2](../07-design/ux-specification-mvp2.md) + prototype | Accepted 1.0.0 |
+| This plan | Accepted 1.0.0 |
 
 **Exit:** PRD, SRS, stories, UX spec and this plan `Accepted` by the Product Owner
 (OQ-21 resolved 2026-12-02). OQ-20 is decided in M7.0 (it needs the corpus), and blocks only the
@@ -120,3 +120,4 @@ Starts when the Product Owner lifts the hold:
 | Date | Note |
 | ---- | ---- |
 | 2026-12-02 | Planning documents drafted; ADR-0025..ADR-0028 accepted; prototype with parser passing PV-001..PV-031. OQ-21 resolved (b). |
+| 2026-12-02 | Accepted by the Product Owner (1.0.0). Implementation starts with M7.0 when the Product Owner says so. |
