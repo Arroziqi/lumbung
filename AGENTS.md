@@ -13,11 +13,20 @@ Copilot, or any other) working in this repository. Humans are welcome to read it
 Lumbung (product name; formerly "Personal Finance Assistant") is a household expense tracker with adaptive
 weekly budgeting, built to grow into a conversational personal life assistant.
 MVP 1 is a web app: a Next.js frontend (`apps/web`) and a Go modular-monolith API
-(`services/api`) on PostgreSQL. Phase 0 (foundation documents)
-was completed 2026-11-25 and Phase 1 (UI/UX design, as code in `design/`, ADR-0014) on
-2026-11-29. **Phase 2 (technical foundation) is in progress**: follow
-`docs/09-engineering/delivery-plan.md` §Phase 2 step by step. Local environment is native
-(no Docker, ADR-0017). Database schema, API contract, and domain model are `Living`: refine them
+(`services/api`) on PostgreSQL.
+
+**Status (2026-12-02):**
+- **MVP 1.1 is feature-complete.** Phases 0–2 are done (2026-11-25, 2026-11-29, and
+  2026-11-30). Milestones M1–M6 are merged.
+- **Production deployment, the MVP 1 release and the pilot are on hold until the end**
+  (OQ-09, Product Owner). The API runs locally.
+- **MVP 2 planning was accepted on 2026-12-02.** MVP 2 adds flexible entry: Telegram,
+  free text and pasted tables, CSV/XLSX import, chat corrections, questions, and a weekly
+  recap. Its documents are PRD/SRS/stories `*-mvp2.md`, ADR-0025..0028, the UX spec
+  additions, and `docs/09-engineering/delivery-plan-mvp2.md`.
+- **Next:** milestone M7.0 (real-message corpus), only when the Product Owner says so.
+
+The local environment is native (no Docker, ADR-0017). Database schema, API contract, and domain model are `Living`: refine them
 alongside the code when development reveals problems (documentation standards §1).
 
 ## 2. Read before acting
@@ -29,7 +38,7 @@ Always, in this order:
 3. `docs/01-product/glossary.md` — the names to use for every concept.
 
 Then the documents the reading map lists for your task. Do not skim the business
-rules (`docs/02-requirements/srs-mvp1.md` §3) or the budget engine
+rules (`docs/02-requirements/srs-mvp1.md` §3, and `srs-mvp2.md` §3 for parsing, import and chat) or the budget engine
 (`docs/04-domain/budget-engine.md`) when touching money or budgets.
 
 ## 3. Skills
@@ -112,9 +121,9 @@ Never reach into another module's `internal/` folder or tables. Use its public c
 | ----- | ---- | ------------- |
 | 0 | Foundation documents | All docs in `docs/README.md` reach `Accepted` or `Living` (UX spec excepted); blocking open questions resolved. **Done 2026-11-25.** |
 | 1 | UI/UX design | Wireframes and design tokens agreed, UX spec `Accepted`. **Done 2026-11-29.** |
-| 2 | Technical foundation | Repos scaffolded per architecture docs, CI green, auth working. |
-| 3 | Feature implementation | Milestones in `docs/09-engineering/delivery-plan.md`. |
-| 4 | Validation and release | Release criteria in SRS §8 met. |
+| 2 | Technical foundation | Repos scaffolded per architecture docs, CI green, auth working. **Done 2026-11-30** (deployment items wait for OQ-09). |
+| 3 | Feature implementation | Milestones in `docs/09-engineering/delivery-plan.md` (MVP 1: M1–M6 done) and `delivery-plan-mvp2.md` (MVP 2: M7–M11). |
+| 4 | Validation and release | Release criteria in SRS §8 met (MVP 1 and MVP 2). On hold until the end. |
 
 Do not start work of a later phase unless the user explicitly says so.
 
