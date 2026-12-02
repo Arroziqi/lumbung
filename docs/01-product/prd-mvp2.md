@@ -1,8 +1,8 @@
 ---
 id: PRD-MVP2
 title: Product Requirements — MVP 2 Flexible Entry and Conversational Assistant
-status: Draft
-version: 0.2.1
+status: Accepted
+version: 1.0.0
 owner: Product Owner
 last_updated: 2026-12-02
 related: [PRODUCT-VISION, PRD-MVP1, SRS-MVP1, GOV-OPEN-QUESTIONS]
@@ -317,6 +317,7 @@ OQ-15..OQ-19 were raised by version 0.1.0 and resolved by the Product Owner on
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.0.0 | 2026-12-02 | Accepted by the Product Owner. |
 | 0.2.1 | 2026-12-02 | §4.2/§4.3 link to SRS MVP 2; category hint wording aligned with BR-019. |
 | 0.2.0 | 2026-12-02 | OQ-15..OQ-19 resolved (recommendations accepted): D2-08..D2-12 added; FR-12, FR-15, FR-16, FR-19, FR-21 and §3 updated. |
 | 0.1.0 | 2026-12-02 | First draft from the Product Owner's MVP 2 direction: Telegram first, rule-based parser, flexible input (chat, text, tables, CSV/XLSX), correction, questions, weekly recap; deployment on hold. |

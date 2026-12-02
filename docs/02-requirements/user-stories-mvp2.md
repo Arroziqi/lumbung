@@ -1,8 +1,8 @@
 ---
 id: US-MVP2
 title: User Stories and Acceptance Criteria — MVP 2
-status: Draft
-version: 0.1.0
+status: Accepted
+version: 1.0.0
 owner: Product Owner
 last_updated: 2026-12-02
 related: [PRD-MVP2, SRS-MVP2, US-MVP1]
@@ -240,4 +240,5 @@ Satisfies: SRS-RCP-001..005, BR-027 · Priority: Must
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.0.0 | 2026-12-02 | Accepted by the Product Owner. |
 | 0.1.0 | 2026-12-02 | First draft from SRS MVP 2 0.1.0: epics E6..E10, stories US-024..US-036. |
