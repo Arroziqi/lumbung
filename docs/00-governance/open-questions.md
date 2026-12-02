@@ -37,7 +37,7 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-18 | Weekly recap while the API is not running | Resolved 2026-12-02 | (a) Monday 07:00; if missed, once at the next start in that week |
 | OQ-19 | Save chat entries without confirmation | Resolved 2026-12-02 | (a) save at once when nothing is uncertain, with Batalkan; ask otherwise |
 | OQ-20 | Bare numbers below 1 000 in entry text (`teh 10`) | Open | — (MVP 2, blocks parser build) |
-| OQ-21 | Where the real-message corpus is kept | Open | — (MVP 2, blocks M7.0) |
+| OQ-21 | Where the real-message corpus is kept | Resolved 2026-12-02 | (b) a cleaned copy in the private repository: store, place and personal names replaced; item names, quantities and prices kept |
 
 ---
 
@@ -326,3 +326,4 @@ resolved before the named phase. Resolved questions stay here as a record.
 - Recommendation: (b). Item names, quantities and prices are what the parser needs;
   store and personal names add risk without adding coverage. CI can then guard
   accuracy on every change.
+- **Resolution (2026-12-02, Product Owner): (b).** Delivery plan MVP 2 M7.0, M7.1.

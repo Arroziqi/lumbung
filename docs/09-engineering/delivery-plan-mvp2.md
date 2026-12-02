@@ -2,7 +2,7 @@
 id: DELIVERY-PLAN-MVP2
 title: Delivery Plan — MVP 2
 status: Draft
-version: 0.1.0
+version: 0.1.1
 owner: Product Owner
 last_updated: 2026-12-02
 related: [PRD-MVP2, SRS-MVP2, US-MVP2, DELIVERY-PLAN, TEST-STRATEGY]
@@ -31,8 +31,8 @@ Product Owner's machine (PRD MVP 2 §3.4).
 | [UX spec MVP 2](../07-design/ux-specification-mvp2.md) + prototype | Draft 0.1.0 |
 | This plan | Draft 0.1.0 |
 
-**Exit:** PRD, SRS, stories, UX spec and this plan `Accepted` by the Product Owner;
-OQ-21 resolved. OQ-20 is decided in M7.0 (it needs the corpus), and blocks only the
+**Exit:** PRD, SRS, stories, UX spec and this plan `Accepted` by the Product Owner
+(OQ-21 resolved 2026-12-02). OQ-20 is decided in M7.0 (it needs the corpus), and blocks only the
 parser PR.
 
 ## Phase 3 (MVP 2) — Milestones
@@ -55,7 +55,7 @@ and the recap only read existing reports and come last.
 
 | PR | Work | Done when |
 | -- | ---- | --------- |
-| M7.0 | **Corpus.** Collect at least 200 real lines from the household's notes and receipts (OCR tables included), each with its intended result, in the agreed place (OQ-21). Measure how often `k` is dropped → decide OQ-20. | Corpus file reviewed by the Product Owner; OQ-20 resolved |
+| M7.0 | **Corpus.** Collect at least 200 real lines from the household's notes and receipts (OCR tables included), each with its intended result, as a cleaned copy in `capture/internal/domain/parser/testdata/corpus.jsonl` (OQ-21 (b): store, place and personal names replaced; item names, quantities and prices kept). Measure how often `k` is dropped → decide OQ-20. | Corpus file reviewed by the Product Owner; OQ-20 resolved |
 | M7.1 | `capture` module from the template (ADR-0025); pure parser package `capture/internal/domain/parser` implementing BR-014..BR-022 with table tests for PV-001..PV-031 and the corpus (accuracy printed by the test; gate ≥ 90%, PRD MVP 2 §6); prototype `parser.js` as a behavior reference only | `make check` green; PV 100%; corpus ≥ 90% |
 | M7.2 | Ledger write contract (`TransactionWriter`, `HistoryReader.Snapshot`), `source = telegram` allowed (migration, SRS-TRX-015..017); contract `parseEntry` (contract-first) | integration tests incl. authorization matrix rows; contract checks |
 | M7.3 | Web: S-06 mode switch, text panel, draft view with issue notes and fixes, Lumbung table help and prompt (UX spec MVP 2 §3.1) | Playwright **E2E-10** (US-026: text → draft → fix → save) and **E2E-11** (US-027: pasted receipt with discount and total mismatch); a11y scan includes the text mode and a draft with issues |
@@ -119,4 +119,4 @@ Starts when the Product Owner lifts the hold:
 
 | Date | Note |
 | ---- | ---- |
-| 2026-12-02 | Planning documents drafted; ADR-0025..ADR-0028 accepted; prototype with parser passing PV-001..PV-031. |
+| 2026-12-02 | Planning documents drafted; ADR-0025..ADR-0028 accepted; prototype with parser passing PV-001..PV-031. OQ-21 resolved (b). |

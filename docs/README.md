@@ -47,7 +47,7 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 7 | MANUAL-TESTS | [Manual test scenarios](08-quality/manual-test-scenarios.md) | Living | 1.7.0 |
 | 7 | ENG-STANDARDS | [Engineering standards](09-engineering/engineering-standards.md) | Accepted | 1.1.0 |
 | 7 | DELIVERY-PLAN | [Delivery plan](09-engineering/delivery-plan.md) | Accepted | 1.15.1 |
-| 7 | DELIVERY-PLAN-MVP2 | [Delivery plan — MVP 2](09-engineering/delivery-plan-mvp2.md) | Draft | 0.1.0 |
+| 7 | DELIVERY-PLAN-MVP2 | [Delivery plan — MVP 2](09-engineering/delivery-plan-mvp2.md) | Draft | 0.1.1 |
 | 7 | DEPLOYMENT | [Deployment runbook](09-engineering/deployment.md) | Living | 1.3.0 |
 
 Agent operating manual: [`AGENTS.md`](../AGENTS.md). Skills: [`.agents/skills/`](../.agents/skills/README.md).
