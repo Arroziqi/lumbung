@@ -1,31 +1,30 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { ApiError } from '@/shared/api/problem';
-import { Avatar } from '@/shared/ui/avatar';
 import { Button } from '@/shared/ui/button';
 import { Field, Input } from '@/shared/ui/field';
 import { Notice } from '@/shared/ui/notice';
-import { useDeleteAvatar, useLogout, usePutAvatar, useUpdateProfile, type User } from '../api/auth';
-import { AVATAR_ACCEPT, AvatarImageError, prepareAvatar } from '../lib/avatar-image';
+import { useDeleteAvatar, usePutAvatar, useUpdateProfile, type User } from '../api/auth';
+import { AvatarImageError, prepareAvatar } from '../lib/avatar-image';
+import { AvatarEditor } from './avatar-editor';
 import { profileSchema, type ProfileInput } from '../model/schemas';
 import { applyFieldErrors, useFieldMessage } from './use-field-message';
 
 /**
- * S-16 Profil (US-023): photo or initials with Tambah/Ganti/Hapus foto (SRS-PRF-002..004),
- * name (editable, SRS-PRF-001), email (read-only in MVP 1) and logout.
+ * S-16 Profil (US-023): photo or initials, edited by clicking the avatar (SRS-PRF-002..004,
+ * M6), name (editable, SRS-PRF-001) and email (read-only in MVP 1). Logging out is at the
+ * bottom of Pengaturan (M6).
  */
 export function ProfileSettings({ me, roleLabel }: { me: User; roleLabel?: string }) {
   const t = useTranslations('auth');
   const te = useTranslations('errors');
   const msg = useFieldMessage();
   const update = useUpdateProfile();
-  const logout = useLogout();
   const putAvatar = usePutAvatar();
   const deleteAvatar = useDeleteAvatar();
-  const fileInput = useRef<HTMLInputElement>(null);
   const photoBusy = putAvatar.isPending || deleteAvatar.isPending;
   const [notice, setNotice] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const { register, handleSubmit, setError, formState } = useForm<ProfileInput>({ values: { full_name: me.full_name } });
@@ -44,7 +43,6 @@ export function ProfileSettings({ me, roleLabel }: { me: User; roleLabel?: strin
   });
 
   const onPhoto = async (file: File | undefined) => {
-    if (fileInput.current) fileInput.current.value = ''; // picking the same file again fires change
     if (!file) return;
     setNotice(null);
     try {
@@ -75,33 +73,13 @@ export function ProfileSettings({ me, roleLabel }: { me: User; roleLabel?: strin
       {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
       <section className="grid gap-4 rounded-md border border-border bg-surface p-4 shadow-1 sm:p-6" aria-label={t('profile.title')}>
         <div className="flex items-center gap-4">
-          <Avatar name={me.full_name} src={me.avatar_url} size="lg" />
+          <AvatarEditor name={me.full_name} src={me.avatar_url} busy={photoBusy} onPick={(f) => void onPhoto(f)} onRemove={() => void onRemovePhoto()} />
           <div className="grid min-w-0 gap-1">
             <span className="truncate text-lead text-text">{me.full_name}</span>
             <span className="truncate text-body-sm text-text-muted">{roleLabel ? `${me.email} · ${roleLabel}` : me.email}</span>
           </div>
         </div>
-        <div className="grid gap-2">
-          <div className="flex flex-wrap gap-2">
-            <input
-              ref={fileInput}
-              id="profile-photo"
-              type="file"
-              accept={AVATAR_ACCEPT}
-              // Not in the tab order or the accessibility tree: the button below is the control.
-              hidden
-              disabled={photoBusy}
-              onChange={(e) => void onPhoto(e.target.files?.[0])}
-            />
-            <Button variant="secondary" size="sm" disabled={photoBusy} onClick={() => fileInput.current?.click()}>
-              {putAvatar.isPending ? t('profile.photoUploading') : me.avatar_url ? t('profile.changePhoto') : t('profile.addPhoto')}
-            </Button>
-            {me.avatar_url ? (
-              <Button variant="danger" size="sm" disabled={photoBusy} onClick={() => void onRemovePhoto()}>{t('profile.removePhoto')}</Button>
-            ) : null}
-          </div>
-          <span className="text-caption text-text-muted">{t('profile.photoHelp')}</span>
-        </div>
+        <span className="text-caption text-text-muted">{t('profile.photoHelp')}</span>
       </section>
       <section className="grid gap-4 rounded-md border border-border bg-surface p-4 shadow-1 sm:p-6">
         <form className="grid gap-4" onSubmit={onSubmit} noValidate>
@@ -116,9 +94,6 @@ export function ProfileSettings({ me, roleLabel }: { me: User; roleLabel?: strin
           </Button>
         </form>
       </section>
-      <Button variant="secondary" className="w-full" onClick={() => logout.mutate()} disabled={logout.isPending}>
-        {t('profile.logout')}
-      </Button>
     </>
   );
 }

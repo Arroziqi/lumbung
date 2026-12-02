@@ -24,7 +24,7 @@ test.describe('budgeting', () => {
   test('E2E-05: owner sets budget → targets visible; changes budget → revision listed; next month suggests the last amount', async ({ page }, info) => {
     await register(page, newUser(info, 'budget'));
     await createHousehold(page, 'Keluarga Ani');
-    await page.getByRole('banner').getByRole('link', { name: 'Anggaran' }).click(); // MT-BG-01
+    await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Anggaran' }).click(); // MT-BG-01
     await expect(page.getByRole('heading', { name: 'Anggaran', level: 1 })).toBeVisible();
     await expect(page.getByRole('heading', { name: /^Belum ada anggaran untuk / })).toBeVisible();
 
@@ -65,7 +65,7 @@ test.describe('budgeting', () => {
     await expect(page.getByLabel('Anggaran bulan ini')).toHaveValue('3600000');
 
     // This month: the week containing today is current (BR-005).
-    await page.getByRole('banner').getByRole('link', { name: 'Anggaran' }).click();
+    await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Anggaran' }).click();
     await page.getByRole('button', { name: 'Atur anggaran' }).click();
     await page.getByLabel('Anggaran bulan ini').fill('2jt');
     await page.getByRole('button', { name: 'Simpan' }).click();
@@ -75,7 +75,7 @@ test.describe('budgeting', () => {
   test('AC-011-4: raising a backdated expense lowers only the later weeks; closed and current targets stay', async ({ page }, info) => {
     await register(page, newUser(info, 'koreksi'));
     const householdId = await createHousehold(page, 'Keluarga Ani');
-    await page.getByRole('banner').getByRole('link', { name: 'Anggaran' }).click();
+    await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Anggaran' }).click();
     await page.getByRole('button', { name: 'Atur anggaran' }).click();
     await page.getByLabel('Anggaran bulan ini').fill('10jt');
     await page.getByRole('button', { name: 'Simpan' }).click();
@@ -98,7 +98,7 @@ test.describe('budgeting', () => {
     await sheet.getByRole('button', { name: 'Simpan perubahan' }).click();
     await expect(page.getByText('Perubahan disimpan.')).toBeVisible();
 
-    await page.getByRole('banner').getByRole('link', { name: 'Anggaran' }).click();
+    await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Anggaran' }).click();
     await expect(weeks.locator('tbody tr')).toHaveCount(before.length);
     const after = await weekRows(weeks);
     let planned = 0;

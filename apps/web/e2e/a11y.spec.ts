@@ -79,6 +79,11 @@ test.describe('accessibility, WCAG 2.1 AA (NFR-05)', () => {
 
     const sheet = await openEntry(page); // S-06 entry sheet, then its field errors
     await expectAccessible(page, 'S-06 Catat pengeluaran');
+    await sheet.getByLabel('Kategori').click(); // M6 Select molecule, list open inside the sheet
+    await expect(page.getByRole('listbox')).toBeVisible();
+    await expectAccessible(page, 'S-06 category list open');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('listbox')).toBeHidden();
     await sheet.getByRole('button', { name: 'Simpan' }).click();
     await expect(sheet.getByRole('alert').or(sheet.locator('[aria-invalid="true"]')).first()).toBeVisible();
     await expectAccessible(page, 'S-06 Catat pengeluaran with field errors');

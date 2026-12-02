@@ -1,5 +1,5 @@
 import { createHousehold } from './support/household';
-import { newUser, register } from './support/identity';
+import { choose, newUser, register } from './support/identity';
 import { jakartaDate, openEntry, openHistory, seedTransactions, type SeedTx } from './support/ledger';
 import { expect, test } from './support/test';
 
@@ -28,10 +28,10 @@ test.describe('ledger history', () => {
     await expect(list.getByRole('link')).toHaveCount(22);
     await expect(list.getByRole('button', { name: 'Muat lagi' })).toHaveCount(0);
 
-    await page.getByLabel('Kategori').selectOption({ label: 'Belanja Dapur' }); // MT-LG-21, AC-013-2
+    await choose(page, page.getByLabel('Kategori'), 'Belanja Dapur'); // MT-LG-21, AC-013-2
     await expect(page.getByLabel('Total periode')).toContainText('10 transaksi');
     await expect(list.getByRole('link').first()).toContainText('Belanja Dapur');
-    await page.getByLabel('Kategori').selectOption({ label: 'Semua kategori' });
+    await choose(page, page.getByLabel('Kategori'), 'Semua kategori');
 
     await page.getByLabel('Cari transaksi').fill('MINYAK'); // MT-LG-22, AC-013-3
     await expect(list.getByRole('link')).toHaveCount(1);
@@ -40,7 +40,7 @@ test.describe('ledger history', () => {
     await expect(page.getByRole('heading', { name: 'Tidak ada yang cocok' })).toBeVisible();
     await page.getByRole('button', { name: 'Hapus filter' }).click();
 
-    await page.getByLabel('Periode', { exact: true }).selectOption({ label: 'Pilih tanggal…' }); // MT-LG-23, AC-013-4
+    await choose(page, page.getByLabel('Periode', { exact: true }), 'Pilih tanggal…'); // MT-LG-23, AC-013-4
     await page.getByLabel('Dari tanggal').fill('2025-10-28');
     await page.getByLabel('Sampai tanggal').fill('2025-11-03');
     await expect(page.getByLabel('Total periode')).toContainText('7 transaksi · 28 Okt 2025 – 3 Nov 2025');
@@ -66,7 +66,7 @@ test.describe('ledger history', () => {
     await expect(page.getByText('Perubahan disimpan.')).toBeVisible();
     await expect(page.getByLabel('Total', { exact: true })).toHaveText('Rp12.000');
     // E2E-04 overview part: the dashboard shows the edited amount (MT-RP-08).
-    await page.getByRole('banner').getByRole('link', { name: 'Ringkasan', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Ringkasan', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Transaksi terakhir' }).getByRole('link', { name: /Teh/ })).toContainText('Rp12.000');
     // E2E-04 reports part: the monthly report of that month counts the new amount (MT-RP-20).
     const reportURL = `/h/${householdId}/reports/monthly/${jakartaDate(-1).slice(0, 7)}`;
@@ -99,7 +99,7 @@ test.describe('ledger history', () => {
     await page.goto(`/h/${householdId}/transactions/${id}`);
     await expect(page.getByRole('heading', { name: 'Transaksi tidak ditemukan' })).toBeVisible();
     // E2E-04 overview part: a deleted transaction counts nowhere (SRS-RPT-006, MT-RP-08).
-    await page.getByRole('banner').getByRole('link', { name: 'Ringkasan', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Ringkasan', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Belum ada transaksi' })).toBeVisible();
     await expect(page.getByRole('region', { name: /^Laju pengeluaran/ }).getByLabel('Terpakai bulan ini')).toHaveText('Rp0');
     await page.goto(reportURL);

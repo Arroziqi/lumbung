@@ -1,7 +1,7 @@
 import { expect, newDevice, test } from './support/test';
 import { createHousehold, expectOverview, renameHousehold } from './support/household';
 import { expectDefaultCategories, jakartaDate, openCategories, seedTransactions } from './support/ledger';
-import { expectOnboarding, expectOnLogin, formReady, login, newUser, openForm, register } from './support/identity';
+import { expectOnLogin, expectOnboarding, formReady, login, logout, newUser, openForm, register } from './support/identity';
 import { latestEmailTo, resetLinkFrom } from './support/mailpit';
 
 // Identity journeys of the E2E smoke run (testing strategy §6, §8; ADR-0020).
@@ -25,7 +25,7 @@ test.describe('identity', () => {
     await expect(page.getByRole('banner').getByText(`${user.fullName} · Pemilik`)).toBeVisible(); // SRS-HH-002
     await openCategories(page); // MT-LG-01, AC-003-2: default categories visible
     await expectDefaultCategories(page);
-    await page.getByRole('banner').getByRole('link', { name: 'Ringkasan', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Ringkasan', exact: true }).click();
     await expect(page).toHaveURL(`/h/${householdId}/overview`);
 
     await page.reload(); // MT-ID-10, AC-002-3: the refresh cookie restores the session
@@ -42,7 +42,7 @@ test.describe('identity', () => {
     await expect(page.getByText(`${user.fullName} (kamu)`)).toBeVisible();
     await expect(page.getByRole('button', { name: /Keluarkan/ })).toHaveCount(0); // owners do not manage themselves here
 
-    await page.getByRole('button', { name: 'Keluar', exact: true }).click(); // MT-ID-12, AC-002-4
+    await logout(page); // MT-ID-12, AC-002-4: Pengaturan → Keluar (M6)
     await expectOnLogin(page);
     await page.goto('/');
     await expectOnLogin(page);
@@ -124,9 +124,9 @@ test.describe('identity', () => {
     await page.getByRole('link', { name: 'Anggota & undangan' }).click();
     await expect(page.getByText('Ani Putri (kamu)')).toBeVisible();
 
+    await expect(page.getByRole('main').getByRole('button', { name: 'Keluar', exact: true })).toHaveCount(0); // M6: not on Profil
     await page.getByRole('link', { name: '← Pengaturan' }).click();
-    await page.getByRole('link', { name: 'Profil', exact: true }).click();
-    await page.getByRole('main').getByRole('button', { name: 'Keluar', exact: true }).click(); // US-002 logout from Profil
+    await page.getByRole('main').getByRole('button', { name: 'Keluar', exact: true }).click(); // US-002, M6: bottom of Pengaturan
     await expectOnLogin(page);
   });
 
@@ -141,7 +141,9 @@ test.describe('identity', () => {
     const banner = page.getByRole('banner');
     const main = page.getByRole('main');
     await expect(main.locator('[data-avatar="initials"]')).toHaveText('AL'); // AC-023-1
-    await expect(main.getByRole('button', { name: 'Tambah foto' })).toBeVisible();
+    const editPhoto = main.getByRole('button', { name: 'Ubah foto profil' }); // M6: the avatar is the control
+    await expect(editPhoto).toBeVisible();
+    await expect(main.getByRole('button', { name: /foto/ })).toHaveCount(1); // no separate Tambah/Ganti/Hapus buttons
 
     // Picks a file in the hidden input; images are drawn in the page (no fixtures in the repo).
     const pick = (kind: 'landscape' | 'gif' | 'big') =>
@@ -182,7 +184,10 @@ test.describe('identity', () => {
     await expect(page.getByText('Foto profil disimpan.')).toBeVisible();
     await expect(main.locator('img[data-avatar="photo"]')).toBeVisible();
     await expect(banner.locator('img[data-avatar="photo"]')).toBeVisible();
-    await expect(main.getByRole('button', { name: 'Ganti foto' })).toBeVisible();
+    await editPhoto.click(); // with a photo the avatar opens a menu
+    await expect(page.getByRole('menuitem', { name: 'Ganti foto' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Hapus foto' })).toBeVisible();
+    await page.keyboard.press('Escape');
     const size = await main.locator('img[data-avatar="photo"]').evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]);
     expect(size).toEqual([256, 256]); // cropped square and resized
 
@@ -190,12 +195,19 @@ test.describe('identity', () => {
     await expect(main.locator('img[data-avatar="photo"]')).toBeVisible();
     await page.goto(`/h/${householdId}/transactions/${txId}`);
     await expect(main.locator('img[data-avatar="photo"]')).toBeVisible(); // "Dicatat oleh"
+    // In-app navigation with the photo already cached shows a decoded image (M6 audit).
+    await page.getByRole('link', { name: '← Transaksi' }).click();
+    await page.getByRole('link', { name: /Beras/ }).click();
+    const decoded = main.locator('img[data-avatar="photo"]');
+    await expect(decoded).toBeVisible();
+    expect(await decoded.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(256);
 
     await page.goto(`/h/${householdId}/settings/profile`); // AC-023-4
-    await main.getByRole('button', { name: 'Hapus foto' }).click();
+    await editPhoto.click();
+    await page.getByRole('menuitem', { name: 'Hapus foto' }).click();
     await expect(page.getByText('Foto profil dihapus.')).toBeVisible();
     await expect(banner.locator('[data-avatar="initials"]')).toHaveText('AL');
-    await expect(main.getByRole('button', { name: 'Tambah foto' })).toBeVisible();
+    await expect(editPhoto).toBeVisible(); // without a photo a click opens the file picker directly
     await page.goto(`/h/${householdId}/settings/members`);
     await expect(main.locator('[data-avatar="initials"]')).toBeVisible();
     await expect(main.locator('img[data-avatar="photo"]')).toHaveCount(0);

@@ -2,9 +2,9 @@
 id: DESIGN-SYSTEM
 title: Lumbung Design System
 status: Accepted
-version: 1.1.0
+version: 1.2.0
 owner: Product Designer
-last_updated: 2026-11-29
+last_updated: 2026-12-01
 related: [UX-SPEC, ADR-0014]
 ---
 
@@ -154,7 +154,7 @@ All form controls share one base (`component.control`), so they look and behave 
 | Control | Notes |
 | ------- | ----- |
 | `.input` | Text, number, email, search, date |
-| `.select` | Native `<select>` with a custom chevron; same states as `.input` |
+| Select (molecule) | M6. The trigger uses the control base with a chevron icon. Its list is a popover: `surface`, `border`, `shadow-2`, radius md, options at least 44 px high. The highlighted option is `primary-soft` / `primary-text`; the chosen option is semibold with a check icon. Built on Radix Select (ADR-0010), which handles keyboard and screen readers. Inside a modal dialog the list opens within the dialog. The browser's native `<select>` menu is not used in the app. Web: `shared/ui/select.tsx`. |
 | Date | `.input[type=date]`, using the native calendar; `max` = today for expense dates |
 | `.textarea` | Same tokens, taller |
 | Field (molecule) | Label (`label`) → control → help (`caption`, muted) or error (`caption`, danger). The gap is 8 px. Fields in a form are 16 px apart. |
@@ -170,6 +170,7 @@ CSS file per layer: `base.css` → `atoms.css` → `molecules.css` → `organism
 | ---- | ----- | ----------------- | ---------- |
 | Button | `.btn` | `-primary`, `-secondary`, `-ghost`, `-ghost-danger`, `-danger`, `-sm`, `-block`, `:disabled` | `button-*`, `type-label-*` |
 | Icon button | `.icon-btn` | hover | `layout-touch-target` |
+| Icon | `Icon` (web `shared/ui/icon.tsx`) | `sm` 16, `md` 20, `lg` 24; stroke 1.8, `currentColor`, decorative (`aria-hidden`) | `icon-*`; geometry from `design/prototype/js/icons.js` |
 | Link | `.link` | hover underline | `color-primary-text` |
 | Input / Select / Textarea | `.input`, `.select`, `.textarea` | hover, focus, invalid, disabled | `control-*` |
 | Label · Help · Error | `.label`, `.help`, `.error-text` | — | `type-label`, `type-caption` |
@@ -211,16 +212,22 @@ CSS file per layer: `base.css` → `atoms.css` → `molecules.css` → `organism
 | Charts (weekly bars + target tick; pace line + reference) | S-05, S-11 |
 | Entry sheet (`.sheet.sheet-form`, sticky `.sheet-foot`) | S-06 |
 | Confirm sheet · Budget sheet · Category sheet | S-09, S-10, S-14 |
-| Top bar (logo or back, title + subtitle, avatar) | All app pages |
-| Sidebar (brand, household chip, + Catat, nav, profile) · Bottom nav (+ FAB) | App shell |
+| Top bar: below 768 px it holds mark, household, avatar; from 768 px it adds the navigation and "+ Catat" (M6) | All app pages |
+| Bottom nav (five icon + label items, `nav-bottom-height`, current item `primary-text` semibold) · Floating "+ Catat" (`nav-fab-size`, bottom right above the bar, `shadow-2`) | App shell below 768 px (M6) |
+| Settings list (icon, label, chevron) + separate danger "Keluar" button with the logout icon | Pengaturan (M6) |
 | Toast (with Batalkan) | Global |
 | Auth card | S-01–S-04, S-17, S-18 |
-| Profile header (avatar-lg + name + photo actions) | S-16 |
+| Profile header: avatar-lg is the photo control (camera overlay on hover/focus, camera badge, menu Ganti foto / Hapus foto) + name | S-16 (M6) |
 
 ### 5.4 Templates
 
-- **App shell:** sidebar from 1024 px up, or top bar + bottom nav below. Uses container
-  queries on the app frame.
+- **App shell:**
+  - Prototype: sidebar from 1024 px up, or top bar + bottom nav below. It uses
+    container queries on the app frame.
+  - Web app (M6): below 768 px a top bar, the bottom nav and the floating "+ Catat";
+    from 768 px a header with the navigation.
+  - Content leaves room at the bottom for the bar and the button.
+  - Toasts sit above the bar and the floating button.
 - **Auth layout:** centered card.
 - **Overlay:** bottom sheet below 1024 px, dialog at 1024 px and above.
 
@@ -243,5 +250,6 @@ CSS file per layer: `base.css` → `atoms.css` → `molecules.css` → `organism
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.2.0 | 2026-12-01 | MVP 1.1 (M6): Select molecule replaces the native select; Icon atom in the web app; bottom nav + floating "+ Catat" below 768 px; settings list with a separate danger logout; avatar as the photo control on S-16. |
 | 1.1.0 | 2026-11-29 | Mobile-first type scale (smaller, softer weights, no uppercase), `micro` style, button font tokens. |
 | 1.0.0 | 2026-11-27 | First version: three-tier tokens, build script, atomic CSS layers, form control base, component inventory, style-guide page. |

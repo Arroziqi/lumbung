@@ -2,7 +2,7 @@
 id: TECH-RADAR
 title: Technology Radar
 status: Accepted
-version: 1.5.0
+version: 1.6.0
 owner: Tech Lead
 last_updated: 2026-12-01
 ---
@@ -53,7 +53,7 @@ don't use yet) · **Hold** (do not use).
 | Next.js App Router (16.x at foundation) | Adopt | Web framework | ADR-0010 |
 | TypeScript 5.x (strict) | Adopt | Language. TypeScript 7 is on hold until typescript-eslint and openapi-typescript support it | ADR-0010 |
 | Tailwind CSS 4 | Adopt | Styling; theme generated from `tokens.json` (`@theme`, semantic tokens only) | ADR-0010, ADR-0014 |
-| shadcn/ui (Radix primitives) | Adopt | Accessible components | ADR-0010 |
+| shadcn/ui (Radix primitives) | Adopt | Accessible components. In use: `@radix-ui/react-select` (Select molecule) and `@radix-ui/react-dropdown-menu` (photo menu on S-16). Add a primitive only as its own package, not the `radix-ui` bundle (M6) | ADR-0010 |
 | TanStack Query | Adopt | Server state | ADR-0010 |
 | React Hook Form + Zod | Adopt | Forms + validation | ADR-0010 |
 | `openapi-typescript` + `openapi-fetch` | Adopt | Generated API types + client | ADR-0008 |

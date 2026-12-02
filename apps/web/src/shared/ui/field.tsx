@@ -1,14 +1,8 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import type { InputHTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 
-// Form control atoms (design system §5.1, component.control tokens).
-const control =
-  'min-h-[var(--lb-control-height)] w-full rounded-[var(--lb-control-radius)] border-[length:var(--lb-control-border-width)] border-[var(--lb-control-border-color)] bg-[var(--lb-control-bg)] px-[var(--lb-control-padding-x)] text-[length:var(--lb-control-font-size)] text-text hover:border-[var(--lb-control-border-color-hover)] focus:border-[var(--lb-control-border-color-focus)] focus:outline-none aria-[invalid=true]:border-[var(--lb-control-border-color-invalid)] disabled:cursor-not-allowed disabled:bg-[var(--lb-control-bg-disabled)]';
-
-/** Native select with the control look (prototype `.select`). */
-export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cn(control, className)} {...props} />;
-}
+// Form control atoms (design system §5.1, component.control tokens). Choices use the
+// Select molecule in ./select.tsx (not the browser's native menu, M6).
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return (

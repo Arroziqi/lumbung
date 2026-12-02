@@ -3,11 +3,12 @@
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type FormEvent } from 'react';
-import { useForm, type Path } from 'react-hook-form';
+import { Controller, useForm, type Path } from 'react-hook-form';
 import { ApiError } from '@/shared/api/problem';
 import { AuthCard } from '@/shared/ui/auth-card';
 import { Button } from '@/shared/ui/button';
-import { Field, Input, Select } from '@/shared/ui/field';
+import { Field, Input } from '@/shared/ui/field';
+import { Select } from '@/shared/ui/select';
 import { Notice } from '@/shared/ui/notice';
 import { useCreateHousehold, useMyHouseholds } from '../api/households';
 import { savePendingInvite, tokenFromLink } from '../lib/pending-invite';
@@ -35,7 +36,7 @@ export function Onboarding({ fullName }: { fullName: string }) {
     savePendingInvite(token);
     router.push('/invite');
   };
-  const { register, handleSubmit, setError, formState } = useForm<CreateHouseholdInput>({
+  const { register, control, handleSubmit, setError, formState } = useForm<CreateHouseholdInput>({
     defaultValues: { name: '', timezone: DEFAULT_TIMEZONE },
   });
 
@@ -84,9 +85,18 @@ export function Onboarding({ fullName }: { fullName: string }) {
         </Field>
         <Field id="timezone" label={t('fields.timezone')} error={fieldMessage('timezone', errors.timezone?.message)}>
           {(aria) => (
-            <Select {...aria} {...register('timezone')}>
-              {TIMEZONES.map((tz) => <option key={tz} value={tz}>{t(`timezones.${tz.replace('/', '_')}`)}</option>)}
-            </Select>
+            <Controller
+              control={control}
+              name="timezone"
+              render={({ field }) => (
+                <Select
+                  {...aria}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  options={TIMEZONES.map((tz) => ({ value: tz, label: t(`timezones.${tz.replace('/', '_')}`) }))}
+                />
+              )}
+            />
           )}
         </Field>
         <Button type="submit" disabled={formState.isSubmitting}>

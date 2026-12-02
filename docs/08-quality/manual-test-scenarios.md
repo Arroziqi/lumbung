@@ -2,7 +2,7 @@
 id: MANUAL-TESTS
 title: Manual Test Scenarios
 status: Living
-version: 1.6.0
+version: 1.7.0
 owner: Product Owner
 last_updated: 2026-12-01
 related: [TEST-STRATEGY, US-MVP1]
@@ -313,6 +313,19 @@ on a Monday to see last week close and this week's new target.
 | MT-RP-18 | *Per minggu* of a month. | One row per week of the month (a 1-day week reads "1 Nov"); *Target* or "Tidak dilacak"; *Realisasi* ("—" for weeks not started); status badge; "Di atas target" under an over-target actual. |
 | MT-RP-19 | Needs a past month whose budget was set while it ran (e.g. October, opened in November). Note its weekly targets, then edit an October expense's amount in November; reopen the October report. | Targets are the ones frozen in October (AC-021-1); after the edit *Pengeluaran* and that week's *Realisasi* change, the targets do not (AC-021-2, BR-011). |
 | MT-RP-20 | A month without a budget; a future month. | "Belum diatur" instead of the remaining budget; all weeks "Tidak dilacak"; a future month shows Rp0 and "Akan datang". |
+
+## 6. UI refinements — M6 (MVP 1.1)
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-UI-01 | Phone width (≤ 390 px): open Ringkasan, scroll. | Top bar shows mark, household, avatar and stays on top. A bottom bar shows five items with icons and labels; the current page is highlighted. The round "+" button sits bottom right above the bar. |
+| MT-UI-02 | Phone width: tap "+", record Teh 10k, then tap Batalkan in the toast. | The sheet opens. After saving, the toast appears above the bar and the "+" button, and Batalkan works. |
+| MT-UI-03 | Desktop width (≥ 768 px). | Navigation and "+ Catat" are in the header. No bottom bar and no floating button. |
+| MT-UI-04 | Open Kategori in the entry sheet, Periode and Kategori on Transaksi, and Zona waktu on Rumah tangga. Use the mouse, then the keyboard (Enter, arrows, Escape). | A styled list opens under the field with a check on the chosen option. The keyboard works. In the sheet, the list is not hidden behind the sheet. |
+| MT-UI-05 | Pengaturan. | Profil, Anggota & undangan, Kategori and Rumah tangga are listed with icons. Below them is a separate red "Keluar" button with an icon, and it logs out. The header and Profil have no Keluar. |
+| MT-UI-06 | Profil without a photo: hover the avatar, then click it. | A camera overlay shows on hover. The click opens the file picker, and the chosen photo is saved. |
+| MT-UI-07 | Profil with a photo: click the avatar. | A menu with Ganti foto and Hapus foto. Both work. |
+| MT-UI-08 | With a photo: open Transaksi, open a transaction, go back, open it again; also Anggota & undangan and the header. Repeat in `pnpm dev`. | The photo shows everywhere, never a broken image. |
 
 ### Run log
 
