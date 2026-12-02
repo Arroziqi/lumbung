@@ -15,12 +15,14 @@
     ['S-10 Anggaran', '#/budgets/2026-11'], ['S-11 Laporan mingguan', '#/reports/weekly'], ['S-12 Laporan bulanan', '#/reports/monthly/2026-11'],
     ['S-13 Anggota & undangan', '#/settings/members'], ['S-14 Kategori', '#/settings/categories'], ['S-15 Rumah tangga', '#/settings/household'],
     ['DS Design system', '#/design-system'], ['S-16 Profil', '#/settings/profile'], ['S-17 Lupa kata sandi', '#/forgot-password'], ['S-18 Atur ulang kata sandi', '#/reset-password'],
+    ['S-06 Tulis atau tempel (MVP 2)', '#/overview?text'], ['S-19 Impor (MVP 2)', '#/transactions/import'], ['S-20 Bot Telegram (MVP 2)', '#/bot'],
   ];
   function route() {
     const h = location.hash || '#/overview';
     const [path, query] = h.slice(1).split('?');
     const seg = path.split('/').filter(Boolean);
     if (query === 'quick' && !st.sheet) openQuick();
+    if (query === 'text' && !st.sheet) { openQuick(); st.sheet.mode = 'text'; }
     switch (seg[0]) {
       case 'login': return S.login();
       case 'register': return S.register();
@@ -29,7 +31,9 @@
       case 'invite': return S.invite();
       case 'onboarding': return S.onboarding();
       case 'design-system': return S.designSystem();
+      case 'bot': return S.bot();
       case 'transactions':
+        if (seg[1] === 'import') return S.importPage();
         if (seg[1] === 'new') { history.replaceState(null, '', '#/transactions'); openQuick(); return S.transactions(); } // S-07 withdrawn: entry lives in the sheet
         if (seg[1]) return S.detail(seg[1]);
         return S.transactions();
@@ -110,7 +114,7 @@
   /** S-06: one sheet for quick and detailed entry (details and extra items optional). */
   function openQuick(prefill) {
     st.sheet = Object.assign({ kind: 'entry', editingId: null, date: P.today(), category: lastCategory, description: '', notes: '',
-      showMore: false, err: false, formErr: null, items: [newItem()] }, prefill || {});
+      showMore: false, err: false, formErr: null, items: [newItem()], mode: prefill ? 'form' : (st.entryMode || 'form'), text: '', issues: [], warnings: [], draft: false }, prefill || {});
   }
   function buildItems(items) {
     return items.map((it, i) => {
@@ -134,7 +138,7 @@
     if (a === 'close-sheet-bg') { if (e.target === el) { st.sheet = null; rerender(); } return; }
     switch (a) {
       case 'quick': e.preventDefault(); openQuick(); rerender(); break;
-      case 'close-sheet': st.sheet = null; if (location.hash.includes('?quick')) history.replaceState(null, '', location.hash.split('?')[0]); rerender(); break;
+      case 'close-sheet': st.sheet = null; if (/\?(quick|text)/.test(location.hash)) history.replaceState(null, '', location.hash.split('?')[0]); rerender(); break;
       case 'add-item': st.sheet.items.push(newItem()); rerender(); setTimeout(() => frame.querySelector(`#e-n-${st.sheet.items.length - 1}`)?.focus()); break;
       case 'rm-item': st.sheet.items.splice(Number(el.dataset.i), 1); rerender(); break;
       case 'basis': st.sheet.items[Number(el.dataset.i)].basis = el.dataset.v; rerender(); break;
@@ -258,7 +262,7 @@
       const items = buildItems(filled.map((it) => ({ ...it, qty: it.qty || '1', unit: it.unit || 'pcs' })));
       const data = { date: sh.date, categoryId: sh.category, description: sh.description.trim() || null, notes: sh.notes.trim() || null, items, total: items.reduce((x, it) => x + it.subtotal, 0) };
       lastCategory = sh.category; st.sheet = null;
-      if (location.hash.includes('?quick')) history.replaceState(null, '', location.hash.split('?')[0]);
+      if (/\?(quick|text)/.test(location.hash)) history.replaceState(null, '', location.hash.split('?')[0]);
       if (sh.editingId) {
         const old = st.data.transactions.find((x) => x.id === sh.editingId);
         P.mutate(() => Object.assign(old, data, { version: old.version + 1 }), { dates: [old.date, data.date] });
@@ -315,6 +319,7 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.sheet) { st.sheet = null; rerender(); } });
 
   window.addEventListener('hashchange', () => render());
+  window.addEventListener('p:render', () => rerender()); // MVP 2 scripts (app-mvp2.js)
   frame.addEventListener('click', (e) => { const j = e.target.closest('[data-jump]'); if (j) { e.preventDefault(); frame.querySelector('#' + j.dataset.jump)?.scrollIntoView({ behavior: 'smooth' }); } });
   fetch('../tokens/tokens.json').then((r) => r.json()).then((t) => { P.tokens = t; if (location.hash.startsWith('#/design-system')) render(); }).catch(() => {});
   render();

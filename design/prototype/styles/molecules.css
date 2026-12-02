@@ -104,3 +104,23 @@ a.list-row, button.list-row { cursor: pointer; }
 .month-head:first-child { margin-top: 0; border-radius: var(--card-radius) var(--card-radius) 0 0; }
 .invite-row { align-items: flex-end; }
 .invite-logo { justify-content: center; }
+
+/* ── MVP 2 ── */
+/* Mode switch: segmented control spanning the sheet width (UX spec MVP 2 §3.1) */
+.seg-block { display: flex; width: 100%; }
+.seg-block button { flex: 1; min-height: var(--layout-touch-target); }
+/* IssueNote: icon + text under a field, with fix pills (BR-021) */
+.issue-note { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--color-warning-soft); color: var(--color-warning-text); font-size: var(--type-body-sm-size); }
+.issue-note svg { flex: none; margin-top: 2px; }
+.issue-inline { display: flex; gap: var(--space-1); align-items: center; color: var(--color-warning-text); font-size: var(--type-caption-size); }
+/* Code: inline examples and the Lumbung table sample */
+code, .code-block { font-family: var(--font-family-mono); font-size: var(--type-caption-size); }
+code { background: var(--color-surface-muted); padding: 0 var(--space-1); border-radius: var(--radius-xs); }
+.code-block { margin: 0; padding: var(--space-3); background: var(--color-surface-muted); border-radius: var(--radius-sm); overflow-x: auto; white-space: pre; }
+/* Stepper: numbered steps, current marked by text weight and an underline, not color only */
+.stepper { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--space-4); font-size: var(--type-body-sm-size); color: var(--color-text-muted); }
+.stepper li { display: flex; align-items: center; gap: var(--space-2); }
+.stepper .num { display: inline-grid; place-items: center; width: var(--size-24); height: var(--size-24); border-radius: var(--radius-full); border: var(--border-default) solid var(--color-border-strong); font-size: var(--type-caption-size); }
+.stepper li[aria-current="step"] { color: var(--color-text); font-weight: var(--font-weight-semibold); text-decoration: underline; text-underline-offset: 4px; }
+.stepper li[aria-current="step"] .num { background: var(--color-primary); color: var(--color-on-primary); border-color: var(--color-primary); }
+.stepper li.done .num { border-color: var(--color-primary); color: var(--color-primary-text); }

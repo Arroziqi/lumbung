@@ -2,7 +2,7 @@
 id: DESIGN-SYSTEM
 title: Lumbung Design System
 status: Accepted
-version: 1.2.1
+version: 1.3.0
 owner: Product Designer
 last_updated: 2026-12-02
 related: [UX-SPEC, ADR-0014]
@@ -201,6 +201,10 @@ CSS file per layer: `base.css` → `atoms.css` → `molecules.css` → `organism
 | Legend · Tooltip | `.legend`, `.tooltip` | chart helpers |
 | Bar row | `.hbar-row` | label + value + track |
 | Group headers | `.day-head`, `.month-head` | overline / tinted label with totals |
+| Mode switch (MVP 2) | `.seg.seg-block` | Segmented control at full width with 44 px buttons (Formulir · Tulis atau tempel) |
+| Issue note (MVP 2) | `.issue-note` | Alert icon + text in warning tone + fix pills (`.pills` of `.pill`); `.issue-inline` for compact rows |
+| Stepper (MVP 2) | `.stepper` | Numbered steps; the current one is bold and underlined with a filled number, not color only |
+| Code (MVP 2) | `code`, `.code-block` | `font-family-mono` on `surface-muted` |
 
 ### 5.3 Organisms
 
@@ -218,6 +222,9 @@ CSS file per layer: `base.css` → `atoms.css` → `molecules.css` → `organism
 | Toast (with Batalkan) | Global |
 | Auth card | S-01–S-04, S-17, S-18 |
 | Profile header: avatar-lg is the photo control (camera overlay on hover/focus, camera badge, menu Ganti foto / Hapus foto) + name | S-16 (M6) |
+| Telegram card (`.tg-code`, `.qr-placeholder` until the QR library is chosen) | S-16 (MVP 2) |
+| Import group card (`.import-group`, skipped rows struck through) · sticky action bar (`.sticky-foot`) | S-19 (MVP 2) |
+| Chat preview (`.chat-log`, `.bubble-me`, `.bubble-bot`, `.bubble-actions`) — prototype only, reviews bot copy | S-20 (MVP 2) |
 
 ### 5.4 Templates
 
@@ -250,6 +257,7 @@ CSS file per layer: `base.css` → `atoms.css` → `molecules.css` → `organism
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.3.0 | 2026-12-02 | MVP 2 draft components: mode switch, issue note, stepper, code, Telegram card, import group card, chat preview; core token `font.family.mono` (tokens 2.2.0). |
 | 1.2.1 | 2026-12-02 | App shell breakpoint moved from 768 to 1024 px: tablets get the bottom nav and floating "+ Catat". |
 | 1.2.0 | 2026-12-01 | MVP 1.1 (M6): Select molecule replaces the native select; Icon atom in the web app; bottom nav + floating "+ Catat" below 768 px; settings list with a separate danger logout; avatar as the photo control on S-16. |
 | 1.1.0 | 2026-11-29 | Mobile-first type scale (smaller, softer weights, no uppercase), `micro` style, button font tokens. |

@@ -75,6 +75,7 @@ If your tool does not load skills automatically, open the `SKILL.md` file and fo
 | budgeting | monthly budgets, revisions, weekly allocations | `…/modules/budgeting` | `features/budgeting` | `budgeting` |
 | reporting | dashboard, weekly/monthly reports (read-only) | `…/modules/reporting` | `features/reporting` | none |
 | notification | outgoing email | `…/modules/notification` | none | none |
+| capture | entry parser, drafts, import, Telegram links and chat (MVP 2, ADR-0025) | `…/modules/capture` | `features/capture` | `capture` |
 
 Never reach into another module's `internal/` folder or tables. Use its public contract.
 

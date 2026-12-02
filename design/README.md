@@ -8,8 +8,10 @@ Owner on 2026-11-29 (end of Phase 1). Changes go through the `ui-design` skill.
 | `tokens/tokens.json` | Design tokens in three tiers: **core** (raw values) → **semantic** (roles; light/dark themes; text styles, layout, border, motion) → **component** (control, button, pill, badge, card, avatar, table, sheet, nav, chart, progress). Contrast ratios are recorded on the tokens. See `docs/07-design/design-system.md`. |
 | `tokens/build.mjs` | Generates `prototype/styles/tokens.css` from `tokens.json` (no dependencies). Run it after every token change. |
 | `brand/` | Lumbung logo mark and horizontal logo (SVG). |
-| `prototype/` | Dependency-free clickable prototype of screens S-01..S-18. S-07 is withdrawn and merged into the S-06 entry form. The style guide is at `#/design-system`. |
+| `prototype/` | Dependency-free clickable prototype of screens S-01..S-18. S-07 is withdrawn and merged into the S-06 entry form. The style guide is at `#/design-system`. **MVP 2 draft** (UX spec MVP 2): S-06 **Tulis atau tempel**, S-16 Telegram card, S-19 Impor, S-20 bot chat preview. |
 | `prototype/styles/` | Atomic CSS layers: `tokens.css` (generated) → `base.css` (reset, text styles, utilities) → `atoms.css` → `molecules.css` → `organisms.css` → `templates.css`. `review.css` is prototype chrome only. |
+| `prototype/js/parser.js` | Prototype entry parser for MVP 2 (SRS MVP 2 BR-014..BR-022); passes parser vectors PV-001..PV-031. The real parser is Go (ADR-0025). |
+| `prototype/js/screens-mvp2.js`, `app-mvp2.js` | MVP 2 screens and interactions, hooked into `screens.js` / `app.js`. |
 | `prototype/js/lib.js` | Money/quantity parsing, BR-002 rounding, calendar, budget engine (same rules as `docs/04-domain/budget-engine.md`). |
 | `prototype/js/data.js` | Mock household "Keluarga Ani". "Today" is fixed at Wed 25 Nov 2026. Ani has a sample illustrated photo; Budi shows initials. |
 | `prototype/assets/avatars/` | Sample profile photo illustration. |
@@ -52,7 +54,7 @@ Overflow and error scan: open the prototype, paste this into the browser console
 expect `[]`.
 
 ```js
-const hs=['#/login','#/register','#/invite','#/onboarding','#/overview','#/overview?quick','#/transactions','#/budgets/2026-11','#/budgets/2026-12','#/reports/weekly','#/reports/monthly/2026-11','#/settings/members','#/settings/categories','#/settings/household','#/settings/profile','#/forgot-password','#/reset-password'];
+const hs=['#/login','#/register','#/invite','#/onboarding','#/overview','#/overview?quick','#/overview?text','#/transactions','#/transactions/import','#/bot','#/budgets/2026-11','#/budgets/2026-12','#/reports/weekly','#/reports/monthly/2026-11','#/settings/members','#/settings/categories','#/settings/household','#/settings/profile','#/forgot-password','#/reset-password'];
 const out=[];for(const vp of['mobile','desktop'])for(const s of['normal','empty','no-budget','error'])for(const h of hs){P.st.viewport=vp;P.st.state=s;P.st.sheet=null;location.hash=h;dispatchEvent(new HashChangeEvent('hashchange'));for(const el of document.querySelectorAll('#frame .content,#frame .auth,#frame .sheet'))if(el.scrollWidth>el.clientWidth+1)out.push([vp,s,h,el.className]);}
 console.log(out);
 ```

@@ -2,7 +2,7 @@
 id: SRS-MVP2
 title: Software Requirements Specification — MVP 2
 status: Draft
-version: 0.1.0
+version: 0.3.0
 owner: Tech Lead
 last_updated: 2026-12-02
 related: [PRD-MVP2, SRS-MVP1, GOV-OPEN-QUESTIONS]
@@ -48,8 +48,11 @@ Priority: Must / Should / Could. "Source" links to a PRD MVP 2 requirement or de
 Appendix B assume today = **2026-12-02 (Wednesday)**.
 
 ### 1.5 Module placement (indicative)
-Requirements are grouped by capability. The module split (working name `capture` for
-parsing, drafts, import and chat; a Telegram adapter) is decided by ADR. Whatever the
+Requirements are grouped by capability. Module split: [ADR-0025](../03-architecture/adr/0025-capture-module.md)
+(`capture` owns parsing, drafts, import, links and chat logic),
+[ADR-0026](../03-architecture/adr/0026-telegram-channel-adapter.md) (Telegram adapter),
+[ADR-0027](../03-architecture/adr/0027-in-process-job-runner.md) (jobs),
+[ADR-0028](../03-architecture/adr/0028-xlsx-reading.md) (XLSX), all Proposed. Whatever the
 split, `ledger` stays the only writer of transactions (constitution A2) and reporting
 stays the only source of report figures (P4).
 
@@ -71,7 +74,7 @@ stays the only source of report figures (P4).
 | SRS-CHN-008 | A message from an unlinked Telegram user MUST get the linking instructions and MUST NOT be parsed or stored beyond what SRS-CHT-010 needs. | Must | FR-12 |
 | SRS-CHN-009 | Each message MUST resolve the household per D2-10 at the time it is processed. A linked user with no household MUST get a reply pointing to the web app's onboarding. | Must | D2-10 |
 | SRS-CHN-010 | Profil MUST show whether a Telegram account is linked (Telegram display name or username, linked date) and offer unlink. | Must | FR-12 |
-| SRS-CHN-011 | The bot token MUST come only from configuration, MUST never be logged, and MUST NOT appear in any API response. Without a token the API MUST start with chat disabled and log one warning. | Must | NFR-14, NFR-16 |
+| SRS-CHN-011 | The bot token MUST come only from configuration, MUST never be logged, and MUST NOT appear in any API response. Without a token the API MUST start with chat disabled, log one warning, and the web MUST hide **Hubungkan Telegram**. | Must | NFR-14, NFR-16 |
 
 ### 2.2 Entry parser
 
@@ -252,7 +255,10 @@ For one item line with an amount:
    characters (SRS-TRX-004).
 
 ### BR-018 Date expressions
-One date per transaction. Words may stand alone on a line or inside an item line:
+One date per transaction. Words may stand alone on a line or inside an item line.
+"Today" here is the **reference date**: for chat, the date the message was sent
+(Telegram `date`, in the household timezone), so a message processed late after the API
+was off keeps its own day; for the web, the request date.
 
 | Expression | Date |
 | ---------- | ---- |
@@ -261,9 +267,10 @@ One date per transaction. Words may stand alone on a line or inside an item line
 | `kemarin lusa` | today − 2 |
 | a weekday name (`senin` … `minggu`) | the latest such day ≤ today |
 | `tgl 30`, `tanggal 30` | the latest date ≤ today with that day of month |
-| `30/11`, `30-11` | that day in the current year if ≤ today, else in the previous year |
+| `30/11`, `30-11` (not followed by a unit, see below) | that day in the current year if ≤ today, else in the previous year |
 | `30/11/2026`, `30-11-26`, `2026-11-30`, `30 nov`, `30 november 2026` | as written |
 
+- `a/b` directly followed by a unit (`1/2 kg`) is a quantity (BR-015), never a date.
 - A date after today (including `besok`, `lusa`) is `future_date` (blocking, D-11).
 - A date before 2000-01-01 is `out_of_range` (blocking, SRS-TRX-003).
 - Two different dates in one transaction are `ambiguous_date` (blocking); in tables, a
@@ -300,8 +307,10 @@ remaining lines and to free text.
   total of the nearest item above it (that item becomes `total` basis) and a note records
   it (D2-08). A discount larger than that item's line total, or with no item above, is
   `ambiguous_discount` (blocking).
-- The first line, if it has no amount and is not a date, MAY be a store name: it becomes
-  the transaction description when no other description is given.
+- The first line, if it has no amount and is not a date, is a store name when at least
+  one later line is an item with an amount: it becomes the transaction description when
+  no other description is given. Otherwise it is an item without an amount
+  (`missing_amount`, PV-030).
 
 ### BR-021 Issues
 Every issue has a code, a severity, the item (or row) and field it concerns, and a
@@ -497,17 +506,17 @@ Summary — normative sources: PRD MVP 2 §5 (NFR-10..NFR-16), constitution §6,
 
 | PRD | SRS | Business rules | Stories |
 | --- | --- | -------------- | ------- |
-| FR-12 | SRS-CHN-001..011 | BR-028 | (user stories MVP 2) |
-| FR-13 | SRS-PRS-001..007, 009 | BR-014..BR-021 | |
-| FR-14 | SRS-PRS-003, SRS-WEB-004 | BR-022 | |
-| FR-15 | SRS-PRS-005, SRS-DRF-001..006 | BR-021 | |
-| FR-16 | SRS-CHT-001..004, 008..014, SRS-TRX-015, 016 | BR-023, BR-024 | |
-| FR-17 | SRS-CHT-005, 006 | BR-025 | |
-| FR-18 | SRS-PRS-008, SRS-WEB-001..003 | BR-021 | |
-| FR-19 | SRS-IMP-001..011, SRS-TRX-017 | BR-022..BR-024 | |
-| FR-20 | SRS-CHT-007 | BR-026 | |
-| FR-21 | SRS-RCP-001..005 | BR-027 | |
-| FR-22 | SRS-PRS-009, 010 | BR-019 | |
+| FR-12 | SRS-CHN-001..011 | BR-028 | US-024, US-025 |
+| FR-13 | SRS-PRS-001..007, 009 | BR-014..BR-021 | US-026, US-028 |
+| FR-14 | SRS-PRS-003, SRS-WEB-004 | BR-022 | US-027 |
+| FR-15 | SRS-PRS-005, SRS-DRF-001..006 | BR-021 | US-026, US-027, US-029 |
+| FR-16 | SRS-CHT-001..004, 008..014, SRS-TRX-015, 016 | BR-023, BR-024 | US-025, US-028, US-029 |
+| FR-17 | SRS-CHT-005, 006 | BR-025 | US-030, US-031 |
+| FR-18 | SRS-PRS-008, SRS-WEB-001..003 | BR-021 | US-026 |
+| FR-19 | SRS-IMP-001..011, SRS-TRX-017 | BR-022..BR-024 | US-032, US-033, US-034 |
+| FR-20 | SRS-CHT-007 | BR-026 | US-035 |
+| FR-21 | SRS-RCP-001..005 | BR-027 | US-036 |
+| FR-22 | SRS-PRS-009, 010 | BR-019 | US-026, US-028 |
 
 ## Appendix B. Parser vectors
 
@@ -548,6 +557,7 @@ Items are written `name, quantity unit, basis price → subtotal`.
 | PV-028 | Headerless `;` table: `Gula;1;kg;15000`⏎`Kopi;2;bungkus;5000` | 2 items read by guess; issue `columns_guessed` |
 | PV-029 | `teh 10k; 2 x` | issue `missing_name` on the second part |
 | PV-030 | `beli sabun`⏎`???` | issues `missing_amount` (line 1: a name without an amount) and `unparsed_line` (line 2: no letters and no amount) |
+| PV-031 | `sayur 12rb 30/11` | sayur, total 12000; 2026-11-30 (`30/11` is a date: no unit follows) |
 
 When a vector and a rule disagree during implementation, the rule and the vector are
 fixed here first, then the code.
@@ -558,4 +568,7 @@ fixed here first, then the code.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 0.3.0 | 2026-12-02 | Found while prototyping the parser: `a/b` + unit is a quantity, not a date (BR-018); store-name line only when a later line is an item (BR-020); PV-031 added. |
+| 0.2.1 | 2026-12-02 | §1.5 links ADR-0025..0028. |
+| 0.2.0 | 2026-12-02 | With user stories MVP 2: BR-018 reference date (chat uses the message's sent date), SRS-CHN-011 hides linking without a token, traceability stories filled. |
 | 0.1.0 | 2026-12-02 | First draft from PRD MVP 2 0.2.0: channel link, entry parser, drafts, chat, web text entry, import, weekly recap; BR-014..BR-028; parser vectors PV-001..PV-030; OQ-20 raised. |

@@ -268,22 +268,25 @@
     const err = P.st.sheet.err;
     const head = count > 1 ? `<div class="row between"><strong class="small">Item ${i + 1}</strong><button type="button" class="icon-btn" data-action="rm-item" data-i="${i}" aria-label="Hapus item ${i + 1}">${I('trash')}</button></div>` : '';
     return `<div class="${count > 1 ? 'item-card' : 'stack-md'}">${head}
-      <div class="field"><label for="e-n-${i}">Nama barang</label><input class="input" id="e-n-${i}" data-ei="${i}" data-k="name" value="${esc(it.name)}" placeholder="mis. Teh, Ayam" autocomplete="off" ${err && !it.name.trim() ? 'aria-invalid="true"' : ''}>
-        ${pills(nameSug, 'sug-name', i, 'Saran nama barang')}${err && !it.name.trim() ? '<span class="error-text">Isi nama barang.</span>' : ''}</div>
+      <div class="field"><label for="e-n-${i}">Nama barang</label><input class="input" id="e-n-${i}" data-ei="${i}" data-k="name" value="${esc(it.name)}" placeholder="mis. Teh, Ayam" autocomplete="off" ${(err && !it.name.trim()) || mv(i, 'name') ? 'aria-invalid="true"' : ''}>
+        ${P.mvp2 ? P.mvp2.issuesFor(P.st.sheet, i, 'name') : ''}${pills(nameSug, 'sug-name', i, 'Saran nama barang')}${err && !it.name.trim() ? '<span class="error-text">Isi nama barang.</span>' : ''}</div>
       <div class="field"><label for="e-p-${i}">${it.basis === 'unit' && it.open ? 'Harga per ' + esc(it.unit || 'satuan') : 'Harga'}</label>
-        <div class="input-prefix"><span>Rp</span><input class="input num" id="e-p-${i}" data-ei="${i}" data-k="price" inputmode="decimal" value="${esc(it.price)}" placeholder="10k, 24.000, 1,5jt" autocomplete="off" ${err && amount === null ? 'aria-invalid="true"' : ''}></div>
+        <div class="input-prefix"><span>Rp</span><input class="input num" id="e-p-${i}" data-ei="${i}" data-k="price" inputmode="decimal" value="${esc(it.price)}" placeholder="10k, 24.000, 1,5jt" autocomplete="off" ${(err && amount === null) || mv(i, 'price') ? 'aria-invalid="true"' : ''}></div>
+        ${P.mvp2 ? P.mvp2.issuesFor(P.st.sheet, i, 'price') : ''}
         ${pills(priceSug, 'sug-price', i, 'Saran harga')}
         <span class="help num" data-out="amt-${i}">${amount !== null ? '= ' + P.formatIDR(amount) + (line && line.subtotal !== amount ? ' · subtotal ' + P.formatIDR(line.subtotal) : '') : 'Boleh pakai k / rb / jt.'}</span>
         ${err && amount === null ? '<span class="error-text">Harga belum valid.</span>' : ''}</div>
       <details class="more" ${it.open ? 'open' : ''} data-action="toggle-item" data-i="${i}"><summary>Jumlah & satuan <span class="muted">(opsional)</span></summary>
         <div class="stack u-gap-3 u-mt-3"><div class="item-grid">
           <div class="field"><label for="e-q-${i}">Jumlah</label><input class="input num" id="e-q-${i}" data-ei="${i}" data-k="qty" inputmode="decimal" value="${esc(it.qty)}"></div>
-          <div class="field"><label for="e-u-${i}">Satuan</label><input class="input" id="e-u-${i}" data-ei="${i}" data-k="unit" value="${esc(it.unit)}" list="units"></div></div>
+          <div class="field"><label for="e-u-${i}">Satuan</label><input class="input" id="e-u-${i}" data-ei="${i}" data-k="unit" value="${esc(it.unit)}" list="units" ${mv(i, 'unit') ? 'aria-invalid="true"' : ''}></div></div>
+          ${P.mvp2 ? P.mvp2.issuesFor(P.st.sheet, i, 'unit') : ''}
           <div class="field"><span class="label">Harga di atas adalah</span><div class="seg" role="group">
             <button type="button" data-action="basis" data-i="${i}" data-v="total" aria-pressed="${it.basis === 'total'}">Total</button>
             <button type="button" data-action="basis" data-i="${i}" data-v="unit" aria-pressed="${it.basis === 'unit'}">Harga per satuan</button></div></div>
-        </div></details></div>`;
+        </div></details>${(it.notes || []).length ? `<span class="help">${it.notes.map(esc).join(' · ')}</span>` : ''}</div>`;
   }
+  const mv = (i, f) => (P.st.sheet.issues || []).some((x) => x.item === i && x.field === f);
   function entrySheet(sh) {
     const cats = P.st.data.categories.filter((c) => !c.archived || c.id === sh.category);
     const total = sh.items.reduce((a, it) => a + ((lineOf(it) || {}).subtotal || 0), 0);
@@ -291,11 +294,16 @@
     const rest = sh.items.slice(1).map((it, j) => entryItem(it, j + 1, sh.items.length)).join('');
     return `<div class="overlay" data-action="close-sheet-bg"><div class="sheet sheet-form" role="dialog" aria-modal="true" aria-labelledby="et" data-stop>
       <div class="grab"></div><div class="sheet-head"><h2 id="et">${sh.editingId ? 'Ubah transaksi' : 'Catat pengeluaran'}</h2><button class="icon-btn" data-action="close-sheet" aria-label="Tutup">${I('x')}</button></div>
-      <form class="form" data-action="entry-save" novalidate>
+      ${P.mvp2 ? P.mvp2.modeSwitch(sh) : ''}
+      ${sh.mode === 'text' ? P.mvp2.textPanel(sh) : `<form class="form" data-action="entry-save" novalidate>
+        ${P.mvp2 ? P.mvp2.draftBanner(sh) : ''}${sh.draft ? '<button type="button" class="link" data-action="show-raw">Lihat teks asli</button>' : ''}
+        ${P.mvp2 ? P.mvp2.sheetIssues(sh, ['line', 'columns', 'items']) : ''}
         ${first}
         <div class="item-grid">
-          <div class="field"><label for="e-cat">Kategori</label><select class="select" id="e-cat" data-sbind="category">${cats.map((c) => `<option value="${c.id}" ${c.id === sh.category ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
-          <div class="field"><label for="e-date">Tanggal</label><input class="input" type="date" id="e-date" data-sbind="date" max="${P.today()}" value="${sh.date}"></div></div>
+          <div class="field"><label for="e-cat">Kategori</label><select class="select" id="e-cat" data-sbind="category" ${(sh.issues || []).some((x) => x.field === 'category') ? 'aria-invalid="true"' : ''}>${cats.map((c) => `<option value="${c.id}" ${c.id === sh.category ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+            ${sh.categoryNote ? `<span class="help">${esc(sh.categoryNote)}</span>` : ''}</div>
+          <div class="field"><label for="e-date">Tanggal</label><input class="input" type="date" id="e-date" data-sbind="date" max="${P.today()}" value="${sh.date}" ${(sh.issues || []).some((x) => x.field === 'date') ? 'aria-invalid="true"' : ''}></div></div>
+        ${P.mvp2 ? P.mvp2.sheetIssues(sh, ['category', 'date']) : ''}
         ${rest}
         <button type="button" class="btn btn-ghost add-item" data-action="add-item">${I('plus')}Tambah item lain <span class="muted small">(seperti nota belanja)</span></button>
         <details class="more" ${sh.showMore ? 'open' : ''} data-action="toggle-more"><summary>Keterangan & catatan <span class="muted">(opsional)</span></summary>
@@ -304,7 +312,7 @@
         ${sh.formErr ? `<div class="notice notice-danger">${I('alert')}<span>${sh.formErr}</span></div>` : ''}
         <div class="sheet-foot"><div><div class="xs muted">Total${sh.items.length > 1 ? ' · ' + sh.items.length + ' item' : ''}</div><div class="num total" data-out="total">${P.formatIDR(total)}</div></div>
           <button class="btn btn-primary" type="submit">${sh.editingId ? 'Simpan perubahan' : 'Simpan'}</button></div>
-      </form></div></div>`;
+      </form>`}</div></div>`;
   }
 
   // ── S-08 Transaksi ──────────────────────────────────────────────────
@@ -343,7 +351,7 @@
     const body = filters + `<div class="card card-flush">${list.length ? `<div class="list">${groups}</div>` :
       P.txs().length ? empty('search', 'Tidak ada yang cocok', 'Coba kata kunci, periode, atau kategori lain.', `<button class="btn btn-secondary" data-action="clear-filters">Hapus filter</button>`)
         : empty('inbox', 'Belum ada transaksi', 'Catat pengeluaran pertama supaya ringkasan dan target mingguan bisa dihitung.', `<button class="btn btn-primary" data-action="quick">${I('plus')}Catat pengeluaran</button>`)}</div>`;
-    return shell('transactions', 'Transaksi', body, { sub: 'Riwayat pengeluaran rumah tangga' });
+    return shell('transactions', 'Transaksi', body, { sub: 'Riwayat pengeluaran rumah tangga', actions: `<a class="btn btn-secondary btn-sm" href="#/transactions/import">${I('inbox')}Impor</a>` });
   };
 
   // ── S-09 Detail transaksi ───────────────────────────────────────────
@@ -526,6 +534,7 @@
       <section class="card form"><div class="field"><label for="p-n">Nama</label><input class="input" id="p-n" value="${esc(u.name)}"></div>
       <div class="field"><label for="p-e">Email</label><input class="input" id="p-e" value="${u.email}" disabled><span class="help">Email belum bisa diubah di MVP 1.</span></div>
       <button class="btn btn-primary" data-action="toast" data-msg="Profil disimpan">Simpan</button></section>
+      ${P.mvp2 ? P.mvp2.telegramCard() : ''}
       <a class="btn btn-secondary btn-block" href="#/login">${I('logout')}Keluar</a>`, { back: '#/settings' });
   };
 
@@ -543,5 +552,6 @@
   }
 
   S.__avatar = avatar; S.__txRow = txRow; S.__empty = empty; // exposed for the design-system page
+  P.shell = shell; // used by screens-mvp2.js
   root.P = Object.assign(P, { screens: S, sheet, esc });
 })(window);

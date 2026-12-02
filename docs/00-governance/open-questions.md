@@ -2,7 +2,7 @@
 id: GOV-OPEN-QUESTIONS
 title: Open Questions
 status: Accepted
-version: 1.7.0
+version: 1.8.0
 owner: Product Owner
 last_updated: 2026-12-02
 ---
@@ -37,6 +37,7 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-18 | Weekly recap while the API is not running | Resolved 2026-12-02 | (a) Monday 07:00; if missed, once at the next start in that week |
 | OQ-19 | Save chat entries without confirmation | Resolved 2026-12-02 | (a) save at once when nothing is uncertain, with Batalkan; ask otherwise |
 | OQ-20 | Bare numbers below 1 000 in entry text (`teh 10`) | Open | — (MVP 2, blocks parser build) |
+| OQ-21 | Where the real-message corpus is kept | Resolved 2026-12-02 | (b) a cleaned copy in the private repository: store, place and personal names replaced; item names, quantities and prices kept |
 
 ---
 
@@ -307,3 +308,22 @@ resolved before the named phase. Resolved questions stay here as a record.
 - Recommendation: (b) if the real-message corpus shows the household drops `k` often,
   else (a). Decide once the corpus is collected (first step of MVP 2 delivery); until
   then the SRS keeps (a).
+
+### OQ-21 — Where the real-message corpus is kept
+- Raised: 2026-12-02 (delivery plan MVP 2, M7.0) · Blocking: M7.0 · Affects: parser
+  tests, CI, privacy (NFR-15)
+- Context: the parser's accuracy target (≥ 90%, PRD MVP 2 §6) is measured on real lines
+  from the household's notes and receipts. They show what the household buys, where and
+  for how much. The repository is private (`wawanyente-ai/lumbung`).
+- Options:
+  - (a) Commit the corpus in the private repository as test data (for example
+    `capture/internal/domain/parser/testdata/corpus.jsonl`); CI measures accuracy on
+    every change.
+  - (b) Commit a cleaned copy: store names, places and personal names replaced, prices
+    and item names kept.
+  - (c) Keep it outside the repository on the Product Owner's machine; the accuracy test
+    runs only locally when the file is present, and CI checks only the PV vectors.
+- Recommendation: (b). Item names, quantities and prices are what the parser needs;
+  store and personal names add risk without adding coverage. CI can then guard
+  accuracy on every change.
+- **Resolution (2026-12-02, Product Owner): (b).** Delivery plan MVP 2 M7.0, M7.1.

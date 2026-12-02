@@ -1,0 +1,122 @@
+---
+id: DELIVERY-PLAN-MVP2
+title: Delivery Plan — MVP 2
+status: Draft
+version: 0.1.1
+owner: Product Owner
+last_updated: 2026-12-02
+related: [PRD-MVP2, SRS-MVP2, US-MVP2, DELIVERY-PLAN, TEST-STRATEGY]
+---
+
+# Delivery Plan — MVP 2
+
+Same working rules as the [MVP 1 delivery plan](delivery-plan.md): phases are gated
+(AGENTS.md §8), no dates are committed, each milestone is split into reviewable PRs, and
+**every feature PR ships its tests including a Playwright E2E journey**; a full
+regression run closes each milestone. A milestone starts only when the Product Owner
+says so.
+
+Production deployment (OQ-09) and with it the MVP 1 release and pilot stay **on hold
+until the end** (Product Owner, 2026-12-02). Everything below runs with the API on the
+Product Owner's machine (PRD MVP 2 §3.4).
+
+## Phase 0 (MVP 2) — Planning documents
+
+| Document | Status |
+| -------- | ------ |
+| [PRD MVP 2](../01-product/prd-mvp2.md) | Draft 0.2.1 (decisions D2-01..D2-12 locked) |
+| [SRS MVP 2](../02-requirements/srs-mvp2.md) | Draft 0.3.0 |
+| [User stories MVP 2](../02-requirements/user-stories-mvp2.md) | Draft 0.1.0 |
+| ADR-0025..ADR-0028 | Accepted 2026-12-02 |
+| [UX spec MVP 2](../07-design/ux-specification-mvp2.md) + prototype | Draft 0.1.0 |
+| This plan | Draft 0.1.0 |
+
+**Exit:** PRD, SRS, stories, UX spec and this plan `Accepted` by the Product Owner
+(OQ-21 resolved 2026-12-02). OQ-20 is decided in M7.0 (it needs the corpus), and blocks only the
+parser PR.
+
+## Phase 3 (MVP 2) — Milestones
+
+Order rationale: the parser is the core of every input path and needs nothing external,
+so it comes first with the web text mode that shows it. Import reuses the parser's
+table rules and the ledger write contract. Telegram needs links, the update log, the
+reply outbox and the job runner, so it comes after the shared pieces exist. Questions
+and the recap only read existing reports and come last.
+
+| Milestone | Scope | Stories |
+| --------- | ----- | ------- |
+| M7 Parser and web text entry | corpus, `capture` module, parser, `parseEntry`, ledger write contract, S-06 text mode | US-026, US-027 |
+| M8 Import | XLSX/CSV reading, import API, S-19 | US-032..US-034 |
+| M9 Telegram: link and chat recording | links, Telegram adapter, update log, outbox, job runner, record/confirm/cancel/correct | US-024, US-025, US-028..US-031 |
+| M10 Assistant | questions, weekly recap, cleanup jobs | US-035, US-036 |
+| M11 Hardening | authorization, performance, accessibility, corpus accuracy, release criteria (SRS MVP 2 §8) | release criteria |
+
+### M7 — Parser and web text entry
+
+| PR | Work | Done when |
+| -- | ---- | --------- |
+| M7.0 | **Corpus.** Collect at least 200 real lines from the household's notes and receipts (OCR tables included), each with its intended result, as a cleaned copy in `capture/internal/domain/parser/testdata/corpus.jsonl` (OQ-21 (b): store, place and personal names replaced; item names, quantities and prices kept). Measure how often `k` is dropped → decide OQ-20. | Corpus file reviewed by the Product Owner; OQ-20 resolved |
+| M7.1 | `capture` module from the template (ADR-0025); pure parser package `capture/internal/domain/parser` implementing BR-014..BR-022 with table tests for PV-001..PV-031 and the corpus (accuracy printed by the test; gate ≥ 90%, PRD MVP 2 §6); prototype `parser.js` as a behavior reference only | `make check` green; PV 100%; corpus ≥ 90% |
+| M7.2 | Ledger write contract (`TransactionWriter`, `HistoryReader.Snapshot`), `source = telegram` allowed (migration, SRS-TRX-015..017); contract `parseEntry` (contract-first) | integration tests incl. authorization matrix rows; contract checks |
+| M7.3 | Web: S-06 mode switch, text panel, draft view with issue notes and fixes, Lumbung table help and prompt (UX spec MVP 2 §3.1) | Playwright **E2E-10** (US-026: text → draft → fix → save) and **E2E-11** (US-027: pasted receipt with discount and total mismatch); a11y scan includes the text mode and a draft with issues |
+
+### M8 — Import
+
+| PR | Work | Done when |
+| -- | ---- | --------- |
+| M8.1 | XLSX reader (ADR-0028) with fixtures from Excel, LibreOffice and Google Sheets, bad-file cases and a fuzz test; CSV reading (SRS-IMP-003) | reader tests green; fuzz runs in CI for a bounded time |
+| M8.2 | Import API: start (upload/paste), mapping, preview (BR-022, BR-023), row fixes, skip, merge/split, confirm via `RecordMany` (one DB transaction), content hash and duplicate warning, idempotency key, upload expiry | integration tests incl. 1 000-row preview ≤ 2 s (SRS-IMP-010) and the all-or-nothing confirm |
+| M8.3 | Web: S-19 three steps; **Impor** on Transaksi | Playwright **E2E-12** (US-032..US-034: CSV + pasted range, fix and skip rows, merge, save, re-import warning) |
+
+### M9 — Telegram: link and chat recording
+
+| PR | Work | Done when |
+| -- | ---- | --------- |
+| M9.1 | Job runner `platform/jobs` (ADR-0027) with test-clock tests | runner tests green |
+| M9.2 | Channel links: link codes, `/start` handling, unlink, link status API; S-16 Telegram card (QR library chosen here: tech-radar row) | Playwright **E2E-13** (US-024: create code, link through the fake Bot API, unlink) |
+| M9.3 | Telegram adapter (ADR-0026): Bot API client, long poller with advisory lock, update log, offset after commit; fake Bot API server for tests and E2E (a test-only process or in-API fake behind `APP_ENV=test`; decided here, ADR-0020 amended if the E2E workflow changes) | adapter tests against the fake; restart and redelivery tests (SRS-CHT-009) |
+| M9.4 | Chat recording: classification, record at once / confirm drafts, Batalkan, `batal`, corrections (BR-025), outbox delivery and retry, rate limit, message text cleanup | integration tests for US-028..US-031; Playwright **E2E-14** (message → recorded → visible on the web dashboard → Batalkan) |
+
+### M10 — Assistant
+
+| PR | Work | Done when |
+| -- | ---- | --------- |
+| M10.1 | Questions (BR-026) answered from reporting's contract | tests for every AC of US-035 |
+| M10.2 | Weekly recap job (BR-027, D2-11) with catch-up and `last_recap_week`; `/rekap` commands and the Profil toggle | test-clock tests for AC-036-1..7; Playwright **E2E-15** (recap toggle in Profil; recap delivered to the fake Bot API at the test clock's Monday) |
+
+### M11 — Hardening
+
+| PR | Work | Done when |
+| -- | ---- | --------- |
+| M11.1 | Authorization gate covers every new operation and every chat path (SRS MVP 2 §4) | authz suite green |
+| M11.2 | Performance: NFR-11 (parse 50 lines ≤ 50 ms, import preview 1 000 rows ≤ 2 s) and NFR-12 (reply ≤ 2 s) added to `make perf` | perf job green |
+| M11.3 | Accessibility: axe scan of S-06 text mode, S-16 Telegram card, S-19 steps on both viewports | a11y suite green |
+| M11.4 | Release readiness for MVP 2: traceability, corpus accuracy report, manual scenarios MT-CP-* | SRS MVP 2 §8 criteria met except deployment |
+
+## Phase 4 — Validation and release (MVP 1 + MVP 2, on hold)
+
+Starts when the Product Owner lifts the hold:
+
+1. Decide OQ-09 (API host at Rp0) and deploy per the [runbook](deployment.md).
+2. Switch Telegram from long polling to the webhook by configuration (ADR-0026 rule 5).
+3. MVP 1 SRS §8 and MVP 2 SRS §8 release criteria on the deployed system, including
+   production latency for NFR-01.
+4. Four-week real-usage pilot (vision §7, PRD MVP 2 §6).
+5. WhatsApp (MVP 2.x, PRD MVP 2 §3.3) only after this.
+
+## Proposed E2E journeys (to be added to the testing strategy with M7)
+
+| ID | Journey |
+| -- | ------- |
+| E2E-10 | Text entry: `ayam setengah kilo 24k` + `teh 10` → draft with an issue → fix → save → dashboard updates |
+| E2E-11 | Pasted receipt table with discount and TOTAL → draft with mismatch warning → save |
+| E2E-12 | Import: CSV and pasted range → mapping → fix/skip/merge → save → re-import warning |
+| E2E-13 | Link Telegram through the fake Bot API → status in Profil → unlink |
+| E2E-14 | Chat `teh 10k` → recorded → visible on the web → Batalkan |
+| E2E-15 | Weekly recap toggle and delivery at the test-clock Monday |
+
+## Progress
+
+| Date | Note |
+| ---- | ---- |
+| 2026-12-02 | Planning documents drafted; ADR-0025..ADR-0028 accepted; prototype with parser passing PV-001..PV-031. OQ-21 resolved (b). |
