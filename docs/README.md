@@ -25,7 +25,7 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 3 | PRD-MVP2 | [PRD — MVP 2](01-product/prd-mvp2.md) | Draft | 0.2.1 |
 | 3 | GLOSSARY | [Glossary](01-product/glossary.md) | Accepted | 1.4.0 |
 | 4 | SRS-MVP1 | [SRS — MVP 1](02-requirements/srs-mvp1.md) | Accepted | 1.6.0 |
-| 4 | SRS-MVP2 | [SRS — MVP 2](02-requirements/srs-mvp2.md) | Draft | 0.2.1 |
+| 4 | SRS-MVP2 | [SRS — MVP 2](02-requirements/srs-mvp2.md) | Draft | 0.3.0 |
 | 4 | US-MVP1 | [User stories — MVP 1](02-requirements/user-stories-mvp1.md) | Accepted | 1.4.0 |
 | 4 | US-MVP2 | [User stories — MVP 2](02-requirements/user-stories-mvp2.md) | Draft | 0.1.0 |
 | 5 | DOMAIN-MODEL | [Domain model](04-domain/domain-model.md) | Living | 1.3.0 |
@@ -39,8 +39,9 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 7 | TECH-RADAR | [Tech radar](03-architecture/tech-radar.md) | Accepted | 1.7.0 |
 | 7 | API-GUIDELINES | [API guidelines](06-api/api-guidelines.md) | Accepted | 1.2.2 |
 | 7 | UX-SPEC | [UX specification](07-design/ux-specification.md) | Accepted | 1.1.0 |
-| 7 | DESIGN-SYSTEM | [Design system](07-design/design-system.md) | Accepted | 1.2.0 |
-| 7 | DESIGN | [Design tokens + prototype](../design/README.md) | Accepted | 2.1.0 |
+| 7 | UX-SPEC-MVP2 | [UX specification — MVP 2 additions](07-design/ux-specification-mvp2.md) | Draft | 0.1.0 |
+| 7 | DESIGN-SYSTEM | [Design system](07-design/design-system.md) | Accepted | 1.3.0 |
+| 7 | DESIGN | [Design tokens + prototype](../design/README.md) | Accepted | 2.2.0 |
 | 7 | TEST-STRATEGY | [Testing strategy](08-quality/testing-strategy.md) | Accepted | 1.5.1 |
 | 7 | RELEASE-READINESS | [Release readiness](08-quality/release-readiness.md) | Living | 1.0.0 |
 | 7 | MANUAL-TESTS | [Manual test scenarios](08-quality/manual-test-scenarios.md) | Living | 1.7.0 |

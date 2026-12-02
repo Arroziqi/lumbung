@@ -2,7 +2,7 @@
 id: SRS-MVP2
 title: Software Requirements Specification — MVP 2
 status: Draft
-version: 0.2.1
+version: 0.3.0
 owner: Tech Lead
 last_updated: 2026-12-02
 related: [PRD-MVP2, SRS-MVP1, GOV-OPEN-QUESTIONS]
@@ -267,9 +267,10 @@ was off keeps its own day; for the web, the request date.
 | `kemarin lusa` | today − 2 |
 | a weekday name (`senin` … `minggu`) | the latest such day ≤ today |
 | `tgl 30`, `tanggal 30` | the latest date ≤ today with that day of month |
-| `30/11`, `30-11` | that day in the current year if ≤ today, else in the previous year |
+| `30/11`, `30-11` (not followed by a unit, see below) | that day in the current year if ≤ today, else in the previous year |
 | `30/11/2026`, `30-11-26`, `2026-11-30`, `30 nov`, `30 november 2026` | as written |
 
+- `a/b` directly followed by a unit (`1/2 kg`) is a quantity (BR-015), never a date.
 - A date after today (including `besok`, `lusa`) is `future_date` (blocking, D-11).
 - A date before 2000-01-01 is `out_of_range` (blocking, SRS-TRX-003).
 - Two different dates in one transaction are `ambiguous_date` (blocking); in tables, a
@@ -306,8 +307,10 @@ remaining lines and to free text.
   total of the nearest item above it (that item becomes `total` basis) and a note records
   it (D2-08). A discount larger than that item's line total, or with no item above, is
   `ambiguous_discount` (blocking).
-- The first line, if it has no amount and is not a date, MAY be a store name: it becomes
-  the transaction description when no other description is given.
+- The first line, if it has no amount and is not a date, is a store name when at least
+  one later line is an item with an amount: it becomes the transaction description when
+  no other description is given. Otherwise it is an item without an amount
+  (`missing_amount`, PV-030).
 
 ### BR-021 Issues
 Every issue has a code, a severity, the item (or row) and field it concerns, and a
@@ -554,6 +557,7 @@ Items are written `name, quantity unit, basis price → subtotal`.
 | PV-028 | Headerless `;` table: `Gula;1;kg;15000`⏎`Kopi;2;bungkus;5000` | 2 items read by guess; issue `columns_guessed` |
 | PV-029 | `teh 10k; 2 x` | issue `missing_name` on the second part |
 | PV-030 | `beli sabun`⏎`???` | issues `missing_amount` (line 1: a name without an amount) and `unparsed_line` (line 2: no letters and no amount) |
+| PV-031 | `sayur 12rb 30/11` | sayur, total 12000; 2026-11-30 (`30/11` is a date: no unit follows) |
 
 When a vector and a rule disagree during implementation, the rule and the vector are
 fixed here first, then the code.
@@ -564,6 +568,7 @@ fixed here first, then the code.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 0.3.0 | 2026-12-02 | Found while prototyping the parser: `a/b` + unit is a quantity, not a date (BR-018); store-name line only when a later line is an item (BR-020); PV-031 added. |
 | 0.2.1 | 2026-12-02 | §1.5 links ADR-0025..0028. |
 | 0.2.0 | 2026-12-02 | With user stories MVP 2: BR-018 reference date (chat uses the message's sent date), SRS-CHN-011 hides linking without a token, traceability stories filled. |
 | 0.1.0 | 2026-12-02 | First draft from PRD MVP 2 0.2.0: channel link, entry parser, drafts, chat, web text entry, import, weekly recap; BR-014..BR-028; parser vectors PV-001..PV-030; OQ-20 raised. |

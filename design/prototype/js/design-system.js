@@ -86,7 +86,12 @@
       ${sub('List row · Key–value · Insight')}
       <div class="ds-grid ds-grid-2"><div class="list">${P.screens.__txRow(P.st.data.transactions.find((t) => t.items.length > 3))}</div>
         <dl class="u-m-0"><div class="kv"><dt>Dicatat oleh</dt><dd>${P.screens.__avatar(P.users.ani, 'sm')}Ani Lestari</dd></div><div class="kv"><dt>Sumber</dt><dd>Web</dd></div></dl></div>
-      <div class="ds-grid ds-grid-2"><div class="insight warn">${I('alert')}<span>Rp178.333 di atas rencana</span></div><div class="insight ok">${I('check')}<span>Rp42.000 di bawah rencana</span></div></div>`;
+      <div class="ds-grid ds-grid-2"><div class="insight warn">${I('alert')}<span>Rp178.333 di atas rencana</span></div><div class="insight ok">${I('check')}<span>Rp42.000 di bawah rencana</span></div></div>
+      ${sub('MVP 2 · Mode switch · Issue note + pilihan · Stepper · Kode')}
+      <div class="ds-grid ds-grid-2"><div class="stack"><div class="seg seg-block" role="group" aria-label="Contoh mode"><button aria-pressed="false">Formulir</button><button aria-pressed="true">Tulis atau tempel</button></div>
+          <div class="issue-note">${I('alert', 'class="ic-sm"')}<div class="grow"><span>Rp10 atau Rp10.000?</span><div class="pills u-mt-1"><button class="pill">Pakai Rp10</button><button class="pill">Pakai Rp10.000</button></div></div></div></div>
+        <div class="stack"><ol class="stepper"><li class="done"><span class="num">1</span>Sumber</li><li aria-current="step"><span class="num">2</span>Kolom</li><li><span class="num">3</span>Periksa</li></ol>
+          <pre class="code-block">| nama | jumlah | satuan | harga | total |\n| Telur | 2 | kg | 28000 | 56000 |</pre><p class="t-body-sm u-m-0">Inline: <code>teh 10k</code></p></div></div>`;
 
     const organisms = `
       ${sub('Tabel')}
@@ -98,6 +103,9 @@
       ${sub('Empty state · Toast')}
       <div class="ds-grid ds-grid-2"><div class="card">${P.screens.__empty('inbox', 'Belum ada transaksi', 'Catat pengeluaran pertamamu.', `<button class="btn btn-primary">${I('plus')}Catat pengeluaran</button>`)}</div>
         <div class="ds-toast-host"><div class="toast" role="status" style="position:static;transform:none">Tersimpan · Rp28.000<button>Batalkan</button></div></div></div>
+      ${sub('MVP 2 · Kartu Telegram (S-16) · Bubble bot (S-20, hanya prototipe)')}
+      <div class="ds-grid ds-grid-2"><div class="card stack-md"><div class="card-head"><h2>Telegram</h2></div><div class="tg-code"><div class="qr-placeholder" role="img" aria-label="Contoh QR">${I('link')}<span class="xs">QR</span></div><span class="help">Berlaku 10 menit</span></div></div>
+        <div class="chat-log"><div class="bubble bubble-me">teh 10k</div><div class="bubble bubble-bot"><strong>Tercatat</strong> · <strong>Rp10.000</strong><div class="bubble-actions"><button class="btn btn-secondary btn-sm">Batalkan</button></div></div></div></div>
       ${sub('Kartu (lihat Ringkasan untuk organisme lengkap: kartu minggu, kartu laju, sheet form, top bar, sidebar, bottom nav)')}
       <a class="btn btn-secondary" href="#/overview">Buka Ringkasan</a>`;
 
