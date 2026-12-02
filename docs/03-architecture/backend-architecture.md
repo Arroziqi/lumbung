@@ -2,9 +2,9 @@
 id: ARCH-BACKEND
 title: Backend Architecture (Go)
 status: Accepted
-version: 1.0.0
+version: 1.1.0
 owner: Tech Lead
-last_updated: 2026-11-25
+last_updated: 2026-12-02
 related: [ADR-0002, ADR-0005, ADR-0006, ADR-0007, ARCH-OVERVIEW, ENG-STANDARDS]
 ---
 
@@ -39,6 +39,7 @@ services/api/
 │   │   ├── events/                 # in-process event bus (sync + after-commit async)
 │   │   ├── clock/                  # Clock interface (real + fake)
 │   │   ├── logging/                # slog setup, request-scoped logger
+│   │   ├── jobs/                   # in-process periodic job runner with advisory locks (ADR-0027)
 │   │   └── ratelimit/
 │   └── modules/
 │       ├── identity/
@@ -46,7 +47,8 @@ services/api/
 │       ├── ledger/
 │       ├── budgeting/
 │       ├── reporting/
-│       └── notification/
+│       ├── notification/
+│       └── capture/                # MVP 2: parser, drafts, import, Telegram links and chat (ADR-0025)
 ├── test/                           # cross-module integration & contract tests, fixtures
 ├── go.mod
 └── Makefile
@@ -181,6 +183,11 @@ type SpendingReader interface {
 }
 ```
 
+MVP 2 adds a write contract to ledger (ADR-0025): `TransactionWriter` (`Record`,
+`Update`, `Delete`, `RecordMany`) and `HistoryReader.Snapshot`, used by `capture`. Each
+call runs the same use case, validation, authorization (actor = member) and events as
+the HTTP operation.
+
 Rules: DTOs only (no domain entities across boundaries); IDs, `money.IDR`, and
 `calendar.Date` from `kernel`; context-first; errors are `apperr` values. Consumers
 depend on the interface; `bootstrap` injects the implementation. On extraction, the
@@ -199,8 +206,10 @@ implementation becomes an HTTP/gRPC client with the same interface.
     failures are logged with event payload and retried in-process up to 3 times.
     Budgeting's reconciliation is idempotent, so a lost rebalance self-heals on the
     next read (ADR-0007).
-- Upgrade path: transactional outbox + worker when an after-commit event must
-  never be lost (stage S1, see system overview §7).
+- Chat replies are never lost: `capture` writes them to its own outbox table in the
+  same transaction as the effect, and a job delivers them (ADR-0025 rule 5).
+- Upgrade path: system-wide transactional outbox + worker when another after-commit
+  event must never be lost (stage S1, see system overview §7).
 
 ### 4.3 Data ownership (ADR-0005)
 - Each module owns a PostgreSQL schema named after it. Only that module's
@@ -220,6 +229,7 @@ implementation becomes an HTTP/gRPC client with the same interface.
 | `events` | Bus with sync and after-commit dispatch | Bus is per-process; no global state. |
 | `clock` | `Now()`; fake clock for tests | Every "today" goes through `calendar.Today(now, tz)`. |
 | `logging` | `log/slog` JSON, request-scoped fields (`request_id`, `user_id`, `household_id`) | Never log tokens, passwords, emails in full. |
+| `jobs` | Periodic jobs started with the API: catch-up run at start, fixed interval, one runner per job through `pg_try_advisory_xact_lock` (ADR-0027) | Modules own job functions; `bootstrap` registers them; time from `clock`. |
 
 ## 6. Routing and middleware chain
 

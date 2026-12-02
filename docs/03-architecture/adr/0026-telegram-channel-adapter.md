@@ -1,7 +1,7 @@
 ---
 id: ADR-0026
 title: Telegram channel adapter over the Bot API with long polling, standard library only
-status: Proposed
+status: Accepted
 date: 2026-12-02
 deciders: [Product Owner, Tech Lead]
 ---

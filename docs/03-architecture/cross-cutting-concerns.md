@@ -2,9 +2,9 @@
 id: ARCH-CROSS-CUTTING
 title: Cross-Cutting Concerns
 status: Accepted
-version: 1.1.1
+version: 1.2.0
 owner: Tech Lead
-last_updated: 2026-11-29
+last_updated: 2026-12-02
 related: [ADR-0009, SRS-MVP1]
 ---
 
@@ -77,9 +77,13 @@ filtering + tests); may be added later as defense in depth (tech radar: Assess).
   `COOKIE_SECURE` (default `true`; `false` allowed only with `APP_ENV=dev`),
   `TEST_CLOCK` (RFC 3339 instant or `YYYY-MM-DD`; the app clock starts there and runs on;
   allowed only with `APP_ENV=test`, startup fails otherwise; ADR-0022),
-  `SENTRY_DSN` (API); `API_ORIGIN`,
+  `SENTRY_DSN` (API), `TELEGRAM_BOT_TOKEN` (secret; chat disabled when empty),
+  `TELEGRAM_API_BASE` (default `https://api.telegram.org`; tests point it at a fake
+  server; ADR-0026); `API_ORIGIN`,
   `NEXT_PUBLIC_SENTRY_DSN` (web).
 - `.env.example` committed; real `.env` never committed.
+- Outbound calls carrying a secret in the URL (Telegram Bot API) MUST NOT log the URL;
+  errors returned upward MUST NOT contain it (ADR-0026).
 - Secrets come from the hosting platform's secret store in deployed environments.
 
 ## 8. Security baseline (OWASP ASVS L1)

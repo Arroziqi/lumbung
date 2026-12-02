@@ -2,9 +2,9 @@
 id: ARCH-OVERVIEW
 title: System Architecture Overview
 status: Accepted
-version: 1.2.0
+version: 1.3.0
 owner: Tech Lead
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 related: [ADR-0002, ADR-0005, ADR-0006, ADR-0011, ARCH-BACKEND, ARCH-FRONTEND]
 ---
 
@@ -30,10 +30,13 @@ flowchart TB
   member["Household member<br/>(Owner / Member)"]
   system["Lumbung"]
   email["Email provider<br/>(SMTP / transactional API)"]
-  chat["WhatsApp / Telegram<br/>(MVP 2, future)"]
+  telegram["Telegram Bot API<br/>(MVP 2)"]
+  whatsapp["WhatsApp<br/>(MVP 2.x, after deployment)"]
   member -->|records & reviews spending| system
+  member -->|chats| telegram
   system -->|invitation emails| email
-  chat -. future channel .-> system
+  system -->|long polling, replies| telegram
+  whatsapp -. future channel .-> system
 ```
 
 ## 3. Containers (C4 level 2)
@@ -48,9 +51,11 @@ flowchart LR
   end
   db[("PostgreSQL<br/>schema per module")]
   mail["Email provider"]
+  tg["Telegram Bot API"]
   web -->|HTTPS JSON<br/>Bearer access token<br/>refresh cookie| api
   api --> db
   api --> mail
+  api -->|getUpdates / sendMessage<br/>(ADR-0026)| tg
 ```
 
 | Container | Responsibility | Scales by |
@@ -70,6 +75,7 @@ flowchart TB
     budgeting
     reporting
     notification
+    capture
     kernel[["kernel<br/>(money, calendar, ids, errors)"]]
     platform[["platform<br/>(http, db, auth verify, events, config, logging)"]]
   end
@@ -83,6 +89,10 @@ flowchart TB
   ledger -. "Transaction* events" .-> budgeting
   reporting -- "SpendingReader / CategoryReader" --> ledger
   reporting -- "AllocationReader / BudgetReader" --> budgeting
+  capture -- "TransactionWriter / HistoryReader" --> ledger
+  capture -- "household of a user, membership" --> household
+  capture -- "user names" --> identity
+  capture -- "dashboard, weekly figures" --> reporting
 ```
 
 Solid arrows mean "depends on the public contract of". Dotted arrows mean "publishes
@@ -92,7 +102,8 @@ never call `household` for authorization themselves.
 Dependency rules:
 
 1. No cycles in synchronous (contract) dependencies. Reverse needs use events.
-2. `reporting` is read-only and depends on others; nothing depends on `reporting`.
+2. `reporting` is read-only and depends on others; only `capture` (chat questions and
+   the weekly recap, ADR-0025) depends on `reporting`, and nothing depends on `capture`.
 3. `kernel` contains only pure, business-agnostic primitives and MUST NOT import
    anything else in the repo. `platform` contains technical infrastructure and MUST
    NOT import modules, except that the composition root (`internal/bootstrap`) injects
@@ -106,6 +117,7 @@ Dependency rules:
 | budgeting | `budgeting.monthly_budgets`, `.monthly_budget_revisions`, `.weekly_allocations`, `.weekly_allocation_revisions` | `MonthlyBudgetChanged`, `AllocationsRebalanced` | ledger contract + events; household contract (`HouseholdDirectory`: timezone) |
 | reporting | none (composes reads) | — | ledger, budgeting, household contracts |
 | notification | none in MVP 1 | — | `InvitationCreated`, `PasswordResetRequested` |
+| capture (MVP 2) | `capture.channel_links`, link codes, update log, outbox, drafts, imports, recap state | — | ledger, household, identity, reporting contracts |
 
 > Category seeding: ledger subscribes to `household.HouseholdCreated` synchronously
 > within the same transaction boundary (in-process, see ADR-0006 §"Synchronous
@@ -168,7 +180,7 @@ flowchart LR
 | Stage | Trigger | Change |
 | ----- | ------- | ------ |
 | S0 (now) | — | Modular monolith, in-process events, one DB with schema per module. |
-| S1 | Need for reliable async work (chat replies, notifications, scheduled rollovers) | Transactional outbox per module + background worker process (same codebase, `cmd/worker`). |
+| S1 | Need for reliable async work (chat replies, notifications, scheduled rollovers) | Transactional outbox per module + background worker process (same codebase, `cmd/worker`). **MVP 2 first step:** a module-local outbox for chat replies (ADR-0025) and an in-process job runner (ADR-0027); the separate worker process waits until load or hosting needs it. |
 | S2 | A module has different scaling/release needs (e.g. chat gateway in MVP 2) | Extract that module into a service using the extraction playbook (backend architecture §8). Contract callers switch to a remote adapter. Events go through a broker. |
 | S3 | Reporting load grows | Reporting gets its own read model (projections) fed by events; optional read replica. |
 
