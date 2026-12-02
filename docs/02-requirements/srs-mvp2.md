@@ -2,7 +2,7 @@
 id: SRS-MVP2
 title: Software Requirements Specification — MVP 2
 status: Draft
-version: 0.1.0
+version: 0.2.0
 owner: Tech Lead
 last_updated: 2026-12-02
 related: [PRD-MVP2, SRS-MVP1, GOV-OPEN-QUESTIONS]
@@ -71,7 +71,7 @@ stays the only source of report figures (P4).
 | SRS-CHN-008 | A message from an unlinked Telegram user MUST get the linking instructions and MUST NOT be parsed or stored beyond what SRS-CHT-010 needs. | Must | FR-12 |
 | SRS-CHN-009 | Each message MUST resolve the household per D2-10 at the time it is processed. A linked user with no household MUST get a reply pointing to the web app's onboarding. | Must | D2-10 |
 | SRS-CHN-010 | Profil MUST show whether a Telegram account is linked (Telegram display name or username, linked date) and offer unlink. | Must | FR-12 |
-| SRS-CHN-011 | The bot token MUST come only from configuration, MUST never be logged, and MUST NOT appear in any API response. Without a token the API MUST start with chat disabled and log one warning. | Must | NFR-14, NFR-16 |
+| SRS-CHN-011 | The bot token MUST come only from configuration, MUST never be logged, and MUST NOT appear in any API response. Without a token the API MUST start with chat disabled, log one warning, and the web MUST hide **Hubungkan Telegram**. | Must | NFR-14, NFR-16 |
 
 ### 2.2 Entry parser
 
@@ -252,7 +252,10 @@ For one item line with an amount:
    characters (SRS-TRX-004).
 
 ### BR-018 Date expressions
-One date per transaction. Words may stand alone on a line or inside an item line:
+One date per transaction. Words may stand alone on a line or inside an item line.
+"Today" here is the **reference date**: for chat, the date the message was sent
+(Telegram `date`, in the household timezone), so a message processed late after the API
+was off keeps its own day; for the web, the request date.
 
 | Expression | Date |
 | ---------- | ---- |
@@ -497,17 +500,17 @@ Summary — normative sources: PRD MVP 2 §5 (NFR-10..NFR-16), constitution §6,
 
 | PRD | SRS | Business rules | Stories |
 | --- | --- | -------------- | ------- |
-| FR-12 | SRS-CHN-001..011 | BR-028 | (user stories MVP 2) |
-| FR-13 | SRS-PRS-001..007, 009 | BR-014..BR-021 | |
-| FR-14 | SRS-PRS-003, SRS-WEB-004 | BR-022 | |
-| FR-15 | SRS-PRS-005, SRS-DRF-001..006 | BR-021 | |
-| FR-16 | SRS-CHT-001..004, 008..014, SRS-TRX-015, 016 | BR-023, BR-024 | |
-| FR-17 | SRS-CHT-005, 006 | BR-025 | |
-| FR-18 | SRS-PRS-008, SRS-WEB-001..003 | BR-021 | |
-| FR-19 | SRS-IMP-001..011, SRS-TRX-017 | BR-022..BR-024 | |
-| FR-20 | SRS-CHT-007 | BR-026 | |
-| FR-21 | SRS-RCP-001..005 | BR-027 | |
-| FR-22 | SRS-PRS-009, 010 | BR-019 | |
+| FR-12 | SRS-CHN-001..011 | BR-028 | US-024, US-025 |
+| FR-13 | SRS-PRS-001..007, 009 | BR-014..BR-021 | US-026, US-028 |
+| FR-14 | SRS-PRS-003, SRS-WEB-004 | BR-022 | US-027 |
+| FR-15 | SRS-PRS-005, SRS-DRF-001..006 | BR-021 | US-026, US-027, US-029 |
+| FR-16 | SRS-CHT-001..004, 008..014, SRS-TRX-015, 016 | BR-023, BR-024 | US-025, US-028, US-029 |
+| FR-17 | SRS-CHT-005, 006 | BR-025 | US-030, US-031 |
+| FR-18 | SRS-PRS-008, SRS-WEB-001..003 | BR-021 | US-026 |
+| FR-19 | SRS-IMP-001..011, SRS-TRX-017 | BR-022..BR-024 | US-032, US-033, US-034 |
+| FR-20 | SRS-CHT-007 | BR-026 | US-035 |
+| FR-21 | SRS-RCP-001..005 | BR-027 | US-036 |
+| FR-22 | SRS-PRS-009, 010 | BR-019 | US-026, US-028 |
 
 ## Appendix B. Parser vectors
 
@@ -558,4 +561,5 @@ fixed here first, then the code.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 0.2.0 | 2026-12-02 | With user stories MVP 2: BR-018 reference date (chat uses the message's sent date), SRS-CHN-011 hides linking without a token, traceability stories filled. |
 | 0.1.0 | 2026-12-02 | First draft from PRD MVP 2 0.2.0: channel link, entry parser, drafts, chat, web text entry, import, weekly recap; BR-014..BR-028; parser vectors PV-001..PV-030; OQ-20 raised. |
