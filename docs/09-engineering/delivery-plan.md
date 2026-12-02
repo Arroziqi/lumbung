@@ -2,9 +2,9 @@
 id: DELIVERY-PLAN
 title: Delivery Plan — MVP 1
 status: Accepted
-version: 1.14.0
+version: 1.15.0
 owner: Product Owner
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 related: [PRD-MVP1, US-MVP1, TEST-STRATEGY]
 ---
 
@@ -106,3 +106,8 @@ domain can start in parallel with M2 because it is pure (inputs are actual amoun
 
 SRS §8 release criteria; deployment per ADR-0013 (cost must stay Rp0); 4-week
 real-usage pilot by the household (vision §7 success measures).
+
+**On hold (Product Owner, 2026-12-02):** production deployment (OQ-09) and with it the
+release and the pilot wait until the end. Meanwhile MVP 2 planning starts
+([PRD MVP 2](../01-product/prd-mvp2.md), Draft); MVP 2 is built against the API running
+locally (PRD MVP 2 §3.4).

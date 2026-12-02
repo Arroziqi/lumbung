@@ -2,9 +2,9 @@
 id: GOV-OPEN-QUESTIONS
 title: Open Questions
 status: Accepted
-version: 1.6.0
+version: 1.7.0
 owner: Product Owner
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 ---
 
 # Open Questions
@@ -25,12 +25,18 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-06 | Members manage categories? | Resolved 2026-11-25 | Owner-only |
 | OQ-07 | Multi-household UI | Resolved 2026-11-25 | No switcher in MVP 1 |
 | OQ-08 | Current target reacts to current spending? | Resolved 2026-11-25 | No (snapshot); UI shows remaining target |
-| OQ-09 | Production host for the Go API | Open (deferred 2026-11-29) | — API runs locally until decided |
+| OQ-09 | Production host for the Go API | Open (on hold until the end, 2026-12-02) | — API runs locally until decided |
 | OQ-10 | Limits on invitations | Resolved 2026-11-30 | ≤ 20 pending invitations per household; resend ≤ 3/hour per invitation |
 | OQ-11 | Second household for a user who already has one | Resolved 2026-11-30 | API allows it; web opens the first household; onboarding only with no household |
 | OQ-12 | TV-011 "4 rollover revision batches" vs §4 "same value → no revision" | Resolved 2026-11-30 | Keep §4: revisions only for changed targets; TV-011 = 4 rollovers, 3 revision batches |
 | OQ-13 | Status of a week that spans two months | Resolved 2026-12-01 | BR-005 applied to the whole week: the week containing today is `current` |
 | OQ-14 | Amounts above 2^53 in the web app | Resolved 2026-12-01 | (a) item subtotal ≤ Rp1.000.000.000, so a transaction total ≤ Rp100.000.000.000 |
+| OQ-15 | Discounts and negative lines on receipts | Resolved 2026-12-02 | (a) fold the discount into the item above it; the draft shows it |
+| OQ-16 | Grouping imported rows into transactions | Resolved 2026-12-02 | (c) pasted text and chat = one transaction; file import groups by date + store/receipt number, else one per row |
+| OQ-17 | Household used by chat for a user with several | Resolved 2026-12-02 | (a) the household the web opens first |
+| OQ-18 | Weekly recap while the API is not running | Resolved 2026-12-02 | (a) Monday 07:00; if missed, once at the next start in that week |
+| OQ-19 | Save chat entries without confirmation | Resolved 2026-12-02 | (a) save at once when nothing is uncertain, with Batalkan; ask otherwise |
+| OQ-20 | Bare numbers below 1 000 in entry text (`teh 10`) | Open | — (MVP 2, blocks parser build) |
 
 ---
 
@@ -221,3 +227,83 @@ resolved before the named phase. Resolved questions stay here as a record.
     price up to 10^12, which the old `ck_items_price` (≤ 10^9) rejected. That check now
     allows 10^12.
 
+### OQ-15 — Discounts and negative lines on receipts
+- Raised: 2026-12-02 (PRD MVP 2) · Blocking: SRS MVP 2 · Affects: BR-002, SRS-TRX-004,
+  entry parser, table formats, ledger validation
+- Context: minimarket receipts often have promo lines such as `DISKON -2.000` or
+  `HEMAT 1.500` under an item. BR-002 allows only non-negative prices, so such a line
+  cannot be stored as an item today.
+- Options:
+  - (a) Fold the discount into the item above it (its line total becomes the paid
+    amount). No model change; the original price is lost.
+  - (b) Allow items with a negative subtotal (a `discount` line). Model, contract and
+    BR-002 change; reports stay correct because totals still sum the items.
+  - (c) Ignore discount lines and warn that the total differs from the receipt.
+- Recommendation: (a). It keeps BR-002 and the totals exact, and the paid amount is what
+  budgets need. The draft shows "diskon Rp2.000 digabung ke Telur" so nothing is silent.
+- **Resolution (2026-12-02, Product Owner): (a).** BR-002 is unchanged. PRD MVP 2 FR-15.
+
+### OQ-16 — Grouping imported rows into transactions
+- Raised: 2026-12-02 (PRD MVP 2) · Blocking: SRS MVP 2 · Affects: FR-16, FR-19, import
+- Context: a table can be one receipt (many items, one transaction) or a log of many
+  separate expenses.
+- Options:
+  - (a) One transaction per row, always.
+  - (b) Rows with the same date and the same store or receipt number form one
+    transaction; rows without either are one transaction each.
+  - (c) Pasted text and chat = one transaction; file import = (b).
+- Recommendation: (c). A pasted receipt is one transaction (what the user expects), and a
+  spreadsheet log keeps its rows apart unless it says they belong together. The preview
+  shows the grouping and lets the user merge or split.
+- **Resolution (2026-12-02, Product Owner): (c).** The preview lets the user merge or split groups. PRD MVP 2 FR-16, FR-19.
+
+### OQ-17 — Household used by chat for a user with several
+- Raised: 2026-12-02 (PRD MVP 2) · Blocking: No · Affects: FR-12, FR-16
+- Context: OQ-11 lets the API add a user to a second household while the web opens the
+  first one.
+- Options:
+  - (a) Chat uses the same household the web opens first.
+  - (b) The user picks the household when linking; changeable in Profil.
+  - (c) The bot asks every time.
+- Recommendation: (a) for MVP 2, consistent with OQ-11 and no switcher (OQ-07); (b) when
+  a switcher arrives.
+- **Resolution (2026-12-02, Product Owner): (a).** Revisit with a household switcher. PRD MVP 2 FR-12.
+
+### OQ-18 — Weekly recap while the API is not running
+- Raised: 2026-12-02 (PRD MVP 2) · Blocking: No · Affects: FR-21, OQ-03
+- Context: until deployment (OQ-09, on hold) the API runs only when the Product Owner's
+  machine runs it, so Monday 07:00 may pass with no process to send the recap.
+- Options:
+  - (a) Send on Monday at 07:00 household time; if missed, send once at the next start
+    within that week, then skip.
+  - (b) Send only at the scheduled time; missed recaps are lost.
+  - (c) Postpone FR-21 until deployment.
+- Recommendation: (a). It needs only a "last sent week" per member and gives a useful
+  recap even with a local API. After deployment it behaves like a normal schedule.
+- **Resolution (2026-12-02, Product Owner): (a).** PRD MVP 2 FR-21.
+
+### OQ-19 — Save chat entries without confirmation
+- Raised: 2026-12-02 (PRD MVP 2) · Blocking: SRS MVP 2 · Affects: FR-15, FR-16, P1
+- Options:
+  - (a) Save immediately when the draft has no uncertain field; reply with the result and
+    a **Batalkan** button. Ask only when something is uncertain.
+  - (b) Always ask for confirmation.
+  - (c) A per-user setting, default (a).
+- Recommendation: (a). It is the fastest path (P1), matches the web toast-with-undo, and
+  uncertain drafts are still confirmed.
+- **Resolution (2026-12-02, Product Owner): (a).** PRD MVP 2 FR-15, FR-16.
+
+### OQ-20 — Bare numbers below 1 000 in entry text
+- Raised: 2026-12-02 (SRS MVP 2, BR-014) · Blocking: parser implementation · Affects:
+  BR-014, PV-013, chat friction (P1)
+- Context: in notes people often drop the `k`: `teh 10` usually means Rp10.000, but it
+  could be Rp10 (rare) or a quantity. The SRS draft marks it `ambiguous_amount`
+  (blocking), so the bot asks every time.
+- Options:
+  - (a) Always ask (current draft). Safe, but slow if the household writes this way often.
+  - (b) Read a bare number below 1 000 as thousands (`10` → Rp10.000) with a note
+    "dibaca Rp10.000"; Batalkan or a correction fixes the rare wrong case.
+  - (c) (a) by default, with a per-household setting to switch to (b).
+- Recommendation: (b) if the real-message corpus shows the household drops `k` often,
+  else (a). Decide once the corpus is collected (first step of MVP 2 delivery); until
+  then the SRS keeps (a).
