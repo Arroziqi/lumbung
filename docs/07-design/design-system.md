@@ -2,9 +2,9 @@
 id: DESIGN-SYSTEM
 title: Lumbung Design System
 status: Accepted
-version: 1.2.0
+version: 1.2.1
 owner: Product Designer
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 related: [UX-SPEC, ADR-0014]
 ---
 
@@ -212,8 +212,8 @@ CSS file per layer: `base.css` → `atoms.css` → `molecules.css` → `organism
 | Charts (weekly bars + target tick; pace line + reference) | S-05, S-11 |
 | Entry sheet (`.sheet.sheet-form`, sticky `.sheet-foot`) | S-06 |
 | Confirm sheet · Budget sheet · Category sheet | S-09, S-10, S-14 |
-| Top bar: below 768 px it holds mark, household, avatar; from 768 px it adds the navigation and "+ Catat" (M6) | All app pages |
-| Bottom nav (five icon + label items, `nav-bottom-height`, current item `primary-text` semibold) · Floating "+ Catat" (`nav-fab-size`, bottom right above the bar, `shadow-2`) | App shell below 768 px (M6) |
+| Top bar: below 1024 px it holds mark, household, avatar; from 1024 px it adds the navigation and "+ Catat" (M6) | All app pages |
+| Bottom nav (five icon + label items, `nav-bottom-height`, current item `primary-text` semibold) · Floating "+ Catat" (`nav-fab-size`, bottom right above the bar, `shadow-2`) | App shell below 1024 px (M6) |
 | Settings list (icon, label, chevron) + separate danger "Keluar" button with the logout icon | Pengaturan (M6) |
 | Toast (with Batalkan) | Global |
 | Auth card | S-01–S-04, S-17, S-18 |
@@ -224,8 +224,8 @@ CSS file per layer: `base.css` → `atoms.css` → `molecules.css` → `organism
 - **App shell:**
   - Prototype: sidebar from 1024 px up, or top bar + bottom nav below. It uses
     container queries on the app frame.
-  - Web app (M6): below 768 px a top bar, the bottom nav and the floating "+ Catat";
-    from 768 px a header with the navigation.
+  - Web app (M6): below 1024 px (phones and tablets) a top bar, the bottom nav and the
+    floating "+ Catat"; from 1024 px a header with the navigation.
   - Content leaves room at the bottom for the bar and the button.
   - Toasts sit above the bar and the floating button.
 - **Auth layout:** centered card.
@@ -250,6 +250,7 @@ CSS file per layer: `base.css` → `atoms.css` → `molecules.css` → `organism
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.2.1 | 2026-12-02 | App shell breakpoint moved from 768 to 1024 px: tablets get the bottom nav and floating "+ Catat". |
 | 1.2.0 | 2026-12-01 | MVP 1.1 (M6): Select molecule replaces the native select; Icon atom in the web app; bottom nav + floating "+ Catat" below 768 px; settings list with a separate danger logout; avatar as the photo control on S-16. |
 | 1.1.0 | 2026-11-29 | Mobile-first type scale (smaller, softer weights, no uppercase), `micro` style, button font tokens. |
 | 1.0.0 | 2026-11-27 | First version: three-tier tokens, build script, atomic CSS layers, form control base, component inventory, style-guide page. |

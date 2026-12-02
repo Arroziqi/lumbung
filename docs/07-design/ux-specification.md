@@ -2,9 +2,9 @@
 id: UX-SPEC
 title: UX Specification — MVP 1
 status: Accepted
-version: 1.1.0
+version: 1.1.1
 owner: Product Designer
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 related: [PRD-MVP1, US-MVP1, ARCH-FRONTEND]
 ---
 
@@ -63,10 +63,10 @@ flowchart TB
 ```
 
 Navigation (MVP 1.1, M6):
-- **Below 768 px:** a bottom bar with an icon and a label for each of Ringkasan,
+- **Below 1024 px (phones and tablets):** a bottom bar with an icon and a label for each of Ringkasan,
   Transaksi, Anggaran, Laporan and Pengaturan. "+ Catat" is a round floating button at
   the bottom right, above the bar, so the header stays free of actions.
-- **From 768 px:** the same five items and a "+ Catat" button in the header.
+- **From 1024 px:** the same five items and a "+ Catat" button in the header.
 - MVP 1.0 planned a center "+ Catat" inside the bar, Pengaturan in a header menu, and a
   desktop sidebar. The floating button keeps the bar to five equal destinations; the
   header navigation replaces the sidebar.
@@ -199,13 +199,13 @@ flowchart LR
 
 ### 3.4 Header and brand
 
-- **Mobile top bar (below 768 px, M6):**
+- **Mobile top bar (below 1024 px, phones and tablets, M6):**
   - The Lumbung mark (links to Ringkasan).
   - The household name with "name · role".
   - On the right, the user's avatar (links to Profil).
   - It holds no navigation and no actions: those are in the bottom bar and the floating
     "+ Catat" (§2). The bar stays at the top while scrolling.
-- **Wide header (from 768 px):** the mark plus the "Lumbung" wordmark, the household, the
+- **Wide header (from 1024 px):** the mark plus the "Lumbung" wordmark, the household, the
   navigation, the primary "+ Catat" button and the avatar.
 - **Logo assets:** `design/brand/` (see its README).
 
@@ -266,6 +266,7 @@ Summary. The normative source is the [design system](design-system.md) (tokens i
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.1.1 | 2026-12-02 | Tablets (768–1023 px) use the phone shell too: bottom bar and floating "+ Catat" below 1024 px, header navigation from 1024 px (Product Owner). Page content layout unchanged. |
 | 1.1.0 | 2026-12-01 | MVP 1.1 (M6, Product Owner feedback): bottom bar with icons for all five destinations, floating "+ Catat" on phones, header navigation on wide screens instead of the sidebar, logout only at the bottom of Pengaturan, photo edited from the avatar on S-16, Select molecule for choice fields. |
 | 1.0.0 | 2026-11-29 | Accepted by the Product Owner; Phase 1 closed. |
 | 0.13.0 | 2026-11-27 | Profile photo (S-16, avatar everywhere); design system extracted to design-system.md; Design System page in prototype. |

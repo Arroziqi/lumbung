@@ -20,7 +20,7 @@ export function Toast({ message, action, onClose, ms = 5000 }: { message: string
     return () => window.clearTimeout(id);
   }, [message, ms, onClose]);
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4 max-md:bottom-[calc(var(--lb-nav-bottom-height)+env(safe-area-inset-bottom)+var(--lb-nav-fab-size)+1.5rem)]">
+    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4 max-lg:bottom-[calc(var(--lb-nav-bottom-height)+env(safe-area-inset-bottom)+var(--lb-nav-fab-size)+1.5rem)]">
       {message ? (
         <div className="pointer-events-auto flex items-center gap-4 rounded-md bg-text px-4 py-3 text-body-sm font-semibold text-surface shadow-1">
           <span>{message}</span>
