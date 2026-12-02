@@ -36,6 +36,7 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-17 | Household used by chat for a user with several | Resolved 2026-12-02 | (a) the household the web opens first |
 | OQ-18 | Weekly recap while the API is not running | Resolved 2026-12-02 | (a) Monday 07:00; if missed, once at the next start in that week |
 | OQ-19 | Save chat entries without confirmation | Resolved 2026-12-02 | (a) save at once when nothing is uncertain, with Batalkan; ask otherwise |
+| OQ-20 | Bare numbers below 1 000 in entry text (`teh 10`) | Open | — (MVP 2, blocks parser build) |
 
 ---
 
@@ -291,3 +292,18 @@ resolved before the named phase. Resolved questions stay here as a record.
 - Recommendation: (a). It is the fastest path (P1), matches the web toast-with-undo, and
   uncertain drafts are still confirmed.
 - **Resolution (2026-12-02, Product Owner): (a).** PRD MVP 2 FR-15, FR-16.
+
+### OQ-20 — Bare numbers below 1 000 in entry text
+- Raised: 2026-12-02 (SRS MVP 2, BR-014) · Blocking: parser implementation · Affects:
+  BR-014, PV-013, chat friction (P1)
+- Context: in notes people often drop the `k`: `teh 10` usually means Rp10.000, but it
+  could be Rp10 (rare) or a quantity. The SRS draft marks it `ambiguous_amount`
+  (blocking), so the bot asks every time.
+- Options:
+  - (a) Always ask (current draft). Safe, but slow if the household writes this way often.
+  - (b) Read a bare number below 1 000 as thousands (`10` → Rp10.000) with a note
+    "dibaca Rp10.000"; Batalkan or a correction fixes the rare wrong case.
+  - (c) (a) by default, with a per-household setting to switch to (b).
+- Recommendation: (b) if the real-message corpus shows the household drops `k` often,
+  else (a). Decide once the corpus is collected (first step of MVP 2 delivery); until
+  then the SRS keeps (a).

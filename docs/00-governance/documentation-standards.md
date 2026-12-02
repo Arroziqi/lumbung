@@ -2,9 +2,9 @@
 id: GOV-DOC-STANDARDS
 title: Documentation Standards
 status: Accepted
-version: 1.1.0
+version: 1.2.0
 owner: Product Owner
-last_updated: 2026-11-25
+last_updated: 2026-12-02
 ---
 
 # Documentation Standards
@@ -49,6 +49,7 @@ record the reason in its change log so the history explains the design.
 | `US-NNN` | User story | User stories | `US-013` |
 | `AC-NNN-N` | Acceptance criterion of a story | User stories | `AC-013-2` |
 | `TV-NNN` | Budget-engine golden test vector | Budget engine | `TV-004` |
+| `PV-NNN` | Entry-parser test vector | SRS MVP 2 Appendix B | `PV-024` |
 | `ADR-NNNN` | Architecture decision | `docs/03-architecture/adr/` | `ADR-0007` |
 | `OQ-NN` | Open question | Open questions | `OQ-01` |
 | `E-<code>` | API error code | API guidelines | `E-version_conflict` |
@@ -125,3 +126,4 @@ See `docs/03-architecture/adr/0000-template.md`.
 | ------- | ---- | ------ |
 | 1.0.0 | 2026-11-24 | Initial version. Accepted by the Product Owner on 2026-11-25. |
 | 1.1.0 | 2026-11-25 | Added `Living` status for low-level contracts that evolve during development (Product Owner decision). |
+| 1.2.0 | 2026-12-02 | Added the `PV-NNN` identifier for entry-parser test vectors (SRS MVP 2). |

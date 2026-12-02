@@ -17,14 +17,15 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | Rank | ID | Document | Status | Version |
 | ---- | -- | -------- | ------ | ------- |
 | 1 | GOV-CONSTITUTION | [Constitution](00-governance/constitution.md) | Accepted | 1.0.1 |
-| — | GOV-DOC-STANDARDS | [Documentation standards](00-governance/documentation-standards.md) | Accepted | 1.1.0 |
+| — | GOV-DOC-STANDARDS | [Documentation standards](00-governance/documentation-standards.md) | Accepted | 1.2.0 |
 | — | GOV-OPEN-QUESTIONS | [Open questions](00-governance/open-questions.md) | Accepted | 1.7.0 |
 | 2 | ADR-INDEX | [Architecture decisions](03-architecture/adr/README.md) | Accepted | 1.4.0 |
 | 3 | PRODUCT-VISION | [Vision and roadmap](01-product/vision-and-roadmap.md) | Accepted | 1.1.0 |
 | 3 | PRD-MVP1 | [PRD — MVP 1](01-product/prd-mvp1.md) | Accepted | 1.4.0 |
-| 3 | PRD-MVP2 | [PRD — MVP 2](01-product/prd-mvp2.md) | Draft | 0.2.0 |
+| 3 | PRD-MVP2 | [PRD — MVP 2](01-product/prd-mvp2.md) | Draft | 0.2.1 |
 | 3 | GLOSSARY | [Glossary](01-product/glossary.md) | Accepted | 1.4.0 |
 | 4 | SRS-MVP1 | [SRS — MVP 1](02-requirements/srs-mvp1.md) | Accepted | 1.6.0 |
+| 4 | SRS-MVP2 | [SRS — MVP 2](02-requirements/srs-mvp2.md) | Draft | 0.1.0 |
 | 4 | US-MVP1 | [User stories — MVP 1](02-requirements/user-stories-mvp1.md) | Accepted | 1.4.0 |
 | 5 | DOMAIN-MODEL | [Domain model](04-domain/domain-model.md) | Living | 1.3.0 |
 | 5 | BUDGET-ENGINE | [Budget engine](04-domain/budget-engine.md) | Accepted | 1.0.2 |

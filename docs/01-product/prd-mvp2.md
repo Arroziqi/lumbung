@@ -2,7 +2,7 @@
 id: PRD-MVP2
 title: Product Requirements — MVP 2 Flexible Entry and Conversational Assistant
 status: Draft
-version: 0.2.0
+version: 0.2.1
 owner: Product Owner
 last_updated: 2026-12-02
 related: [PRODUCT-VISION, PRD-MVP1, SRS-MVP1, GOV-OPEN-QUESTIONS]
@@ -226,7 +226,7 @@ household data outside the system.
 
 ---
 
-### 4.2 Free-text coverage (summary — normative source: SRS MVP 2, to be written)
+### 4.2 Free-text coverage (summary — normative source: [SRS MVP 2](../02-requirements/srs-mvp2.md) BR-014..BR-020)
 
 The rule-based parser MUST handle at least:
 
@@ -238,13 +238,13 @@ The rule-based parser MUST handle at least:
 | Unit price vs line total | `telur 2kg @28k` (unit price), `telur 2kg 56k` (line total), `3 x 5k` |
 | Several items | one per line; `teh 10k, gula 15k`; `teh 10k; gula 15k` |
 | Date | `kemarin`, `tadi`, `senin`, `tgl 30`, `30/11`, `2026-11-30`; default today (household timezone); never in the future (D-11) |
-| Category | `#jajan`; a category name in the text; otherwise from history (FR-22), else the household's last used category |
+| Category | `#makan` or `kategori makan` (unique prefix of an active category); otherwise from history (FR-22), else the household's last used category |
 | Notes | text after `--` or in brackets becomes the description |
 | Receipt header and footer | store name, `TOTAL`, `TUNAI`, `KEMBALI`, `PPN` lines are recognized and not taken as items |
 
 Anything not understood is reported as an uncertain field, never guessed silently.
 
-### 4.3 Table formats (summary — normative source: SRS MVP 2, to be written)
+### 4.3 Table formats (summary — normative source: [SRS MVP 2](../02-requirements/srs-mvp2.md) BR-022)
 
 | Format | Example line |
 | ------ | ------------ |
@@ -317,5 +317,6 @@ OQ-15..OQ-19 were raised by version 0.1.0 and resolved by the Product Owner on
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 0.2.1 | 2026-12-02 | §4.2/§4.3 link to SRS MVP 2; category hint wording aligned with BR-019. |
 | 0.2.0 | 2026-12-02 | OQ-15..OQ-19 resolved (recommendations accepted): D2-08..D2-12 added; FR-12, FR-15, FR-16, FR-19, FR-21 and §3 updated. |
 | 0.1.0 | 2026-12-02 | First draft from the Product Owner's MVP 2 direction: Telegram first, rule-based parser, flexible input (chat, text, tables, CSV/XLSX), correction, questions, weekly recap; deployment on hold. |
