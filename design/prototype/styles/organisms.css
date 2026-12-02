@@ -130,3 +130,20 @@ table.data .sub { display: block; font-size: var(--type-caption-size); color: va
 .ds .content-inner { max-width: 1040px; }
 .ds { padding-bottom: var(--space-8); }
 .card h2.ds-title { font-size: var(--type-heading-size); line-height: var(--type-heading-line-height); font-weight: var(--type-heading-weight); color: var(--color-text); }
+
+/* ── MVP 2 ── */
+/* Telegram card (S-16): QR placeholder until the QR library is chosen (tech radar: Assess) */
+.tg-code { display: flex; gap: var(--space-4); align-items: flex-start; }
+.qr-placeholder { flex: none; width: var(--size-72); height: var(--size-72); display: grid; place-items: center; align-content: center; gap: var(--space-1); border: var(--border-width-2) dashed var(--color-border-strong); border-radius: var(--radius-sm); color: var(--color-text-muted); }
+/* Import (S-19) */
+.import-group .list-row.is-skipped .title, .import-group .list-row.is-skipped .amount { text-decoration: line-through; color: var(--color-text-muted); }
+.sticky-foot { position: sticky; bottom: 0; z-index: 1; }
+/* Bot chat preview (S-20, prototype only) */
+.chat { display: grid; gap: var(--space-3); }
+.chat-log { display: flex; flex-direction: column; gap: var(--space-2); max-height: 60vh; overflow-y: auto; padding: var(--space-2); background: var(--color-surface-sunken); border-radius: var(--radius-sm); }
+.bubble { max-width: 85%; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); font-size: var(--type-body-sm-size); line-height: var(--type-body-sm-line-height); overflow-wrap: anywhere; }
+.bubble-me { align-self: flex-end; background: var(--color-primary-soft); color: var(--color-text); }
+.bubble-bot { align-self: flex-start; background: var(--color-surface); border: var(--border-default) solid var(--color-border); color: var(--color-text); }
+.bubble-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.chat-input { display: flex; gap: var(--space-2); }
+.chat-input .input { flex: 1; min-width: 0; }

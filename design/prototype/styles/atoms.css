@@ -116,3 +116,6 @@
 
 /* Logo */
 .logo-mark { display: block; flex-shrink: 0; }
+
+/* ── MVP 2 ── */
+.textarea-entry { min-height: 144px; font-size: var(--type-body-sm-size); }
