@@ -31,11 +31,11 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-12 | TV-011 "4 rollover revision batches" vs §4 "same value → no revision" | Resolved 2026-11-30 | Keep §4: revisions only for changed targets; TV-011 = 4 rollovers, 3 revision batches |
 | OQ-13 | Status of a week that spans two months | Resolved 2026-12-01 | BR-005 applied to the whole week: the week containing today is `current` |
 | OQ-14 | Amounts above 2^53 in the web app | Resolved 2026-12-01 | (a) item subtotal ≤ Rp1.000.000.000, so a transaction total ≤ Rp100.000.000.000 |
-| OQ-15 | Discounts and negative lines on receipts | Open | — (MVP 2, blocks SRS MVP 2) |
-| OQ-16 | Grouping imported rows into transactions | Open | — (MVP 2, blocks SRS MVP 2) |
-| OQ-17 | Household used by chat for a user with several | Open | — (MVP 2) |
-| OQ-18 | Weekly recap while the API is not running | Open | — (MVP 2) |
-| OQ-19 | Save chat entries without confirmation | Open | — (MVP 2, blocks SRS MVP 2) |
+| OQ-15 | Discounts and negative lines on receipts | Resolved 2026-12-02 | (a) fold the discount into the item above it; the draft shows it |
+| OQ-16 | Grouping imported rows into transactions | Resolved 2026-12-02 | (c) pasted text and chat = one transaction; file import groups by date + store/receipt number, else one per row |
+| OQ-17 | Household used by chat for a user with several | Resolved 2026-12-02 | (a) the household the web opens first |
+| OQ-18 | Weekly recap while the API is not running | Resolved 2026-12-02 | (a) Monday 07:00; if missed, once at the next start in that week |
+| OQ-19 | Save chat entries without confirmation | Resolved 2026-12-02 | (a) save at once when nothing is uncertain, with Batalkan; ask otherwise |
 
 ---
 
@@ -240,6 +240,7 @@ resolved before the named phase. Resolved questions stay here as a record.
   - (c) Ignore discount lines and warn that the total differs from the receipt.
 - Recommendation: (a). It keeps BR-002 and the totals exact, and the paid amount is what
   budgets need. The draft shows "diskon Rp2.000 digabung ke Telur" so nothing is silent.
+- **Resolution (2026-12-02, Product Owner): (a).** BR-002 is unchanged. PRD MVP 2 FR-15.
 
 ### OQ-16 — Grouping imported rows into transactions
 - Raised: 2026-12-02 (PRD MVP 2) · Blocking: SRS MVP 2 · Affects: FR-16, FR-19, import
@@ -253,6 +254,7 @@ resolved before the named phase. Resolved questions stay here as a record.
 - Recommendation: (c). A pasted receipt is one transaction (what the user expects), and a
   spreadsheet log keeps its rows apart unless it says they belong together. The preview
   shows the grouping and lets the user merge or split.
+- **Resolution (2026-12-02, Product Owner): (c).** The preview lets the user merge or split groups. PRD MVP 2 FR-16, FR-19.
 
 ### OQ-17 — Household used by chat for a user with several
 - Raised: 2026-12-02 (PRD MVP 2) · Blocking: No · Affects: FR-12, FR-16
@@ -264,6 +266,7 @@ resolved before the named phase. Resolved questions stay here as a record.
   - (c) The bot asks every time.
 - Recommendation: (a) for MVP 2, consistent with OQ-11 and no switcher (OQ-07); (b) when
   a switcher arrives.
+- **Resolution (2026-12-02, Product Owner): (a).** Revisit with a household switcher. PRD MVP 2 FR-12.
 
 ### OQ-18 — Weekly recap while the API is not running
 - Raised: 2026-12-02 (PRD MVP 2) · Blocking: No · Affects: FR-21, OQ-03
@@ -276,6 +279,7 @@ resolved before the named phase. Resolved questions stay here as a record.
   - (c) Postpone FR-21 until deployment.
 - Recommendation: (a). It needs only a "last sent week" per member and gives a useful
   recap even with a local API. After deployment it behaves like a normal schedule.
+- **Resolution (2026-12-02, Product Owner): (a).** PRD MVP 2 FR-21.
 
 ### OQ-19 — Save chat entries without confirmation
 - Raised: 2026-12-02 (PRD MVP 2) · Blocking: SRS MVP 2 · Affects: FR-15, FR-16, P1
@@ -286,3 +290,4 @@ resolved before the named phase. Resolved questions stay here as a record.
   - (c) A per-user setting, default (a).
 - Recommendation: (a). It is the fastest path (P1), matches the web toast-with-undo, and
   uncertain drafts are still confirmed.
+- **Resolution (2026-12-02, Product Owner): (a).** PRD MVP 2 FR-15, FR-16.

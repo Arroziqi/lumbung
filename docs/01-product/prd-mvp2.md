@@ -2,7 +2,7 @@
 id: PRD-MVP2
 title: Product Requirements — MVP 2 Flexible Entry and Conversational Assistant
 status: Draft
-version: 0.1.0
+version: 0.2.0
 owner: Product Owner
 last_updated: 2026-12-02
 related: [PRODUCT-VISION, PRD-MVP1, SRS-MVP1, GOV-OPEN-QUESTIONS]
@@ -62,6 +62,11 @@ as MVP 1. Nothing about budgets or reports changes.
 | D2-05 | Chat features | Record, correct or cancel, ask about spending, weekly recap. |
 | D2-06 | Backend authority | Parsing happens on the server; clients show what the server understood (constitution A4). |
 | D2-07 | Deployment | MVP 1 production deployment (OQ-09) is on hold until the end; MVP 2 works with the API on the Product Owner's machine (§3.4). |
+| D2-08 | Receipt discounts | Folded into the item above them; the draft shows the discount (OQ-15). BR-002 unchanged. |
+| D2-09 | Grouping rows | Pasted text and chat = one transaction; file import groups rows by date + store or receipt number, else one per row; preview can merge or split (OQ-16). |
+| D2-10 | Household in chat | The household the web opens first (OQ-17, consistent with OQ-11). |
+| D2-11 | Weekly recap timing | Monday 07:00 household time; if missed, sent once at the next start within that week (OQ-18). |
+| D2-12 | Chat confirmation | Saved at once when nothing is uncertain, reply with **Batalkan**; uncertain drafts are confirmed first (OQ-19). |
 
 ### 1.4 Principles
 
@@ -109,7 +114,7 @@ account acts as the household member it is linked to, with that member's role:
 
 WhatsApp (§3.3), in-app OCR or photo reading, voice notes, AI/LLM parsing, income,
 recurring expenses, Google Sheets live sync, export, budget changes by chat, household
-management by chat, multiple households in chat (OQ-17), paid services.
+management by chat, choosing another household in chat (D2-10), paid services.
 
 ### 3.3 Later in MVP 2.x
 
@@ -124,7 +129,7 @@ management by chat, multiple households in chat (OQ-17), paid services.
 While OQ-09 is on hold the API runs on the Product Owner's machine. The Telegram bot
 uses long polling, which needs no public address, so chat works whenever the API runs.
 Messages sent while it is off are delivered by Telegram when it starts again (Telegram
-keeps them for 24 hours). The weekly recap follows OQ-18.
+keeps them for 24 hours). The weekly recap follows D2-11.
 
 ---
 
@@ -135,7 +140,7 @@ Numbering continues from MVP 1 (FR-01..FR-11).
 ### FR-12 Telegram account linking
 A signed-in user opens **Hubungkan Telegram** in Profil and gets a one-time code (a
 Telegram deep link and a QR code). Opening it in Telegram links that Telegram account to
-the user. A Telegram account links to at most one user; a user has at most one linked
+the user, for the household the web opens first (D2-10). A Telegram account links to at most one user; a user has at most one linked
 Telegram account. The user can unlink from Profil or by sending `/putus` to the bot. An
 unlinked chat only gets instructions for linking. Codes are single use and expire
 (SRS to fix the duration).
@@ -152,20 +157,22 @@ The parser recognizes a table when the text has one item per line with separator
 produced by spreadsheets and by AI OCR tools. Details in §4.3.
 
 ### FR-15 Entry draft review and confirmation
-- A draft with no uncertainty MAY be saved straight away (chat: OQ-19; web: the user
-  presses Simpan).
+- In chat, a draft with no uncertain field MUST be saved at once and the reply MUST offer
+  **Batalkan** (D2-12). On the web the user presses Simpan.
 - A draft with uncertainty is shown first: each item with name, quantity, unit, price,
   subtotal, category and date, and the uncertain fields marked.
 - The user fixes fields and confirms. Totals shown are computed by the server (BR-002).
 - When the text has a stated receipt total and it differs from the sum of the items, the
-  draft shows both and the difference (OQ-15 for discounts).
+  draft shows both and the difference.
+- A discount line (`DISKON`, `HEMAT`, `POTONGAN`, a negative amount) is folded into the
+  item above it, whose line total becomes the paid amount; the draft shows the discount
+  (D2-08).
 
 ### FR-16 Recording by chat
 - Any linked member sends text; the bot replies with what was recorded (items, total,
   category, date) or with the draft to confirm.
 - One message MAY hold many items: one per line, or separated by commas or `;`.
-- One message is one transaction by default; a table with dates or receipt numbers MAY
-  produce several (OQ-16).
+- One message, or one pasted text, is one transaction (D2-09).
 - `source` of the transaction is `telegram`.
 - Sending the same Telegram message twice (redelivery) never records twice
   (idempotency).
@@ -192,6 +199,8 @@ detailed entry and saves. The existing form stays the default and is unchanged.
   mapping.
 - A preview shows the transactions that will be created, rows with problems, and the
   grand total. Nothing is saved until the user confirms.
+- Rows with the same date and the same store or receipt number form one transaction;
+  other rows are one transaction each. The preview lets the user merge or split (D2-09).
 - Rows with problems can be fixed or skipped; good rows are saved together in one
   database transaction (constitution D5).
 - Importing the same file twice is detected and warned about.
@@ -207,7 +216,8 @@ outside reporting (P4).
 ### FR-21 Weekly recap
 Every Monday morning (household timezone) each linked member gets last week's summary:
 actual vs target, status, top categories, and this week's target. A member can turn it
-off with `/rekap mati` or in Profil. Delivery when the API is not running: OQ-18.
+off with `/rekap mati` or in Profil. If 07:00 passes while the API is not running, the
+recap is sent once at the next start within the same week, and skipped after that (D2-11).
 
 ### FR-22 Learning from history
 The parser uses the household's own past items to guess category, unit and typical
@@ -296,11 +306,10 @@ parser is built (delivery plan).
 
 ---
 
-## 8. Open questions raised by this PRD
+## 8. Open questions
 
-OQ-15 receipt discounts, OQ-16 grouping rows into transactions, OQ-17 household in chat
-for users with several households, OQ-18 weekly recap while the API is off, OQ-19 save
-without confirmation in chat. See [open questions](../00-governance/open-questions.md).
+OQ-15..OQ-19 were raised by version 0.1.0 and resolved by the Product Owner on
+2026-12-02 (D2-08..D2-12). See [open questions](../00-governance/open-questions.md).
 
 ---
 
@@ -308,4 +317,5 @@ without confirmation in chat. See [open questions](../00-governance/open-questio
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 0.2.0 | 2026-12-02 | OQ-15..OQ-19 resolved (recommendations accepted): D2-08..D2-12 added; FR-12, FR-15, FR-16, FR-19, FR-21 and §3 updated. |
 | 0.1.0 | 2026-12-02 | First draft from the Product Owner's MVP 2 direction: Telegram first, rule-based parser, flexible input (chat, text, tables, CSV/XLSX), correction, questions, weekly recap; deployment on hold. |

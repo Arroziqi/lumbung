@@ -22,7 +22,7 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 2 | ADR-INDEX | [Architecture decisions](03-architecture/adr/README.md) | Accepted | 1.4.0 |
 | 3 | PRODUCT-VISION | [Vision and roadmap](01-product/vision-and-roadmap.md) | Accepted | 1.1.0 |
 | 3 | PRD-MVP1 | [PRD — MVP 1](01-product/prd-mvp1.md) | Accepted | 1.4.0 |
-| 3 | PRD-MVP2 | [PRD — MVP 2](01-product/prd-mvp2.md) | Draft | 0.1.0 |
+| 3 | PRD-MVP2 | [PRD — MVP 2](01-product/prd-mvp2.md) | Draft | 0.2.0 |
 | 3 | GLOSSARY | [Glossary](01-product/glossary.md) | Accepted | 1.4.0 |
 | 4 | SRS-MVP1 | [SRS — MVP 1](02-requirements/srs-mvp1.md) | Accepted | 1.6.0 |
 | 4 | US-MVP1 | [User stories — MVP 1](02-requirements/user-stories-mvp1.md) | Accepted | 1.4.0 |
