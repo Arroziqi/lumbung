@@ -1,7 +1,7 @@
 ---
 id: ADR-0025
 title: Capture module for entry parsing, drafts, import and chat conversations
-status: Proposed
+status: Accepted
 date: 2026-12-02
 deciders: [Product Owner, Tech Lead]
 ---

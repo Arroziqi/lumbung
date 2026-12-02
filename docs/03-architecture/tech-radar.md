@@ -38,17 +38,17 @@ don't use yet) · **Hold** (do not use).
 | `golangci-lint` v2 | Adopt | Lint in CI and `make lint` (config `services/api/.golangci.yml`) | ADR-0002, ADR-0018 |
 | `govulncheck` | Adopt | Known-vulnerability scan in CI and `make vuln` | ADR-0018 |
 | Architecture test (`internal/archtest`, plain Go test) | Adopt | Import boundaries, replaces `depguard` | ADR-0002 |
-| Telegram Bot API over `net/http` (in-house client, long polling) | Trial | MVP 2 chat channel; no Telegram library | ADR-0026 (Proposed) |
-| Third-party Go Telegram libraries | Hold | A handful of Bot API methods do not justify a dependency | ADR-0026 (Proposed) |
-| In-process job runner (`platform/jobs`, PostgreSQL advisory locks) | Trial | Weekly recap, reply retry, cleanup | ADR-0027 (Proposed) |
-| Cron-expression scheduler libraries | Hold | Four fixed intervals need no cron syntax | ADR-0027 (Proposed) |
-| XLSX reader on `archive/zip` + `encoding/xml` (in-house, values only) | Trial | MVP 2 spreadsheet import | ADR-0028 (Proposed) |
-| Full-featured Go spreadsheet libraries | Hold | Read-only values need no styles/formulas/writing | ADR-0028 (Proposed) |
+| Telegram Bot API over `net/http` (in-house client, long polling) | Adopt | MVP 2 chat channel; no Telegram library | ADR-0026 |
+| Third-party Go Telegram libraries | Hold | A handful of Bot API methods do not justify a dependency | ADR-0026 |
+| In-process job runner (`platform/jobs`, PostgreSQL advisory locks) | Adopt | Weekly recap, reply retry, cleanup | ADR-0027 |
+| Cron-expression scheduler libraries | Hold | Four fixed intervals need no cron syntax | ADR-0027 |
+| XLSX reader on `archive/zip` + `encoding/xml` (in-house, values only) | Adopt | MVP 2 spreadsheet import | ADR-0028 |
+| Full-featured Go spreadsheet libraries | Hold | Read-only values need no styles/formulas/writing | ADR-0028 |
 | `depguard` / `go-arch-lint` | Hold | Superseded by the architecture test (no extra tool) | ADR-0002 |
 | `oapi-codegen` | Assess | Server stubs from OpenAPI | ADR-0008 |
 | ORMs (GORM, ent) | Hold | — | Hide SQL; conflict with sqlc per-module approach |
 | Message broker (NATS, Kafka, RabbitMQ) | Assess | Events across services | Only at stage S2 |
-| Transactional outbox | Trial | Module-local outbox for chat replies in `capture`; system-wide outbox still Assess (stage S1) | ADR-0025 (Proposed) |
+| Transactional outbox | Trial | Module-local outbox for chat replies in `capture`; system-wide outbox still Assess (stage S1) | ADR-0025 |
 | PostgreSQL RLS | Assess | Defense-in-depth tenancy | ADR-0003 |
 | OpenTelemetry | Assess | Tracing | When >1 service |
 

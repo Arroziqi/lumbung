@@ -1,7 +1,7 @@
 ---
 id: ADR-0028
 title: Read XLSX imports with a minimal standard-library reader (values only)
-status: Proposed
+status: Accepted
 date: 2026-12-02
 deciders: [Product Owner, Tech Lead]
 ---

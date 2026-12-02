@@ -1,7 +1,7 @@
 ---
 id: ADR-0027
 title: In-process background job runner with PostgreSQL leases
-status: Proposed
+status: Accepted
 date: 2026-12-02
 deciders: [Product Owner, Tech Lead]
 ---

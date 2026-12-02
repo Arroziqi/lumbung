@@ -32,10 +32,10 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 5 | BUDGET-ENGINE | [Budget engine](04-domain/budget-engine.md) | Accepted | 1.0.2 |
 | 6 | API-CONTRACT | [OpenAPI contract](../contracts/openapi/openapi.yaml) | Living | 1.11.0 |
 | 6 | DB-SCHEMA | [Database schema](05-data/database-schema.md) | Living | 1.8.0 |
-| 7 | ARCH-OVERVIEW | [System overview](03-architecture/system-overview.md) | Accepted | 1.2.0 |
-| 7 | ARCH-BACKEND | [Backend architecture](03-architecture/backend-architecture.md) | Accepted | 1.0.0 |
-| 7 | ARCH-FRONTEND | [Frontend architecture](03-architecture/frontend-architecture.md) | Accepted | 1.2.0 |
-| 7 | ARCH-CROSS-CUTTING | [Cross-cutting concerns](03-architecture/cross-cutting-concerns.md) | Accepted | 1.1.1 |
+| 7 | ARCH-OVERVIEW | [System overview](03-architecture/system-overview.md) | Accepted | 1.3.0 |
+| 7 | ARCH-BACKEND | [Backend architecture](03-architecture/backend-architecture.md) | Accepted | 1.1.0 |
+| 7 | ARCH-FRONTEND | [Frontend architecture](03-architecture/frontend-architecture.md) | Accepted | 1.3.0 |
+| 7 | ARCH-CROSS-CUTTING | [Cross-cutting concerns](03-architecture/cross-cutting-concerns.md) | Accepted | 1.2.0 |
 | 7 | TECH-RADAR | [Tech radar](03-architecture/tech-radar.md) | Accepted | 1.7.0 |
 | 7 | API-GUIDELINES | [API guidelines](06-api/api-guidelines.md) | Accepted | 1.2.2 |
 | 7 | UX-SPEC | [UX specification](07-design/ux-specification.md) | Accepted | 1.1.0 |
