@@ -23,9 +23,9 @@ interface ShellProps {
 }
 
 /**
- * Frame of the signed-in app at /h/{householdId} (UX spec §2, §3.4; M6). Phones (< md)
+ * Frame of the signed-in app at /h/{householdId} (UX spec §2, §3.4; M6). Phones and tablets (< lg)
  * get a slim top bar (mark, household, avatar), a bottom navigation bar with icons and a
- * floating "+ Catat" button; wider screens keep the navigation and "+ Catat" in the
+ * floating "+ Catat" button; desktops (lg and up) keep the navigation and "+ Catat" in the
  * header. Logging out lives at the bottom of Pengaturan. A household the user is not a
  * member of is reported as not found (SRS-HH-013).
  */
@@ -86,9 +86,9 @@ function Shell({ householdId, back, children, me }: ShellProps & { me: User }) {
             {hh.data ? <p className="truncate text-label text-text">{hh.data.name}</p> : null}
             <p className="truncate text-caption text-text-muted">{role ? `${userName} · ${role}` : userName}</p>
           </div>
-          {/* Wide screens: navigation in the header. Phones get the bottom bar below; only
+          {/* Desktops: navigation in the header. Phones and tablets get the bottom bar below; only
               one of the two is displayed, so one "Navigasi rumah tangga" exists at a time. */}
-          <nav aria-label={t('nav.label')} className="hidden items-center gap-1 md:flex">
+          <nav aria-label={t('nav.label')} className="hidden items-center gap-1 lg:flex">
             {items.map((it) => (
               <Link
                 key={it.href}
@@ -109,13 +109,13 @@ function Shell({ householdId, back, children, me }: ShellProps & { me: User }) {
           </Link>
         </div>
       </header>
-      <main className="mx-auto grid max-w-3xl gap-4 p-4 pb-[calc(var(--lb-nav-bottom-height)+var(--lb-nav-fab-size)+2rem)] sm:p-6 md:pb-6">
+      <main className="mx-auto grid max-w-3xl gap-4 p-4 pb-[calc(var(--lb-nav-bottom-height)+var(--lb-nav-fab-size)+2rem)] sm:p-6 lg:pb-6">
         {back ? <Link className="w-fit text-body-sm font-semibold text-primary-text hover:underline" href={back.href}>← {back.label}</Link> : null}
         {body}
       </main>
       <nav
         aria-label={t('nav.label')}
-        className="fixed inset-x-0 bottom-0 z-20 grid h-[calc(var(--lb-nav-bottom-height)+env(safe-area-inset-bottom))] grid-cols-5 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid h-[calc(var(--lb-nav-bottom-height)+env(safe-area-inset-bottom))] grid-cols-5 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {items.map((it) => (
           <Link

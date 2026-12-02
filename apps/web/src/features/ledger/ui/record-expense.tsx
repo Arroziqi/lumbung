@@ -273,15 +273,15 @@ export function RecordExpenseButton({ householdId, timeZone }: { householdId: st
 
   return (
     <>
-      {/* Phones: a floating round button above the bottom bar (M6); wider screens: in the header. */}
+      {/* Phones and tablets (< lg): a floating round button above the bottom bar (M6); desktops: in the header. */}
       <Button
         size="sm"
-        className="max-md:fixed max-md:right-4 max-md:bottom-[calc(var(--lb-nav-bottom-height)+env(safe-area-inset-bottom)+1rem)] max-md:z-30 max-md:size-[var(--lb-nav-fab-size)] max-md:rounded-full max-md:p-0 max-md:shadow-2"
+        className="max-lg:fixed max-lg:right-4 max-lg:bottom-[calc(var(--lb-nav-bottom-height)+env(safe-area-inset-bottom)+1rem)] max-lg:z-30 max-lg:size-[var(--lb-nav-fab-size)] max-lg:rounded-full max-lg:p-0 max-lg:shadow-2"
         onClick={() => setInitial(freshForm(householdId, timeZone, categories.data ?? []))}
         disabled={categories.isPending}
       >
-        <Icon name="plus" size="lg" className="md:hidden" />
-        <span className="max-md:sr-only">{t('open')}</span>
+        <Icon name="plus" size="lg" className="lg:hidden" />
+        <span className="max-lg:sr-only">{t('open')}</span>
       </Button>
       <Toast
         message={toast?.message ?? null}

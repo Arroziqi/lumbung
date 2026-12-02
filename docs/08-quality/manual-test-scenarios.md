@@ -2,9 +2,9 @@
 id: MANUAL-TESTS
 title: Manual Test Scenarios
 status: Living
-version: 1.7.0
+version: 1.7.1
 owner: Product Owner
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 related: [TEST-STRATEGY, US-MVP1]
 ---
 
@@ -320,12 +320,13 @@ on a Monday to see last week close and this week's new target.
 | -- | ----- | -------- |
 | MT-UI-01 | Phone width (≤ 390 px): open Ringkasan, scroll. | Top bar shows mark, household, avatar and stays on top. A bottom bar shows five items with icons and labels; the current page is highlighted. The round "+" button sits bottom right above the bar. |
 | MT-UI-02 | Phone width: tap "+", record Teh 10k, then tap Batalkan in the toast. | The sheet opens. After saving, the toast appears above the bar and the "+" button, and Batalkan works. |
-| MT-UI-03 | Desktop width (≥ 768 px). | Navigation and "+ Catat" are in the header. No bottom bar and no floating button. |
+| MT-UI-03 | Desktop width (≥ 1024 px). | Navigation and "+ Catat" are in the header. No bottom bar and no floating button. |
 | MT-UI-04 | Open Kategori in the entry sheet, Periode and Kategori on Transaksi, and Zona waktu on Rumah tangga. Use the mouse, then the keyboard (Enter, arrows, Escape). | A styled list opens under the field with a check on the chosen option. The keyboard works. In the sheet, the list is not hidden behind the sheet. |
 | MT-UI-05 | Pengaturan. | Profil, Anggota & undangan, Kategori and Rumah tangga are listed with icons. Below them is a separate red "Keluar" button with an icon, and it logs out. The header and Profil have no Keluar. |
 | MT-UI-06 | Profil without a photo: hover the avatar, then click it. | A camera overlay shows on hover. The click opens the file picker, and the chosen photo is saved. |
 | MT-UI-07 | Profil with a photo: click the avatar. | A menu with Ganti foto and Hapus foto. Both work. |
 | MT-UI-08 | With a photo: open Transaksi, open a transaction, go back, open it again; also Anggota & undangan and the header. Repeat in `pnpm dev`. | The photo shows everywhere, never a broken image. |
+| MT-UI-09 | Tablet width (768–1023 px, e.g. 820 × 1180): open Ringkasan, then tap "+". | Same shell as on a phone: top bar with mark, household and avatar, the bottom bar with five items and the round "+" bottom right. The page content keeps its tablet layout (two columns on Ringkasan). |
 
 ### Run log
 
