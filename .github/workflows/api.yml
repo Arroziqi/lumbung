@@ -55,6 +55,9 @@ jobs:
         run: ./scripts/coverage-gate.sh cover.out
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+      # ADR-0028: the XLSX and CSV readers take untrusted uploads; fuzz each for a bounded time.
+      - name: Fuzz untrusted-input readers (30s per target)
+        run: make fuzz FUZZTIME=30s
   # NFR-01 (testing strategy §8, M5.3): 10k transactions; p95 limits doubled because shared
   # runners vary. The strict limits (dashboard 300 ms, record 200 ms) are checked locally.
   perf:
