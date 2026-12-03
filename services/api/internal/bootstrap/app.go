@@ -88,13 +88,26 @@ func appClock(cfg config.Config, log *slog.Logger) clock.Clock {
 	return clock.StartingAt(cfg.TestClock)
 }
 
-// Run serves and runs the jobs until ctx is cancelled, then shuts down gracefully: the
-// HTTP server first, then the jobs (a run in progress finishes its transaction), then
-// the database pool.
+// Run serves and runs the jobs and module workers (the Telegram poller) until ctx is
+// cancelled, then shuts down gracefully: the HTTP server first, then the jobs (a run in
+// progress finishes its transaction) and workers, then the database pool.
 func (a *App) Run(ctx context.Context) error {
 	jobsCtx, stopJobs := context.WithCancel(ctx)
 	defer stopJobs()
 	a.Jobs.Start(jobsCtx)
+	var waits []func()
+	for _, m := range a.modules {
+		if bm, ok := m.(backgroundModule); ok {
+			waits = append(waits, bm.Background(jobsCtx))
+		}
+	}
+	stopAll := func() {
+		stopJobs()
+		a.Jobs.Wait()
+		for _, w := range waits {
+			w()
+		}
+	}
 	errCh := make(chan error, 1)
 	go func() {
 		a.Log.Info("listening", "addr", a.Cfg.HTTPAddr)
@@ -105,8 +118,7 @@ func (a *App) Run(ctx context.Context) error {
 	}()
 	select {
 	case err := <-errCh:
-		stopJobs()
-		a.Jobs.Wait()
+		stopAll()
 		a.Pool.Close()
 		return fmt.Errorf("http server: %w", err)
 	case <-ctx.Done():
@@ -115,8 +127,7 @@ func (a *App) Run(ctx context.Context) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), a.Cfg.ShutdownTimeout)
 	defer cancel()
 	err := a.server.Shutdown(shutdownCtx)
-	stopJobs()
-	a.Jobs.Wait()
+	stopAll()
 	a.Pool.Close()
 	return err
 }

@@ -33,7 +33,7 @@ ADRs (process: ADR-0001, template: `0000-template.md`, skill: `architecture-deci
 | [0017](0017-native-local-environment.md) | Native local environment; integration tests on real PostgreSQL without Docker | Accepted |
 | [0018](0018-ci-pipeline-and-release-artifacts.md) | CI pipeline, quality tooling, and the API container image | Accepted (rule 7 amended by ADR-0019; workflow table amended by ADR-0020) |
 | [0019](0019-render-service-configured-manually.md) | Amend ADR-0018 — Render service configured in the dashboard, not by Blueprint | Accepted |
-| [0020](0020-e2e-smoke-workflow.md) | Amend ADR-0018 and ADR-0017 — E2E smoke workflow with Playwright and Mailpit | Accepted (§6 test budget amended by ADR-0021; E2E date by ADR-0022) |
+| [0020](0020-e2e-smoke-workflow.md) | Amend ADR-0018 and ADR-0017 — E2E smoke workflow with Playwright and Mailpit | Accepted (§6 test budget amended by ADR-0021; E2E date by ADR-0022; fake Telegram by ADR-0029) |
 | [0021](0021-e2e-per-test-client-ip.md) | Amend ADR-0020 — per-test client IP in the E2E run | Accepted |
 | [0022](0022-test-clock-in-test-mode.md) | Amend ADR-0020 — fixed E2E date through a test-only clock (TEST_CLOCK) | Accepted |
 | [0023](0023-avatar-webp-reencode.md) | Amend ADR-0016 — pure-Go WebP decode and lossless re-encode for profile photos | Accepted |
@@ -42,6 +42,7 @@ ADRs (process: ADR-0001, template: `0000-template.md`, skill: `architecture-deci
 | [0026](0026-telegram-channel-adapter.md) | Telegram channel adapter over the Bot API with long polling, standard library only | Accepted |
 | [0027](0027-in-process-job-runner.md) | In-process background job runner with PostgreSQL leases | Accepted |
 | [0028](0028-xlsx-reading.md) | Read XLSX imports with a minimal standard-library reader (values only) | Accepted |
+| [0029](0029-fake-telegram-bot-api-in-test-mode.md) | Amend ADR-0020 — fake Telegram Bot API inside the API in test mode | Accepted |
 
-ADR-0001..0013 were accepted by the Product Owner on 2026-11-25; ADR-0014 on the same day (choice of design approach); ADR-0017, ADR-0018 and ADR-0019 on 2026-11-29; ADR-0020 and ADR-0021 on 2026-11-30; ADR-0022, ADR-0023 and ADR-0024 on 2026-12-01; ADR-0025..ADR-0028 on 2026-12-02. New ADRs start as `Proposed`. An Accepted ADR can be superseded
+ADR-0001..0013 were accepted by the Product Owner on 2026-11-25; ADR-0014 on the same day (choice of design approach); ADR-0017, ADR-0018 and ADR-0019 on 2026-11-29; ADR-0020 and ADR-0021 on 2026-11-30; ADR-0022, ADR-0023 and ADR-0024 on 2026-12-01; ADR-0025..ADR-0028 on 2026-12-02; ADR-0029 on 2026-12-03 (decided with the M9 plan). New ADRs start as `Proposed`. An Accepted ADR can be superseded
 by a new ADR, never edited in meaning.

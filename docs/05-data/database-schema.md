@@ -2,7 +2,7 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.12.0
+version: 1.13.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
@@ -407,7 +407,8 @@ target, status or revision moved. A concurrent first `PUT` hits
 ## 6a. capture
 
 MVP 2 (ADR-0025). Imports in progress and summaries of confirmed imports
-(SRS-IMP-001..011); links, update log, outbox and chat drafts arrive with M9.
+(SRS-IMP-001..011); the Telegram update log and the chat reply outbox (M9.2); links and
+chat drafts arrive with M9.3 and M9.4.
 
 ```sql
 CREATE TABLE capture.imports (
@@ -465,6 +466,50 @@ are recomputed on confirm. Expired rows of every household are deleted when an i
 starts, a maintenance query that is the one exception to the `household_id` filter, until
 the cleanup jobs of M10 take it over.
 
+### Telegram update log and outbox (M9.2)
+
+```sql
+CREATE TABLE capture.telegram_updates (
+    update_id   BIGINT      NOT NULL,   -- one bot per deployment: the key (BR-024)
+    chat_id     BIGINT      NOT NULL,
+    message_id  BIGINT,
+    from_id     BIGINT,
+    received_at TIMESTAMPTZ NOT NULL,
+    text        TEXT,                   -- linked users only, removed after 30 days (SRS-CHT-010)
+    outcome     TEXT        NOT NULL,   -- unlinked | private_only | ignored (more from M9.3)
+    CONSTRAINT pk_telegram_updates PRIMARY KEY (update_id),
+    CONSTRAINT ck_telegram_updates_outcome CHECK (outcome IN ('unlinked', 'private_only', 'ignored'))
+);
+
+CREATE TABLE capture.outbox (
+    id              UUID        NOT NULL,
+    update_id       BIGINT,
+    method          TEXT        NOT NULL,   -- sendMessage | editMessageText | answerCallbackQuery
+    chat_id         BIGINT      NOT NULL,
+    payload         JSONB       NOT NULL,   -- the reply: text, buttons, message or callback id
+    created_at      TIMESTAMPTZ NOT NULL,
+    attempts        INTEGER     NOT NULL DEFAULT 0,
+    next_attempt_at TIMESTAMPTZ NOT NULL,
+    sent_at         TIMESTAMPTZ,
+    failed_at       TIMESTAMPTZ,
+    last_error      TEXT,
+    CONSTRAINT pk_outbox PRIMARY KEY (id),
+    CONSTRAINT ck_outbox_method CHECK (method IN ('sendMessage', 'editMessageText', 'answerCallbackQuery')),
+    CONSTRAINT ck_outbox_attempts CHECK (attempts >= 0),
+    CONSTRAINT ck_outbox_done CHECK (sent_at IS NULL OR failed_at IS NULL)
+);
+CREATE INDEX ix_outbox_due ON capture.outbox (next_attempt_at) WHERE sent_at IS NULL AND failed_at IS NULL;
+```
+
+Migration `0004_create_chat_log_outbox.sql`. These rows belong to Telegram chats, not
+to a household (the household is resolved per message from the link, SRS-CHN-009), so
+they have no `household_id`. One update is processed in one transaction: the log row
+(`ON CONFLICT DO NOTHING`, so a redelivered update changes nothing) and its replies in
+the outbox (ADR-0025 rule 5). Delivery locks due rows with `FOR UPDATE SKIP LOCKED`;
+retries back off 5 s × 2ⁿ up to 10 min, or Telegram's `retry_after`; 400/403 and rows
+older than 24 h are marked failed. Text of unlinked senders is never stored
+(SRS-CHN-008).
+
 ## 7. Query catalog (main reads)
 
 | Query | Module | Index used |
@@ -496,11 +541,14 @@ the cleanup jobs of M10 take it over.
 | Import for confirmation (locked) | capture | `pk_imports` |
 | Summary by idempotency key (BR-024) | capture | `uq_import_records_key` |
 | Latest confirmed import of the same content (SRS-IMP-008) | capture | `ix_import_records_sha256` |
+| Last processed Telegram update (poller offset) | capture | `pk_telegram_updates` (max) |
+| Due outbox replies (SKIP LOCKED) | capture | `ix_outbox_due` |
 
 ## 8. Change log
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.13.0 | 2026-12-03 | capture migration 0004: `telegram_updates`, `outbox` (M9.2, ADR-0025 rule 5, SRS-CHT-009/010); query catalog rows. |
 | 1.12.0 | 2026-12-03 | capture migration 0003: `import_records` (M8.2b, SRS-IMP-007, 008, BR-024); confirmation locking note; query catalog rows. |
 | 1.11.0 | 2026-12-03 | capture migration 0002: `imports` (M8.2a, SRS-IMP-001..011); §6a; query catalog rows. |
 | 1.10.0 | 2026-12-03 | ledger migration 0005: `source` allows `telegram` (SRS-TRX-015); query catalog: history snapshot, last used category, previous purchase (BR-031). |

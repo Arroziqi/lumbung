@@ -82,3 +82,30 @@ func TestLoadTestClock(t *testing.T) {
 		}
 	}
 }
+
+// ADR-0026, SRS-CHN-011: chat runs with a token, or with the fake Bot API in tests only.
+func TestLoadTelegram(t *testing.T) {
+	t.Parallel()
+	c, err := load(env(map[string]string{"DATABASE_URL": "postgres://x"}))
+	if err != nil || c.ChatEnabled() || c.TelegramAPIBase != "https://api.telegram.org" {
+		t.Fatalf("default: %+v %v", c, err)
+	}
+	c, err = load(env(map[string]string{"DATABASE_URL": "postgres://x", "TELEGRAM_BOT_TOKEN": " 123:abc ", "TELEGRAM_API_BASE": "http://127.0.0.1:9/"}))
+	if err != nil || !c.ChatEnabled() || c.TelegramBotToken != "123:abc" || c.TelegramAPIBase != "http://127.0.0.1:9" {
+		t.Fatalf("token: %+v %v", c, err)
+	}
+	c, err = load(env(map[string]string{"APP_ENV": "test", "DATABASE_URL": "postgres://x", "TELEGRAM_FAKE": "true"}))
+	if err != nil || !c.ChatEnabled() || !c.TelegramFake {
+		t.Fatalf("fake: %+v %v", c, err)
+	}
+	for name, m := range map[string]map[string]string{
+		"fake outside test": {"APP_ENV": "dev", "TELEGRAM_FAKE": "true"},
+		"bad fake":          {"TELEGRAM_FAKE": "maybe"},
+		"bad base":          {"TELEGRAM_API_BASE": "ftp://x"},
+	} {
+		m["DATABASE_URL"] = "postgres://x"
+		if _, err := load(env(m)); err == nil {
+			t.Errorf("%s must fail", name)
+		}
+	}
+}
