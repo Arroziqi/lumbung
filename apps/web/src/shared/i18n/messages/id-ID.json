@@ -401,7 +401,9 @@
       "noMatchTitle": "Tidak ada yang cocok",
       "noMatchLead": "Coba kata kunci, periode, atau kategori lain.",
       "clear": "Hapus filter",
-      "deleted": "Transaksi dihapus."
+      "deleted": "Transaksi dihapus.",
+      "import": "Impor",
+      "imported": "{count} transaksi diimpor"
     },
     "detail": {
       "title": "Detail transaksi",
@@ -629,7 +631,7 @@
       "nothingSaved": "Dibaca di server; belum ada yang disimpan.",
       "empty": "Tulis atau tempel dulu pengeluarannya.",
       "tooLong": "Terlalu panjang (maks. 8.000 karakter). Pakai Impor untuk data besar.",
-      "messages": "Ini ekspor chat dengan {count} pesan. Pesan pertama dimuat di formulir; tempel pesan lain satu per satu (Impor untuk banyak pesan menyusul).",
+      "messages": "Ini ekspor chat dengan {count} pesan.",
       "help": {
         "summary": "Format tabel Lumbung (untuk struk)",
         "columns": "Kolom: nama | jumlah | satuan | harga | total (boleh tambah kategori | tanggal). Minta AI kamu mengubah foto struk ke format ini, lalu tempel di atas.",
@@ -637,7 +639,9 @@
         "copy": "Salin prompt untuk AI",
         "copied": "Prompt disalin.",
         "prompt": "Ubah foto struk ini menjadi tabel Markdown dengan kolom: nama | jumlah | satuan | harga | total. Satu baris per barang. Angka ditulis tanpa \"Rp\". Diskon ditulis sebagai baris sendiri \"DISKON\" dengan angka negatif di kolom total, tepat di bawah barangnya. Tambahkan baris \"TOTAL\" berisi total struk di akhir. Jangan tambahkan teks lain."
-      }
+      },
+      "openImport": "Buka di Impor",
+      "tooMany": "Lebih dari 100 item."
     },
     "draft": {
       "clean": "Terbaca {count} item. Periksa lalu simpan.",
@@ -688,6 +692,82 @@
       "store": "Toko",
       "receipt": "No. nota",
       "skip": "Abaikan"
+    },
+    "import": {
+      "title": "Impor",
+      "lead": "Catat banyak pengeluaran sekaligus dari CSV, XLSX atau sel spreadsheet.",
+      "steps": {
+        "label": "Langkah impor",
+        "source": "Sumber",
+        "columns": "Kolom",
+        "check": "Periksa"
+      },
+      "source": {
+        "file": "Pilih file",
+        "fileHelp": "CSV atau XLSX, maks. 1 MB dan 1.000 baris.",
+        "chosen": "Dipilih: {name}",
+        "clearFile": "Hapus file",
+        "paste": "Atau tempel dari spreadsheet",
+        "pastePlaceholder": "Salin sel dari Excel atau Google Sheets, lalu tempel di sini",
+        "defaultDate": "Tanggal untuk baris tanpa tanggal",
+        "empty": "Pilih file atau tempel datanya dulu.",
+        "next": "Lanjut",
+        "reading": "Membaca…"
+      },
+      "errors": {
+        "too_large": "File lebih dari 1 MB.",
+        "too_many_rows": "Lebih dari 1.000 baris. Bagi menjadi beberapa file.",
+        "too_many_columns": "Lebih dari 30 kolom.",
+        "unreadable": "File tidak terbaca. Simpan ulang sebagai XLSX atau CSV.",
+        "not_utf8": "CSV bukan UTF-8. Simpan ulang sebagai CSV UTF-8 atau XLSX.",
+        "no_rows": "Tidak ada baris data.",
+        "out_of_range": "Lembar itu tidak ada.",
+        "date_in_future": "Tanggal tidak boleh di masa depan.",
+        "expired": "Impor ini sudah kedaluwarsa (24 jam). Mulai lagi.",
+        "has_issues": "Masih ada baris yang perlu dicek.",
+        "unknown": "Impor gagal. Coba lagi."
+      },
+      "columns": {
+        "sheet": "Lembar",
+        "lead": "Cocokkan setiap kolom. Wajib: Nama barang dan salah satu Harga satuan atau Total.",
+        "guessed": "Kolom ditebak dari isinya. Periksa sebelum lanjut.",
+        "fileColumn": "Kolom di file",
+        "contents": "Isinya",
+        "untitled": "Kolom {letter}",
+        "noSamples": "(kosong)",
+        "selectLabel": "Isi kolom {column}",
+        "name_required": "Pilih kolom Nama barang.",
+        "price_required": "Pilih kolom Harga satuan atau Total.",
+        "duplicate_column": "Satu isi hanya boleh dipilih untuk satu kolom.",
+        "back": "Kembali",
+        "check": "Periksa"
+      },
+      "check": {
+        "summary": "{rows} baris → {count} transaksi",
+        "issues": "{count} baris perlu dicek",
+        "skipped": "{count} dilewati",
+        "duplicate": "Data ini sudah diimpor {date} ({rows} baris). Lanjutkan hanya kalau memang belum tercatat.",
+        "groupLabel": "Transaksi {date}",
+        "noCategory": "Tanpa kategori",
+        "items": "{count} item",
+        "noName": "(tanpa nama)",
+        "row": "Baris {row}",
+        "skip": "Lewati",
+        "use": "Pakai",
+        "join": "Gabung dengan atas",
+        "split": "Pisahkan",
+        "fixLabel": "Perbaiki {column}",
+        "apply": "Terapkan",
+        "category": "Kategori",
+        "pickCategory": "Pilih kategori",
+        "onlySkip": "Lewati baris ini atau perbaiki di file lalu impor lagi.",
+        "total": "Total",
+        "save": "Simpan semua",
+        "saving": "Menyimpan…",
+        "blocked": "Perbaiki atau lewati baris yang perlu dicek dulu.",
+        "updating": "Memperbarui…",
+        "back": "Kembali"
+      }
     }
   }
 }

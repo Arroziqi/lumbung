@@ -1,8 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { IssueNote, noteMessage, TextEntryPanel, warningMessage, type DraftIssue, type DraftNote, type DraftWarning, type EntryDraft } from '@/features/capture';
+import { IssueNote, noteMessage, stashImportText, TextEntryPanel, warningMessage, type DraftIssue, type DraftNote, type DraftWarning, type EntryDraft } from '@/features/capture';
 import { ApiError } from '@/shared/api/problem';
 import { formatIDR } from '@/shared/lib/money';
 import { Button } from '@/shared/ui/button';
@@ -81,7 +82,7 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
   const [warnings, setWarnings] = useState<DraftWarning[]>([]);
   const [draftNotes, setDraftNotes] = useState<DraftNote[]>([]);
   const [draftItems, setDraftItems] = useState<number | null>(null);
-  const [messages, setMessages] = useState(0);
+  const [handoff, setHandoff] = useState<{ kind: 'messages' | 'tooMany'; count: number } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [form, setForm] = useState<EntryForm | null>(initial);
   const [errors, setErrors] = useState<EntryErrors>({});
@@ -99,7 +100,7 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
     setWarnings([]);
     setDraftNotes([]);
     setDraftItems(null);
-    setMessages(0);
+    setHandoff(null);
   }, [initial, allowText]);
 
   const chooseMode = (m: Mode) => {
@@ -115,12 +116,16 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
   const loadDrafts = (drafts: EntryDraft[]) => {
     const d = drafts[0];
     if (!d || !form) return;
+    // A WhatsApp export with several messages, or more than 100 items, goes to S-19 Impor
+    // with its text (BR-030 rule 3, UX spec MVP 2 §3.1).
+    if (drafts.length > 1) return setHandoff({ kind: 'messages', count: drafts.length });
+    if (d.issues.some((x) => x.code === 'too_many_items')) return setHandoff({ kind: 'tooMany', count: d.items.length });
+    setHandoff(null);
     setForm(draftToForm(d, form));
     setIssues(d.issues);
     setWarnings(d.warnings);
     setDraftNotes(d.notes);
     setDraftItems(d.items.length);
-    setMessages(drafts.length);
     setErrors({});
     setFormError(null);
     setShowMore(Boolean(d.description));
@@ -291,7 +296,16 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
           ) : null}
           {mode === 'text' ? (
             <div className="overflow-y-auto px-4 py-4">
-              <TextEntryPanel householdId={householdId} text={text} onTextChange={setText} onDrafts={loadDrafts} />
+              {handoff ? (
+                <div className="mb-4 grid gap-2">
+                  <Notice tone="info">{handoff.kind === 'messages' ? tc('text.messages', { count: handoff.count }) : tc('text.tooMany')}</Notice>
+                  <Link href={`/h/${householdId}/transactions/import`} onClick={() => stashImportText(text)}
+                    className="inline-flex min-h-11 w-fit items-center rounded-sm bg-primary px-4 text-body-sm font-semibold text-on-primary hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
+                    {tc('text.openImport')}
+                  </Link>
+                </div>
+              ) : null}
+              <TextEntryPanel householdId={householdId} text={text} onTextChange={(v) => { setText(v); setHandoff(null); }} onDrafts={loadDrafts} />
             </div>
           ) : null}
           <div className={mode === 'text' ? 'hidden' : 'grid gap-4 overflow-y-auto px-4 py-4'}>
@@ -302,7 +316,6 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
                 <Notice tone={issues.length ? 'warning' : 'info'}>
                   {issues.length ? tc('draft.issues', { count: issues.length }) : tc('draft.clean', { count: draftItems })}
                 </Notice>
-                {messages > 1 ? <Notice tone="info">{tc('text.messages', { count: messages })}</Notice> : null}
                 {warnings.map((w, k) => { const m = warningMessage(w); return <Notice key={k} tone="warning">{tc(m.key, m.values)}</Notice>; })}
                 {issueNotes(issues.filter((x) => x.item_index === null && ['line', 'columns', 'items'].includes(x.field)))}
                 <button type="button" className="w-fit text-body-sm font-semibold text-primary-text hover:underline" onClick={() => setMode('text')}>{tc('draft.showText')}</button>

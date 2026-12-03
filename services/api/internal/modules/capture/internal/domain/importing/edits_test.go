@@ -118,6 +118,13 @@ func TestWhatsAppEdits(t *testing.T) {
 	if err != nil || p.Blocking() || p.Total != 13000 || p.Skipped != 1 || len(p.Groups) != 2 || p.Groups[0].Draft.Date.String() != "2026-11-30" {
 		t.Fatalf("%v %+v", err, p)
 	}
+	// a category by name clears the category issue (a member without history)
+	none := history
+	none.LastCategory = nil
+	p, err = WhatsApp(text, today, none, Edits{Fixes: []Fix{{Row: 1, Column: parser.ColCategory, Value: " belanja  DAPUR "}, {Row: 3, Column: parser.ColCategory, Value: "Tidak ada"}}})
+	if err != nil || codes(p.Groups[2].Draft) != nil || *p.Groups[2].Draft.CategoryID != dapur || len(codes(p.Groups[1].Draft)) != 1 {
+		t.Fatalf("category fix: %v %v %v", err, codes(p.Groups[2].Draft), codes(p.Groups[1].Draft))
+	}
 	for name, c := range map[string]struct {
 		ed   Edits
 		want error

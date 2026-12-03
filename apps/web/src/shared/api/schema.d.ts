@@ -623,11 +623,14 @@ export interface paths {
          *
          *     The user's edits (SRS-IMP-006) travel with every request and are applied in this
          *     order: `fixes` replace a cell of a row (a column the source lacks, such as
-         *     `category`, may be set; a WhatsApp message is fixed with column `text`), `skip`
+         *     `category`, may be set; a WhatsApp message takes `text` or `category`, the name of an
+         *     active category), `skip`
          *     leaves rows out, `splits` turn the transaction of a row into one per row, `joins`
          *     put the transactions of the listed rows into one (same date only). 422 on field
          *     `edits` `unknown_row`/`not_supported` (joins or splits of a WhatsApp export), on
-         *     `fixes` `invalid_format`, on `joins` `dates_differ`.
+         *     `fixes` `invalid_format`, on `joins` `dates_differ`. An `unparsed_line` issue from an
+         *     unreadable spreadsheet cell (`#N/A`) names the cell's column in `choices`, so the
+         *     cell can be fixed.
          */
         post: operations["previewImport"];
         delete?: never;

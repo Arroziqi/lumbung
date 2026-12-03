@@ -2,7 +2,7 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.9.0
+version: 1.10.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
@@ -121,6 +121,7 @@ no duplicate rollovers); the lock itself is guarded by the changes test.
 | E2E-09 | Forgot password → reset link from Mailpit → new password works, old session signed out |
 | E2E-10 | MVP 2 text entry: `Le Mineral 26k` (price badge ↑1k), `kangkung 10` (read as Rp10.000), `kopi 18k #b` (issue) → Simpan blocked → fix → saved; the S-08 row shows the badge (US-026, US-037) |
 | E2E-11 | MVP 2 pasted receipt: discount folded into ROTI, TOTAL mismatch warning, Lumbung table help; new household picks a category (US-027) |
+| E2E-12 | MVP 2 import: CSV → proposed columns → fix a price, skip a row, join two transactions → Simpan semua → Transaksi filtered to the imported dates → same file again shows the duplicate warning; a WhatsApp export from S-06 opens in Impor (one transaction per message, category picked); a pasted spreadsheet range (US-032..US-034, BR-030) |
 
 Viewports: 390×844 and 1440×900. Clock control: API started with a fixed-clock flag
 in test mode only (`APP_ENV=test`): Playwright passes `TEST_CLOCK` (default
@@ -144,6 +145,7 @@ A journey runs once the milestone that builds it lands (ADR-0020 §5). Status
 | E2E-05 | runs in full (owner sets next month → all weeks planned, Σ targets = budget; change with reason → revision 2 listed; same amount → no revision; following month suggests the last amount; this month → one current week) | — |
 | E2E-09 | runs in full | — |
 | E2E-10, E2E-11 | run in full (`capture.spec.ts`, M7.3); the a11y scan adds S-06 text mode and a draft with issues and a price badge, and S-08 with a badge | — |
+| E2E-12 | runs in full (`import.spec.ts`, M8.3, two tests); the a11y scan adds S-19 step 3 with an issue | — |
 
 Feature tests outside the E2E IDs follow the same rule. The AC-011-4 test (`budgeting.spec.ts`)
 needs an earlier and a later week in the current month; the fixed E2E date provides both

@@ -426,7 +426,8 @@ func readRow(r sheet.Row, fixes map[int]string, opts Options) (row, bool) {
 			continue
 		}
 		if cell.Kind == sheet.Error {
-			out.issues = append(out.issues, parser.Issue{Code: parser.IssueUnparsedLine, Field: "line", Text: cell.Value})
+			// choices names the column, so the check step can offer a fix for that cell
+			out.issues = append(out.issues, parser.Issue{Code: parser.IssueUnparsedLine, Field: "line", Choices: []string{col}, Text: cell.Value})
 			continue
 		}
 		v := strings.TrimSpace(cell.Value)
@@ -523,22 +524,27 @@ func digits(s string) bool {
 }
 
 // WhatsApp builds the preview of a pasted WhatsApp export: one group per message
-// (BR-030 rule 3, D2-14), parsed like S-06 text. Fixes replace a message's text
-// (column "text"); skipped messages are left out; joins and splits do not apply.
+// (BR-030 rule 3, D2-14), parsed like S-06 text. Fixes replace a message's text (column
+// "text") or set its category by name (column "category", an active category, as a tag
+// would, BR-019 rule 1); skipped messages are left out; joins and splits do not apply.
 func WhatsApp(text string, ref calendar.Date, h parser.History, ed Edits) (Preview, error) {
 	if len(ed.Joins) > 0 || len(ed.Splits) > 0 {
 		return Preview{}, ErrEditKind
 	}
 	msgs := parser.Messages(text, ref)
-	fixes := map[int]string{}
+	fixes, cats := map[int]string{}, map[int]string{}
 	for _, f := range ed.Fixes {
 		if f.Row < 1 || f.Row > len(msgs) {
 			return Preview{}, ErrEditRow
 		}
-		if f.Column != ColText {
+		switch f.Column {
+		case ColText:
+			fixes[f.Row] = f.Value
+		case parser.ColCategory:
+			cats[f.Row] = f.Value
+		default:
 			return Preview{}, ErrEditColumn
 		}
-		fixes[f.Row] = f.Value
 	}
 	skip := map[int]bool{}
 	for _, n := range ed.Skip {
@@ -559,6 +565,9 @@ func WhatsApp(text string, ref calendar.Date, h parser.History, ed Edits) (Previ
 			body = v
 		}
 		d := parser.ParseMessage(body, m.Ref, h)
+		if name, ok := cats[n]; ok {
+			setCategory(&d, name, h)
+		}
 		g := Group{Rows: []int{n}, ItemRows: make([]int, len(d.Items)), Draft: d}
 		for j := range g.ItemRows {
 			g.ItemRows[j] = n
@@ -569,4 +578,25 @@ func WhatsApp(text string, ref calendar.Date, h parser.History, ed Edits) (Previ
 	}
 	slices.SortStableFunc(p.Groups, func(a, b Group) int { return b.Draft.Date.Time().Compare(a.Draft.Date.Time()) })
 	return p, nil
+}
+
+// setCategory gives a draft the active category with that name (ignoring case and
+// spaces) and drops its category issues; an unknown name keeps the draft as it was.
+func setCategory(d *parser.Draft, name string, h parser.History) {
+	key := strings.Join(strings.Fields(strings.ToLower(name)), " ")
+	for _, c := range h.Categories {
+		if c.Archived || strings.Join(strings.Fields(strings.ToLower(c.Name)), " ") != key {
+			continue
+		}
+		id := c.ID
+		d.CategoryID = &id
+		kept := d.Issues[:0]
+		for _, is := range d.Issues {
+			if is.Field != "category" {
+				kept = append(kept, is)
+			}
+		}
+		d.Issues = kept
+		return
+	}
 }

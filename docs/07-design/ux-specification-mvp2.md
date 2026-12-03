@@ -2,7 +2,7 @@
 id: UX-SPEC-MVP2
 title: UX Specification — MVP 2 additions
 status: Accepted
-version: 1.1.1
+version: 1.2.0
 owner: Product Designer
 last_updated: 2026-12-03
 related: [UX-SPEC, PRD-MVP2, SRS-MVP2, US-MVP2, DESIGN-SYSTEM]
@@ -107,11 +107,11 @@ The bottom bar and header navigation are unchanged (five destinations).
   > barangnya. Tambahkan baris "TOTAL" berisi total struk di akhir. Jangan tambahkan
   > teks lain.
 
-- A pasted WhatsApp export with several messages: until S-19 Impor exists (M8), the first
-  message is loaded into the form with the notice "Ini ekspor chat dengan N pesan …"; from M8
-  the text is handed to S-19 (BR-030 rule 3).
-- More than 100 items: the banner says "Lebih dari 100 item. Pakai **Impor**." with a
-  link to S-19 carrying the text.
+- A pasted WhatsApp export with several messages: the panel shows "Ini ekspor chat dengan N
+  pesan." and **Buka di Impor**, which opens S-19 with the text in step 1 (BR-030 rule 3);
+  nothing is loaded into the form. Changing the text removes the notice.
+- More than 100 items: "Lebih dari 100 item." with the same **Buka di Impor** link
+  carrying the text.
 
 ### 3.2 S-16 — Telegram card
 
@@ -150,6 +150,21 @@ desktop the preview table uses the full content width; on phones each group is a
      in rows that are not skipped).
    - After saving: toast "12 transaksi diimpor" and the user lands on Transaksi filtered
      to the imported date range.
+   - Fixing in place (M8.3): an item issue offers an input for its column (price: Total if
+     mapped, else Harga satuan; name; date; an unreadable cell such as `#N/A` names its
+     column) and **Terapkan**; a group without a category offers a category picker for the
+     whole group. An issue with no column to fix says "Lewati baris ini atau perbaiki di
+     file lalu impor lagi." Skipped rows are listed below the groups with **Pakai**.
+   - **Pisahkan** shows on a group with more than one row: it undoes the joins that formed
+     it, else makes one transaction per row. **Gabung dengan atas** shows when the group
+     above has the same date.
+   - A WhatsApp export skips step 2 and goes from step 1 to step 3 (one group per message);
+     its groups can be skipped and given a category, not joined or split.
+   - Phones: the sticky footer sits above the bottom navigation and keeps clear of the
+     **+ Catat** button; the total stays in the summary line.
+   - Errors in step 1: too large, too many rows or columns, unreadable ("Simpan ulang
+     sebagai XLSX atau CSV"), not UTF-8, no rows; an expired import (24 h) returns to
+     step 1.
 
 ### 3.4 S-20 — Bot messages (catalogue)
 
@@ -235,6 +250,7 @@ frontend implementation (tech radar: Assess) and gets a tech-radar row then.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.2.0 | 2026-12-03 | M8.3: S-06 hands a multi-message export or more than 100 items to S-19; S-19 fix-in-place, split/join, WhatsApp path, phone footer, errors. |
 | 1.1.1 | 2026-12-03 | Interim handling of a multi-message WhatsApp export until S-19 (M7.3). |
 | 1.1.0 | 2026-12-03 | Price change badge (§3.5, FR-23); bot copy for price changes and numbers read as thousands; bare numbers no longer an issue (D2-13). |
 | 1.0.0 | 2026-12-02 | Accepted by the Product Owner. |
