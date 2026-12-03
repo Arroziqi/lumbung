@@ -153,12 +153,27 @@ func TestPoller_RepliesOnceAndResumes(t *testing.T) {
 	stop = r.run() // a restart resumes after the last logged update
 	r.bot.Push(fakebot.Inject{FromID: 88, Text: "kopi"})
 	r.waitSent(88, 1)
+	// the fake records the call before the poller marks the row sent: wait for the commit
+	r.waitCount(5, `SELECT count(*) FROM capture.outbox WHERE sent_at IS NOT NULL`)
 	stop()
 	if got := r.bot.SentTo(77); len(got) != 2 {
 		t.Fatalf("redelivered update answered again: %+v", got)
 	}
-	if n := r.count(`SELECT count(*) FROM capture.outbox WHERE sent_at IS NOT NULL`); n != 5 {
-		t.Fatalf("sent outbox rows %d", n)
+}
+
+// waitCount waits until the query returns want.
+func (r *rig) waitCount(want int, sql string, args ...any) {
+	r.t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		n := r.count(sql, args...)
+		if n == want {
+			return
+		}
+		if time.Now().After(deadline) {
+			r.t.Fatalf("%s: %d, want %d", sql, n, want)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 
