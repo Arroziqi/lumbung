@@ -2,7 +2,7 @@
 id: UX-SPEC-MVP2
 title: UX Specification — MVP 2 additions
 status: Accepted
-version: 1.2.0
+version: 1.2.1
 owner: Product Designer
 last_updated: 2026-12-03
 related: [UX-SPEC, PRD-MVP2, SRS-MVP2, US-MVP2, DESIGN-SYSTEM]
@@ -118,8 +118,8 @@ The bottom bar and header navigation are unchanged (five destinations).
 | State | Content |
 | ----- | ------- |
 | Not linked | Title **Telegram**, one line "Catat pengeluaran lewat chat, misalnya `teh 10k`.", button **Hubungkan Telegram**. |
-| Code shown | The deep link as a button **Buka Telegram** (opens `t.me/<bot>?start=…`), a QR code of the same link (for opening Profil on a laptop), "Berlaku 10 menit" with a live countdown, **Buat kode baru**. When the link completes, the card switches to Linked without reload (poll every 3 s while shown, stop after expiry). |
-| Linked | Telegram name or `@username`, "Terhubung sejak 2 Des 2026", **Putuskan** (confirm dialog). Below: **Rekap mingguan** with a Nyala/Mati segmented control and the line "Setiap Senin pukul 07.00". |
+| Code shown | The deep link as a button **Buka Telegram** (opens `t.me/<bot>?start=…`), a QR code of the same link (for opening Profil on a laptop; ADR-0030), "Berlaku 9:59 lagi" as a live countdown (never above 10:00, whatever the device clock), **Buat kode baru**; after expiry "Kode sudah tidak berlaku" with **Buat kode baru**. When the link completes, the card switches to Linked without reload (poll every 3 s while shown, stop after expiry). |
+| Linked | Telegram name or `@username`, "Terhubung sejak 2 Des 2026", **Putuskan** (confirm dialog). Below: **Rekap mingguan** with a Nyala/Mati segmented control and the line "Setiap Senin pukul 07.00" (added with the recap, M10). |
 | Unavailable | The card is not shown (SRS-CHN-011). |
 | Error | Rate limit: "Terlalu sering, coba lagi nanti" under the button. |
 
@@ -250,6 +250,7 @@ frontend implementation (tech radar: Assess) and gets a tech-radar row then.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.2.1 | 2026-12-03 | M9.3: S-16 countdown wording and expiry, QR library; recap control arrives with M10. |
 | 1.2.0 | 2026-12-03 | M8.3: S-06 hands a multi-message export or more than 100 items to S-19; S-19 fix-in-place, split/join, WhatsApp path, phone footer, errors. |
 | 1.1.1 | 2026-12-03 | Interim handling of a multi-message WhatsApp export until S-19 (M7.3). |
 | 1.1.0 | 2026-12-03 | Price change badge (§3.5, FR-23); bot copy for price changes and numbers read as thousands; bare numbers no longer an issue (D2-13). |

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.14.1
+  version: 1.15.0
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1); flexible entry (MVP 2).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -184,6 +184,53 @@ paths:
               schema: { $ref: '#/components/schemas/User' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /me/telegram:
+    get:
+      tags: [capture]
+      operationId: getTelegramLink
+      summary: Telegram chat status and the caller's link (SRS-CHN-010, 011)
+      description: |
+        Any signed-in user. `available` is false when the API runs without a bot token;
+        the web then hides **Hubungkan Telegram** (SRS-CHN-011). The token never appears
+        in any response.
+      responses:
+        '200':
+          description: Status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TelegramStatus' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    delete:
+      tags: [capture]
+      operationId: unlinkTelegram
+      summary: Unlink the caller's Telegram account (SRS-CHN-006)
+      description: Any signed-in user; idempotent. The next Telegram message gets the linking instructions.
+      responses:
+        '204': { description: Unlinked (or nothing was linked). }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /me/telegram/link-code:
+    post:
+      tags: [capture]
+      operationId: createTelegramLinkCode
+      summary: Create a Telegram link code (SRS-CHN-001..003)
+      description: |
+        Any signed-in user. A new code invalidates the caller's earlier unused codes. The
+        code has 128 random bits, is URL-safe, valid 10 minutes and single use, and is
+        stored only as its hash, so it is returned once. `deep_link` opens the bot with
+        `/start <code>`; the web shows it as a button and a QR code. At most 5 codes per
+        user per hour (429, BR-028). 409 `chat_unavailable` when the API runs without a
+        bot token.
+      responses:
+        '201':
+          description: Code created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TelegramLinkCode' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /me/avatar:
     put:
@@ -1806,6 +1853,31 @@ components:
         date_from: { type: string, format: date }
         date_to: { type: string, format: date }
         confirmed_at: { type: string, format: date-time }
+
+    TelegramStatus:
+      type: object
+      required: [available, bot_username, link]
+      properties:
+        available: { type: boolean, description: 'False when chat is disabled (no bot token, SRS-CHN-011).' }
+        bot_username: { type: [string, 'null'], description: 'The bot, without @; null when unavailable.' }
+        link:
+          oneOf:
+            - $ref: '#/components/schemas/TelegramLink'
+            - type: 'null'
+    TelegramLink:
+      type: object
+      required: [name, username, linked_at]
+      properties:
+        name: { type: string, description: Telegram first name. }
+        username: { type: [string, 'null'], description: 'Telegram username without @.' }
+        linked_at: { type: string, format: date-time }
+    TelegramLinkCode:
+      type: object
+      required: [code, deep_link, expires_at]
+      properties:
+        code: { type: string, pattern: '^[A-Za-z0-9_-]{22,64}$' }
+        deep_link: { type: string, format: uri, description: 'https://t.me/<bot>?start=<code>' }
+        expires_at: { type: string, format: date-time }
 
     # ── budgeting ──
     PutBudgetRequest:

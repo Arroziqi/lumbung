@@ -2,7 +2,7 @@
 id: TECH-RADAR
 title: Technology Radar
 status: Accepted
-version: 1.7.0
+version: 1.8.0
 owner: Tech Lead
 last_updated: 2026-12-02
 ---
@@ -72,7 +72,7 @@ don't use yet) · **Hold** (do not use).
 | ESLint 9 + `eslint-config-next` + `eslint-plugin-boundaries` 7 | Adopt | Lint; feature import policies. ESLint 10 is on hold until Next's lint plugins support it | ADR-0010 |
 | pnpm 11 | Adopt | Package manager; optional native build scripts disabled in `pnpm-workspace.yaml` | ADR-0010 |
 | Global state libs (Redux, Zustand) | Hold | — | Not needed in MVP 1 |
-| QR code generator (browser library) | Assess | QR of the Telegram link on Profil (SRS-CHN-003); library chosen with the UX of S-16 | — |
+| `qrcode` 1.5 (npm) | Adopt | QR of the Telegram link on Profil, drawn in the browser (SRS-CHN-003) | ADR-0030 |
 | PWA / offline | Assess | Faster mobile recording | After MVP 1 |
 
 ## Design

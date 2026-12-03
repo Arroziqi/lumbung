@@ -48,6 +48,7 @@ type Module struct {
 	resolver Resolver
 	delivery InvitationDelivery
 	peers    Peers
+	primary  Primary
 }
 
 // New constructs the module.
@@ -68,11 +69,14 @@ func New(d Deps) *Module {
 		TrustedProxyHops: d.TrustedProxyHops,
 		RequireAuth:      auth.Require(d.Tokens), RequireMember: auth.RequireMember(res),
 	}
-	return &Module{http: h, resolver: res, delivery: delivery{app.RecordInvitationSent{Deps: core}}, peers: peers{app.SharesHousehold{Deps: core}}}
+	return &Module{http: h, resolver: res, delivery: delivery{app.RecordInvitationSent{Deps: core}}, peers: peers{app.SharesHousehold{Deps: core}}, primary: primary{app.ListMyHouseholds{Deps: core}}}
 }
 
 // Resolver returns the membership resolver for other modules' household-scoped routes.
 func (m *Module) Resolver() Resolver { return m.resolver }
+
+// Primary returns the contract capture uses to pick a chat user's household (D2-10).
+func (m *Module) Primary() Primary { return m.primary }
 
 // Peers returns the contract identity uses for profile photo access (ADR-0023).
 func (m *Module) Peers() Peers { return m.peers }

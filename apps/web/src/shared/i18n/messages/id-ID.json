@@ -768,6 +768,25 @@
         "updating": "Memperbarui…",
         "back": "Kembali"
       }
+    },
+    "telegram": {
+      "title": "Telegram",
+      "lead": "Catat pengeluaran lewat chat, misalnya teh 10k.",
+      "connect": "Hubungkan Telegram",
+      "codeLead": "Buka tautan ini di HP yang ada Telegram-nya, lalu tekan Start. Di laptop, pindai kode QR dengan HP.",
+      "open": "Buka Telegram",
+      "qrAlt": "Kode QR untuk membuka bot Lumbung di Telegram",
+      "expires": "Berlaku {time} lagi",
+      "expired": "Kode sudah tidak berlaku. Buat kode baru.",
+      "newCode": "Buat kode baru",
+      "account": "Akun",
+      "since": "Terhubung sejak",
+      "unlink": "Putuskan",
+      "unlinkTitle": "Putuskan Telegram?",
+      "unlinkBody": "Pesan dari akun Telegram ini tidak akan dicatat lagi sampai kamu menghubungkannya kembali.",
+      "cancel": "Batal",
+      "rateLimited": "Terlalu sering, coba lagi nanti",
+      "failed": "Gagal membuat kode. Coba lagi."
     }
   }
 }

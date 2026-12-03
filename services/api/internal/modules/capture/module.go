@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -26,6 +27,7 @@ import (
 	"lumbung/services/api/internal/modules/capture/internal/domain/parser"
 	"lumbung/services/api/internal/modules/capture/internal/domain/sheet"
 	"lumbung/services/api/internal/modules/household"
+	"lumbung/services/api/internal/modules/identity"
 	"lumbung/services/api/internal/modules/ledger"
 	"lumbung/services/api/internal/platform/auth"
 	"lumbung/services/api/internal/platform/clock"
@@ -48,6 +50,11 @@ type Deps struct {
 	Writer  ledger.TransactionWriter
 	Chat    ChatConfig
 	Log     *slog.Logger
+	// Chat users (M9.3): the household a user acts in (D2-10) and display names.
+	Households household.Primary
+	Users      identity.UserDirectory
+	// WebBaseURL builds the onboarding link in bot replies (SRS-CHN-009).
+	WebBaseURL string
 }
 
 // ChatConfig configures the Telegram channel (ADR-0026).
@@ -94,6 +101,46 @@ func New(d Deps) *Module {
 	return m
 }
 
+// botUser caches the bot's username from getMe (SRS-CHN-003); errors are retried on the
+// next call.
+type botUser struct {
+	mu   sync.Mutex
+	name string
+	get  func(ctx context.Context) (telegram.User, error)
+}
+
+func (b *botUser) Username(ctx context.Context) (string, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.name == "" {
+		u, err := b.get(ctx)
+		if err != nil {
+			return "", err
+		}
+		b.name = u.Username
+	}
+	return b.name, nil
+}
+
+// primary adapts household.Primary to app.Households.
+type primary struct{ p household.Primary }
+
+func (p primary) Primary(ctx context.Context, userID ids.ID) (app.HouseholdRef, bool, error) {
+	h, _, ok, err := p.p.PrimaryHousehold(ctx, userID)
+	return app.HouseholdRef{ID: h.ID, Name: h.Name, Timezone: h.Timezone}, ok, err
+}
+
+// names adapts identity.UserDirectory to app.Users.
+type names struct{ d identity.UserDirectory }
+
+func (n names) Name(ctx context.Context, userID ids.ID) (string, error) {
+	us, err := n.d.GetUsers(ctx, []ids.ID{userID})
+	if err != nil {
+		return "", err
+	}
+	return us[userID].FullName, nil
+}
+
 // chat builds the Telegram channel when it is configured (ADR-0026 rule 6).
 func (m *Module) chat(d Deps) {
 	c := d.Chat
@@ -101,14 +148,23 @@ func (m *Module) chat(d Deps) {
 		m.fake = fakebot.New(d.Clock.Now)
 		c.Token, c.APIBase = "fake", strings.TrimRight(c.SelfURL, "/")+"/api/v1"+FakePath
 	}
+	links := postgres.NewLinks(d.UoW)
+	m.http.TelegramStatus = app.GetTelegramStatus{Links: links}
+	m.http.CreateLinkCode = app.CreateLinkCode{Links: links, UoW: d.UoW, Clock: d.Clock}
+	m.http.Unlink = app.Unlink{Links: links}
 	if c.Token == "" {
 		d.Log.Warn("TELEGRAM_BOT_TOKEN not set: chat disabled")
 		return
 	}
 	repo := postgres.NewChat(d.UoW)
 	bot := telegram.NewClient(c.APIBase, c.Token)
+	me := &botUser{get: bot.GetMe}
+	m.http.TelegramStatus.Bot, m.http.CreateLinkCode.Bot = me, me
 	m.deliver = app.DeliverReplies{Repo: repo, Channel: bot, UoW: d.UoW, Clock: d.Clock, Log: d.Log}
-	handle := app.HandleUpdate{Repo: repo, UoW: d.UoW, Clock: d.Clock, NewID: ids.New}
+	handle := app.HandleUpdate{
+		Repo: repo, Links: links, Households: primary{d.Households}, Users: names{d.Users}, UoW: d.UoW, Clock: d.Clock, NewID: ids.New,
+		OnboardingURL: strings.TrimRight(d.WebBaseURL, "/") + "/onboarding",
+	}
 	m.poller = &telegram.Poller{Bot: bot, Lock: d.UoW, Handle: handle.Execute, Last: repo.LastUpdateID, Deliver: m.deliver.Execute, Log: d.Log}
 	if c.Fake {
 		m.poller.Timeout = fakebot.MaxWait

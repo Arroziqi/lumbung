@@ -31,6 +31,16 @@ type movable struct {
 func (m *movable) Now() time.Time      { m.mu.Lock(); defer m.mu.Unlock(); return m.t }
 func (m *movable) add(d time.Duration) { m.mu.Lock(); m.t = m.t.Add(d); m.mu.Unlock() }
 
+type noHousehold struct{}
+
+func (noHousehold) Primary(context.Context, ids.ID) (app.HouseholdRef, bool, error) {
+	return app.HouseholdRef{}, false, nil
+}
+
+type noName struct{}
+
+func (noName) Name(context.Context, ids.ID) (string, error) { return "", nil }
+
 type rig struct {
 	t       *testing.T
 	uow     *database.UnitOfWork
@@ -54,7 +64,7 @@ func newRig(t *testing.T) *rig {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	r := &rig{t: t, uow: uow, clock: clk, bot: bot, repo: repo}
 	r.deliver = app.DeliverReplies{Repo: repo, Channel: client, UoW: uow, Clock: clk, Log: log}
-	handle := app.HandleUpdate{Repo: repo, UoW: uow, Clock: clk, NewID: ids.New}
+	handle := app.HandleUpdate{Repo: repo, Links: postgres.NewLinks(uow), Households: noHousehold{}, Users: noName{}, UoW: uow, Clock: clk, NewID: ids.New}
 	r.poller = func() *telegram.Poller {
 		return &telegram.Poller{Bot: client, Lock: uow, Handle: handle.Execute, Last: repo.LastUpdateID, Deliver: r.deliver.Execute,
 			Log: log, Timeout: 200 * time.Millisecond, Sleep: func(ctx context.Context, d time.Duration) {
@@ -143,12 +153,27 @@ func TestPoller_RepliesOnceAndResumes(t *testing.T) {
 	stop = r.run() // a restart resumes after the last logged update
 	r.bot.Push(fakebot.Inject{FromID: 88, Text: "kopi"})
 	r.waitSent(88, 1)
+	// the fake records the call before the poller marks the row sent: wait for the commit
+	r.waitCount(5, `SELECT count(*) FROM capture.outbox WHERE sent_at IS NOT NULL`)
 	stop()
 	if got := r.bot.SentTo(77); len(got) != 2 {
 		t.Fatalf("redelivered update answered again: %+v", got)
 	}
-	if n := r.count(`SELECT count(*) FROM capture.outbox WHERE sent_at IS NOT NULL`); n != 5 {
-		t.Fatalf("sent outbox rows %d", n)
+}
+
+// waitCount waits until the query returns want.
+func (r *rig) waitCount(want int, sql string, args ...any) {
+	r.t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		n := r.count(sql, args...)
+		if n == want {
+			return
+		}
+		if time.Now().After(deadline) {
+			r.t.Fatalf("%s: %d, want %d", sql, n, want)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 
@@ -177,7 +202,7 @@ func TestPoller_OneInstance(t *testing.T) {
 func TestOutbox_Retry(t *testing.T) {
 	r := newRig(t)
 	ctx := context.Background()
-	handle := app.HandleUpdate{Repo: r.repo, UoW: r.uow, Clock: r.clock, NewID: ids.New}
+	handle := app.HandleUpdate{Repo: r.repo, Links: postgres.NewLinks(r.uow), Households: noHousehold{}, Users: noName{}, UoW: r.uow, Clock: r.clock, NewID: ids.New}
 	in := func(id, chatID int64) app.Incoming {
 		return app.Incoming{UpdateID: id, ChatID: chatID, Private: true, FromID: chatID}
 	}

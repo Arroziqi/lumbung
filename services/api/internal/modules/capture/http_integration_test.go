@@ -40,11 +40,18 @@ type env struct {
 	h      *httptest.Server
 	pool   *pgxpool.Pool
 	tokens *auth.Tokens
+	capt   *capture.Module
 }
 
 // newEnv wires the real modules as bootstrap does: capture reads ledger only through
 // ledger.HistoryReader (ADR-0025).
 func newEnv(t *testing.T) *env {
+	t.Helper()
+	return newChatEnv(t, capture.ChatConfig{})
+}
+
+// newChatEnv is newEnv with the Telegram channel configured (M9.3 link tests).
+func newChatEnv(t *testing.T, chat capture.ChatConfig) *env {
 	t.Helper()
 	pool := dbtest.New(t, identity.Migrations(), household.Migrations(), ledger.Migrations(), capture.Migrations())
 	keys, err := auth.NewKeyring(auth.GenerateKey(), "")
@@ -58,7 +65,12 @@ func newEnv(t *testing.T) *env {
 	ident := identity.New(identity.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Limiter: ratelimit.New(clock.System{})})
 	house := household.New(household.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Users: ident.Directory(), Limiter: ratelimit.New(clock.System{}), WebBaseURL: "http://web.test"})
 	led := ledger.New(ledger.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), Users: ident.Directory()})
-	capt := capture.New(capture.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), History: led.History(), Writer: led.Writer()})
+	capt := capture.New(capture.Deps{
+		UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), History: led.History(), Writer: led.Writer(),
+		Households: house.Primary(), Users: ident.Directory(), WebBaseURL: "http://web.test", Chat: chat,
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	e.capt = capt
 	bus.Subscribe(household.HouseholdCreated{}.EventName(), "ledger.SeedDefaultCategories", events.SyncInTx, led.SeedDefaultCategories())
 	logOut := io.Discard
 	if os.Getenv("TEST_LOG") != "" {
@@ -132,7 +144,12 @@ type world struct {
 
 func newWorld(t *testing.T) world {
 	t.Helper()
-	e := newEnv(t)
+	return worldOf(t, newEnv(t))
+}
+
+// worldOf creates the household of a world in e: Ani (owner), Budi (member), Cici (no household).
+func worldOf(t *testing.T, e *env) world {
+	t.Helper()
 	_, owner := e.user("Ani Lestari")
 	member, memberTok := e.user("Budi")
 	_, stranger := e.user("Cici")
@@ -302,7 +319,10 @@ func TestCapture_ContractCoverage(t *testing.T) {
 	t.Run("import validation", TestImport_Validation)
 	t.Run("confirm", TestImport_Confirm)
 	t.Run("confirm matrix", TestImport_ConfirmAuthorization)
-	for _, op := range []string{"parseEntry", "startImport", "getImport", "previewImport", "confirmImport"} {
+	t.Run("telegram matrix", TestTelegramLink_Authorization)
+	t.Run("telegram flow", TestTelegramLink_Flow)
+	t.Run("telegram unavailable", TestTelegramLink_Unavailable)
+	for _, op := range []string{"parseEntry", "startImport", "getImport", "previewImport", "confirmImport", "getTelegramLink", "createTelegramLinkCode", "unlinkTelegram"} {
 		if !contracttest.Covered(op) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}

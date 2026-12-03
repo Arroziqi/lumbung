@@ -54,9 +54,11 @@ type Server struct {
 	now      func() time.Time
 }
 
-// New returns an empty fake; now stamps injected messages.
+// New returns an empty fake; now stamps injected messages. Update IDs start at the wall
+// clock in milliseconds, so they keep growing across API restarts as Telegram's do: a
+// database that outlives the process (the E2E database) never holds a higher one.
 func New(now func() time.Time) *Server {
-	return &Server{nextID: 1000, nextMsg: 1, failures: map[string][]failure{}, signal: make(chan struct{}), now: now}
+	return &Server{nextID: time.Now().UnixMilli(), nextMsg: 1, failures: map[string][]failure{}, signal: make(chan struct{}), now: now}
 }
 
 // Handler serves the Bot API and the control endpoints.

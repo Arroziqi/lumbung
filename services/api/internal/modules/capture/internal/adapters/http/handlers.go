@@ -21,12 +21,20 @@ type Handlers struct {
 	GetImport     app.GetImport
 	PreviewImport app.PreviewImport
 	ConfirmImport app.ConfirmImport
-	RequireAuth   func(http.Handler) http.Handler
-	RequireMember func(http.Handler) http.Handler
+	// Telegram link (M9.3); user-scoped, no household.
+	TelegramStatus app.GetTelegramStatus
+	CreateLinkCode app.CreateLinkCode
+	Unlink         app.Unlink
+	RequireAuth    func(http.Handler) http.Handler
+	RequireMember  func(http.Handler) http.Handler
 }
 
 // Routes mounts the endpoints on the /api/v1 router.
 func (h *Handlers) Routes(r chi.Router) {
+	u := r.With(h.RequireAuth)
+	u.Get("/me/telegram", h.getTelegramLink)
+	u.Delete("/me/telegram", h.unlinkTelegram)
+	u.Post("/me/telegram/link-code", h.createTelegramLinkCode)
 	m := r.With(h.RequireAuth, h.RequireMember)
 	m.Post("/households/{householdId}/entry-drafts/parse", h.parse)
 	m.Post("/households/{householdId}/imports", h.startImport)

@@ -9,6 +9,14 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type CaptureChannelLink struct {
+	UserID           uuid.UUID
+	TelegramUserID   int64
+	TelegramName     string
+	TelegramUsername pgtype.Text
+	LinkedAt         pgtype.Timestamptz
+}
+
 type CaptureImport struct {
 	ID            uuid.UUID
 	HouseholdID   uuid.UUID
@@ -34,6 +42,15 @@ type CaptureImportRecord struct {
 	DateFrom         pgtype.Date
 	DateTo           pgtype.Date
 	ConfirmedAt      pgtype.Timestamptz
+}
+
+type CaptureLinkCode struct {
+	CodeSha256 []byte
+	UserID     uuid.UUID
+	CreatedAt  pgtype.Timestamptz
+	ExpiresAt  pgtype.Timestamptz
+	UsedAt     pgtype.Timestamptz
+	RevokedAt  pgtype.Timestamptz
 }
 
 type CaptureOutbox struct {
