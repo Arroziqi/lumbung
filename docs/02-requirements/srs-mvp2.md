@@ -1,10 +1,10 @@
 ---
 id: SRS-MVP2
 title: Software Requirements Specification — MVP 2
-status: Draft
-version: 0.3.0
+status: Accepted
+version: 1.1.0
 owner: Tech Lead
-last_updated: 2026-12-02
+last_updated: 2026-12-03
 related: [PRD-MVP2, SRS-MVP1, GOV-OPEN-QUESTIONS]
 ---
 
@@ -88,7 +88,7 @@ stays the only source of report figures (P4).
 | SRS-PRS-006 | The parser MUST NOT drop any non-empty input line silently: each line MUST end up as an item, part of an item, a recognized header/footer line (BR-020), a date or note line, or an `unparsed_line` issue. | Must | FR-13 |
 | SRS-PRS-007 | Parsing a 50-line text MUST take ≤ 50 ms p95 server side (history snapshot already loaded). | Must | NFR-11 |
 | SRS-PRS-008 | The parser MUST be exposed to the web app as an operation that returns a draft without saving anything (`parseEntry`, any member). | Must | FR-18 |
-| SRS-PRS-009 | Before parsing, the system MUST load the household history snapshot: for item names of live transactions in the last 180 days, the most frequent category (archived → none), unit and price basis, grouped case-insensitively (same data and window as SRS-TRX-014), plus the active categories and the sender's last used category. | Must | FR-22 |
+| SRS-PRS-009 | Before parsing, the system MUST load the household history snapshot: for item names of live transactions in the last 180 days, the most frequent category (archived → none), unit and price basis, grouped case-insensitively (same data and window as SRS-TRX-014), plus the active categories, the sender's last used category, and for each item name + unit the last unit price and its date (BR-031). | Must | FR-22, FR-23 |
 | SRS-PRS-010 | Household data MUST NOT leave the system during parsing (no external service). | Must | FR-22, D2-02 |
 
 ### 2.3 Entry draft and confirmation
@@ -163,6 +163,18 @@ stays the only source of report figures (P4).
 | SRS-TRX-015 | `source` MUST accept `web` and `telegram` (MVP 1 SRS-TRX-012 allowed `web` only). Web text entry and import use `web`. | Must | FR-16 |
 | SRS-TRX-016 | The ledger MUST offer, through its public contract, record and update calls usable by another module on behalf of a member (actor = that member), with the same validation, authorization and events as the HTTP operations. | Must | SRS-DRF-001 |
 | SRS-TRX-017 | The ledger MUST offer a call that records several transactions in one database transaction for import (SRS-IMP-007), publishing one `TransactionRecorded` per transaction after commit. | Must | FR-19 |
+| SRS-TRX-018 | Transaction reads (detail, list rows) MUST include, per item, its price change per BR-031 (previous unit price, previous date, change), computed by the ledger at read time. | Must | FR-23 |
+| SRS-TRX-019 | The ledger MUST offer `PriceChanges(household, from, to)` through its public contract for the month view (BR-031 rule 5), used by reporting and the weekly recap. | Must | FR-23 |
+
+### 2.9 Price changes
+
+| ID | Requirement | Priority | Source |
+| -- | ----------- | -------- | ------ |
+| SRS-PRC-001 | Drafts (`parseEntry`, chat) MUST carry each item's price change per BR-031 against the history, computed by the server. | Must | FR-23 |
+| SRS-PRC-002 | The chat reply after recording MUST list price changes under the items ("Le Mineral naik Rp1.000 (Rp25.000 → Rp26.000)"). | Must | FR-23 |
+| SRS-PRC-003 | S-08 rows and S-09 items MUST show the badge of BR-031 rule 3–4 with the details on hover and on keyboard focus. | Must | FR-23 |
+| SRS-PRC-004 | The monthly report MUST include "Harga berubah bulan ini" (BR-031 rule 5): item, old → new unit price, change; empty state when none. | Must | FR-23 |
+| SRS-PRC-005 | The weekly recap MUST add one line with up to 3 items whose price rose most in the ended week, when any. | Should | FR-23 |
 
 ---
 
@@ -187,9 +199,9 @@ and the spaces between number and suffix:
   form and the parser agree; parity through `contracts/fixtures/amounts.json`).
 - Numbers taken as quantities by BR-015 or BR-016 (for example the `2` in
   `TEH PUCUK 2 3.500 7.000`) are not amounts.
-- Other plain digits **below 1 000** without suffix or `rp` are a **bare number**: the amount is
-  uncertain (`ambiguous_amount`, blocking), and the issue offers both readings
-  (`10` → Rp10 or Rp10.000). See OQ-20.
+- Other plain digits **below 1 000** without suffix or `rp` are a **bare number** and are
+  read as **thousands** (`10` → 10000), with the note "dibaca Rp10.000" on the item
+  (D2-13, OQ-20). A bare `0` is Rp0.
 - Amounts MUST respect SRS-TRX-004 limits; above them the item gets `out_of_range`.
 
 ### BR-015 Quantity and unit expressions
@@ -294,19 +306,40 @@ Categories from rules 2 and 3 are not issues; the reply shows them so the user c
 In a table, the header row is found by BR-022 first; the rules below apply to the
 remaining lines and to free text.
 
-- Lines whose first word (ignoring case) is one of `TOTAL`, `SUBTOTAL`, `SUB TOTAL`,
-  `GRAND TOTAL`, `TOTAL BELANJA`, `TUNAI`, `CASH`, `KEMBALI`, `KEMBALIAN`, `PPN`, `DPP`,
+- Lines whose first word or words (ignoring case and punctuation) are one of `TOTAL`,
+  `SUBTOTAL`, `SUB TOTAL`, `GRAND TOTAL`, `TOTAL BELANJA`, `TOTAL ITEM`, `TOTAL DISC`,
+  `JUMLAH`, `JUMLAH BARANG`, `TUNAI`, `CASH`, `KEMBALI`, `KEMBALIAN`, `PPN`, `DPP`,
   `PAJAK`, `NON TUNAI`, `DEBIT`, `KREDIT`, `QRIS`, `BAYAR`, `TERIMA KASIH`, `HARGA JUAL`,
-  `ITEM`, `QTY`, or that hold only a time, a phone number, a cashier/receipt code or a
-  date, are **header/footer** lines and are not items.
-- The amount on the first `TOTAL`/`GRAND TOTAL`/`TOTAL BELANJA` line is the **stated
-  total** (SRS-DRF-005).
-- A date on a header line becomes the transaction date per BR-018 if no other date is given.
+  `ANDA HEMAT`, `ITEM`, `QTY`, `TGL`, or that hold only a time, a phone number, a
+  cashier/receipt code or a date, are **header/footer** lines and are not items.
+- A line with a **date-time stamp** (a date followed by a time such as `09:41` or
+  `06:46`, in any BR-018 format, also `14.09.16` = dd.mm.yy) is a header line; its date is
+  the transaction date when no other date is given.
+- **Stated total** (SRS-DRF-005): the amount on the first line that starts with, in this
+  order of preference, `TOTAL BELANJA`, `GRAND TOTAL`, `TOTAL` (alone, followed by `:` or
+  the amount), `JUMLAH` (alone or with `:`); `SUBTOTAL` only when none of these exists.
+  `TOTAL ITEM`, `TOTAL DISC` and `JUMLAH BARANG` are never the stated total. A line that is
+  only an amount plus `dibayar` or `bayar` (`79k dibayar`) is also the stated total.
+- **Receipt mode:** the text is a receipt when it has at least one header/footer line from
+  this rule. In receipt mode:
+  - a number joined to a unit (`85gr`, `2L`, `72G`, `200ML`) and a bare number between
+    words of the name (`BERRY 225`) stay part of the **product name**; the quantity comes
+    from the receipt layout (BR-016 rule 2) or a quantity line;
+  - a **quantity line** with no name, `x3 2.900` or `3 x 2.900`, gives quantity and unit
+    price to the next item line; that line's amount must equal `round_half_up(q × p)`;
+  - an amount in brackets, `(1,300)` or `(1)`, is negative;
+  - a **void line**: an item line with quantity `-1` (or a negative line total) whose name
+    and unit price equal an earlier item cancels that item; both are left out and a note
+    records it ("dibatalkan di struk").
 - A line starting with `DISKON`, `DISC`, `HEMAT`, `POTONGAN`, `PROMO`, `VOUCHER`, or whose
   only amount is negative, is a **discount line**: its amount is subtracted from the line
   total of the nearest item above it (that item becomes `total` basis) and a note records
   it (D2-08). A discount larger than that item's line total, or with no item above, is
   `ambiguous_discount` (blocking).
+- A discount line printed **after** `HARGA JUAL`, `SUBTOTAL` or `TOTAL ITEM` (a
+  receipt-level discount, e.g. `DISKON FRISIAN FLAG : (1,300)`) applies to the item whose
+  name starts with a word of the discount text, when exactly one item matches; otherwise
+  it is `ambiguous_discount` (blocking) with every item as a choice.
 - The first line, if it has no amount and is not a date, is a store name when at least
   one later line is an item with an amount: it becomes the transaction description when
   no other description is given. Otherwise it is an item without an amount
@@ -320,7 +353,7 @@ message from the catalogue.
 | ---- | -------- | ---- |
 | `missing_amount` | blocking | item with a name and no amount |
 | `missing_name` | blocking | amount with no name |
-| `ambiguous_amount` | blocking | bare number (BR-014) or several amounts (BR-016) |
+| `ambiguous_amount` | blocking | several amounts on one line (BR-016) |
 | `ambiguous_unit` | blocking | BR-015 fraction without unit |
 | `ambiguous_discount` | blocking | BR-020 |
 | `future_date` | blocking | BR-018 |
@@ -438,6 +471,49 @@ week's target. Without a budget for that week, actual and top categories only.
   D2-10; every message re-checks membership (SRS-CHN-009). There is no other way to act
   as a user from chat.
 
+### BR-029 Notes-app habits
+Seen in the household's own notes (corpus, M7.0):
+1. Leading list marks are removed: `- [x]`, `- [ ]`, `[x]`, `-`, `*`, `•`, `1.` and `1)`.
+   They carry no meaning for recording.
+2. Emoji and symbols with no letters or digits (`✅`, `❌`, `❗️`) are removed.
+3. A number in brackets right after the name, with an optional unit, is the
+   **quantity**: `Jeruk (4) 3k` = 4 pcs for Rp3.000; `Wortel (3buah) 2k` = 3 pcs.
+4. A plain integer directly before an amount token with `k`/`rb`/`jt` or a thousands
+   separator is the **quantity** when no other quantity is given: `Telur 6 10k` = 6 pcs
+   for Rp10.000.
+5. The word `beli` is not part of an item name (`Telur Beli 6 10k` → `Telur`).
+6. Text from an unclosed `(` to the end of the line is a note (BR-017 rule 4).
+
+### BR-030 Pasted WhatsApp export
+1. A line starting with `[dd/mm/yy, hh.mm.ss] Name:` (also `[dd/mm/yyyy, hh:mm]` and the
+   form without brackets `dd/mm/yy hh.mm - Name:`) starts a **message**; the prefix is
+   removed and its date is the message's reference date (BR-018).
+2. Each message is **one transaction** (D2-14). Lines after a message line without a new
+   prefix belong to that message.
+3. In chat and in S-06, text with one message is parsed as usual. Text with several
+   messages pasted into S-06 gets the banner "Ini ekspor chat dengan N pesan. Buka di
+   Impor." and is handed to S-19, which shows one group per message (BR-023).
+
+### BR-031 Price change
+1. For each item of a transaction, the **previous purchase** is the most recent item of
+   a live transaction in the same household with the same name (ignoring case and
+   repeated spaces) and the same unit, dated before the transaction date, or on the
+   same date and recorded earlier.
+2. **Price change** = this item's unit price − the previous purchase's unit price
+   (BR-002 stored unit prices, integer IDR). Zero → no change. No previous purchase → no
+   change.
+3. Shown as a badge: `↑` for a rise (warning tone), `↓` for a drop (positive tone), and
+   the absolute amount in compact form: below Rp1.000 as is (`↑500`), thousands with `k`
+   and at most one decimal (`↑2k`, `↓1,5k`), millions with `jt` (`↑1,2jt`). The full text
+   is "Naik Rp2.000 dari Rp26.000 (12 Nov)" / "Turun Rp1.000 dari Rp27.000 (12 Nov)".
+4. A transaction row with several changed items shows the item with the largest absolute
+   change and "+N" for the others; the details list them all.
+5. **Month view** (monthly report): for each item name + unit bought in the month, the
+   last unit price in the month compared with the last unit price before the month, or,
+   for an item first bought this month, with its first unit price this month; only
+   non-zero changes, rises first, then by absolute amount.
+6. Price changes never block, warn about, or alter a transaction (P3).
+
 ---
 
 ## 4. Authorization matrix (additions)
@@ -507,7 +583,7 @@ Summary — normative sources: PRD MVP 2 §5 (NFR-10..NFR-16), constitution §6,
 | PRD | SRS | Business rules | Stories |
 | --- | --- | -------------- | ------- |
 | FR-12 | SRS-CHN-001..011 | BR-028 | US-024, US-025 |
-| FR-13 | SRS-PRS-001..007, 009 | BR-014..BR-021 | US-026, US-028 |
+| FR-13 | SRS-PRS-001..007, 009 | BR-014..BR-021, BR-029, BR-030 | US-026, US-028 |
 | FR-14 | SRS-PRS-003, SRS-WEB-004 | BR-022 | US-027 |
 | FR-15 | SRS-PRS-005, SRS-DRF-001..006 | BR-021 | US-026, US-027, US-029 |
 | FR-16 | SRS-CHT-001..004, 008..014, SRS-TRX-015, 016 | BR-023, BR-024 | US-025, US-028, US-029 |
@@ -517,6 +593,7 @@ Summary — normative sources: PRD MVP 2 §5 (NFR-10..NFR-16), constitution §6,
 | FR-20 | SRS-CHT-007 | BR-026 | US-035 |
 | FR-21 | SRS-RCP-001..005 | BR-027 | US-036 |
 | FR-22 | SRS-PRS-009, 010 | BR-019 | US-026, US-028 |
+| FR-23 | SRS-PRC-001..005, SRS-TRX-018, 019, SRS-PRS-009 | BR-031 | US-037 |
 
 ## Appendix B. Parser vectors
 
@@ -539,7 +616,7 @@ Items are written `name, quantity unit, basis price → subtotal`.
 | PV-010 | `bakso 25k senin` | bakso, total 25000; 2026-11-30 |
 | PV-011 | `kopi 18k #makan` | kopi, total 18000; Makan & Minum (tag, unique prefix) |
 | PV-012 | `kopi 18k #b` | issue `unknown_category` (Belanja Dapur, Belanja) |
-| PV-013 | `teh 10` | issue `ambiguous_amount` on teh (Rp10 or Rp10.000) — OQ-20 |
+| PV-013 | `teh 10` | teh, total 10000, note "dibaca Rp10.000" (D2-13); Makan & Minum (history) |
 | PV-014 | `gula` | issue `missing_amount` |
 | PV-015 | `martabak 35k besok` | issue `future_date` |
 | PV-016 | `selusin telur 30k` | telur, 12 pcs, total 30000 |
@@ -558,6 +635,14 @@ Items are written `name, quantity unit, basis price → subtotal`.
 | PV-029 | `teh 10k; 2 x` | issue `missing_name` on the second part |
 | PV-030 | `beli sabun`⏎`???` | issues `missing_amount` (line 1: a name without an amount) and `unparsed_line` (line 2: no letters and no amount) |
 | PV-031 | `sayur 12rb 30/11` | sayur, total 12000; 2026-11-30 (`30/11` is a date: no unit follows) |
+| PV-032 | `- [x] Jeruk (4) 3k ✅` | Jeruk, 4 pcs, total 3000 (BR-029 rules 1–3) |
+| PV-033 | `Telur Beli 6 10k` | Telur, 6 pcs, total 10000 (BR-029 rules 4–5) |
+| PV-034 | `jeruk 3k`⏎`tomat 1k`⏎`4k dibayar` | 2 items, total 4000; stated total 4000 |
+| PV-035 | `[29/11/26, 21.16.17] Ibu: kangkung 10k` | kangkung, total 10000; 2026-11-29 (BR-030) |
+| PV-036 | `Minimarket A`⏎`x3 2.900`⏎`Indomie Mi Goreng 85gr 8.700`⏎`Addeline Minyak Goreng 2L 35.900`⏎`Tunai: 50.000` | Indomie Mi Goreng 85gr, 3 pcs, unit 2900 → 8700; Addeline Minyak Goreng 2L, 1 pcs, total 35900; description "Minimarket A" (receipt mode) |
+| PV-037 | `KP BRANDING (M) 1 200 200`⏎`KP BRANDING (M) -1 200 -200`⏎`ULTRA FC 200ML 1 6,300 6,300`⏎`Total Item 2 6,300`⏎`Total Belanja 6,300` | 1 item ULTRA FC 200ML, unit 6300; void note; stated total 6300 (not Total Item) |
+| PV-038 | `CIMORY MIX BERRY 225 1 8500 8,500`⏎`FF LOW FAT VAN 225 1 5200 5,200`⏎`HARGA JUAL : 13,700`⏎`DISKON FRISIAN FLAG : (1,300)`⏎`TOTAL : 12,400` | 2 items; issue `ambiguous_discount` (no item name starts with "Frisian" or "Flag") with both items as choices |
+| PV-039 | Prices of earlier purchases: `Le Mineral` 1 pcs 25000 on 2026-11-12. Entry `Le Mineral 26k` | Le Mineral 26000; price change +1000 from 25000 (2026-11-12): badge `↑1k` |
 
 When a vector and a rule disagree during implementation, the rule and the vector are
 fixed here first, then the code.
@@ -568,6 +653,8 @@ fixed here first, then the code.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.1.0 | 2026-12-03 | From the real-message corpus (M7.0): BR-014 bare numbers read as thousands (OQ-20); BR-020 receipt mode (sizes in names, quantity lines, bracket negatives, void lines, stated-total preference, date-time stamps, receipt-level discounts); BR-029 notes-app habits; BR-030 WhatsApp export; price changes (BR-031, SRS-PRC-001..005, SRS-TRX-018, 019); PV-013 changed, PV-032..PV-039 added. |
+| 1.0.0 | 2026-12-02 | Accepted by the Product Owner. |
 | 0.3.0 | 2026-12-02 | Found while prototyping the parser: `a/b` + unit is a quantity, not a date (BR-018); store-name line only when a later line is an item (BR-020); PV-031 added. |
 | 0.2.1 | 2026-12-02 | §1.5 links ADR-0025..0028. |
 | 0.2.0 | 2026-12-02 | With user stories MVP 2: BR-018 reference date (chat uses the message's sent date), SRS-CHN-011 hides linking without a token, traceability stories filled. |

@@ -2,9 +2,9 @@
 id: GLOSSARY
 title: Glossary (Ubiquitous Language)
 status: Accepted
-version: 1.4.0
+version: 1.5.0
 owner: Product Owner
-last_updated: 2026-12-02
+last_updated: 2026-12-03
 ---
 
 # Glossary
@@ -37,6 +37,7 @@ UI labels (Bahasa Indonesia) are shown for reference; the English term is used i
 | `channel` | — | Where an input arrives: `web`, `telegram`, later `whatsapp`; stored as the transaction `source` (MVP 2). | capture |
 | `channel link` | Hubungkan Telegram | Link between one chat account and one user, made with a one-time code (MVP 2). | capture |
 | `weekly recap` | Rekap mingguan | Monday chat message with last week's actual, target and top categories (MVP 2). | capture |
+| `price change` | Harga naik / Harga turun | Difference between an item's unit price and its previous purchase (same name and unit), shown as a badge such as `↑2k` (MVP 2, BR-031). | ledger / reporting |
 | `pace` | Laju pengeluaran | Cumulative actual of the month compared with the budget spread evenly by day. | reporting |
 | `price basis` | — | Whether the user entered `unit` price or the line `total`. | ledger |
 | `subtotal` | Subtotal | Authoritative amount of one item (integer IDR). | ledger |

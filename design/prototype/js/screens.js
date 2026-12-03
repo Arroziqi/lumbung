@@ -69,7 +69,7 @@
     return `<a class="list-row" href="#/transactions/${t.id}">${catIcon(c)}
       <span class="grow"><span class="title u-block">${esc(P.txTitle(t))}</span>
       <span class="meta">${esc(c.name)} · ${t.items.length > 1 ? t.items.length + ' item · ' : ''}${by}</span></span>
-      <span class="amount">${P.formatIDR(t.total)}</span></a>`;
+      ${P.mvp2 ? P.mvp2.txBadge(t) : ''}<span class="amount">${P.formatIDR(t.total)}</span></a>`;
   }
   function statusBadge(status) {
     return { closed: '<span class="badge">Selesai</span>', current: '<span class="badge badge-ok">Berjalan</span>', planned: '<span class="badge badge-info">Akan datang</span>' }[status];
@@ -360,7 +360,7 @@
     if (!t) return shell('transactions', 'Transaksi', `<div class="card">${empty('search', 'Transaksi tidak ditemukan', 'Mungkin sudah dihapus.', '<a class="btn btn-secondary" href="#/transactions">Kembali</a>')}</div>`, { back: '#/transactions' });
     const c = P.cat(t.categoryId);
     const mod = P.canModify(t);
-    const rows = t.items.map((it) => `<tr><td>${esc(it.name)}<div class="xs muted">${P.formatQty(it.qtyMilli)} ${esc(it.unit)} × ${P.formatIDR(it.unitPrice)}${it.basis === 'total' ? ' (dari total)' : ''}</div></td><td class="r">${P.formatIDR(it.subtotal)}</td></tr>`).join('');
+    const rows = t.items.map((it) => `<tr><td>${esc(it.name)} ${P.mvp2 ? P.mvp2.priceBadge(P.priceChange(it, t.date, t.createdAt)) : ''}<div class="xs muted">${P.formatQty(it.qtyMilli)} ${esc(it.unit)} × ${P.formatIDR(it.unitPrice)}${it.basis === 'total' ? ' (dari total)' : ''}</div></td><td class="r">${P.formatIDR(it.subtotal)}</td></tr>`).join('');
     const body = `<div class="grid-main"><div class="card">
         <div class="row u-gap-3 u-mb-3">${catIcon(c, 44)}<div><div class="u-semibold">${esc(P.txTitle(t))}</div><div class="small muted">${esc(c.name)}${c.archived ? ' (diarsipkan)' : ''} · ${P.fmtDay(t.date)}</div></div></div>
         <div class="table-wrap"><table class="data"><thead><tr><th>Item</th><th class="r">Subtotal</th></tr></thead><tbody>${rows}</tbody>
@@ -461,6 +461,8 @@
       ${segs.map((s) => `<tr><td>${P.fmtRange(s.start, s.end)}</td><td class="r">${s.target === null ? '<span class="muted">Tidak dilacak</span>' : P.formatIDR(s.target)}</td><td class="r">${s.status === 'planned' ? '—' : P.formatIDR(s.actual)}</td></tr>`).join('')}</tbody></table></div></section>` : '';
     const body = `${reportTabs('monthly')}${nav}${summary}<div class="grid-2">
       <section class="card"><div class="card-head"><h2>Per kategori</h2></div>${hbars(cats)}</section>
+      ${P.mvp2 ? (() => { const pc = P.mvp2.monthChanges(period); return `<section class="card"><div class="card-head"><h2>Harga berubah bulan ini</h2></div>${pc.length ? `<div class="table-wrap"><table class="data"><thead><tr><th>Barang</th><th class="r">Harga</th><th class="r">Selisih</th></tr></thead><tbody>
+        ${pc.map((c) => `<tr><td>${esc(c.name)}<span class="sub">per ${esc(c.unit)}</span></td><td class="r">${P.formatIDR(c.prev)} → ${P.formatIDR(c.now)}</td><td class="r">${P.mvp2.priceBadge(c)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small u-m-0">Belum ada harga yang berubah dibanding pembelian sebelumnya.</p>'}</section>`; })() : ''}
       <section class="card"><div class="card-head"><h2>Barang terbesar</h2></div>${top.length ? `<table class="data"><thead><tr><th>Barang</th><th class="r">Dibeli</th><th class="r">Total</th></tr></thead><tbody>
         ${top.map((t) => `<tr><td>${esc(t.name)}</td><td class="r">${t.times}×</td><td class="r">${P.formatIDR(t.amount)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">Belum ada pengeluaran.</p>'}</section></div>${weeksTable}`;
     return shell('reports', 'Laporan', body);

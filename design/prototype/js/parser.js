@@ -254,7 +254,7 @@
         if (p.note) description = description ? description + '; ' + p.note : p.note;
         if (!p.name) addIssue('missing_name', k, 'name');
         else if (price === null && p.amounts.length > 1) addIssue('ambiguous_amount', k, 'price', { choices: p.amounts });
-        else if (price === null && p.bare.length) addIssue('ambiguous_amount', k, 'price', { choices: [p.bare[0], p.bare[0] * 1000] });
+        else if (price === null && p.bare.length) { const it = items[k]; it.price = p.bare[0] * 1000; it.notes.push('dibaca ' + P.formatIDR(it.price)); } // D2-13
         else if (price === null) addIssue('missing_amount', k, 'price');
         if (p.qty != null && p.qty % 1000 !== 0 && !p.unit && !(hist && hist.unit)) addIssue('ambiguous_unit', k, 'unit', { choices: ['kg', 'g', 'pcs'] });
       });

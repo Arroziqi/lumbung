@@ -2,9 +2,9 @@
 id: PRODUCT-VISION
 title: Product Vision and Roadmap
 status: Accepted
-version: 1.1.0
+version: 1.2.0
 owner: Product Owner
-last_updated: 2026-11-25
+last_updated: 2026-12-03
 related: [PRD-MVP1, GOV-CONSTITUTION]
 ---
 
@@ -101,6 +101,12 @@ Goal: record by chatting, e.g. `ayam setengah kilo 24k`, `teh 10k`.
 - Recipes with ingredients; generated shopping list of unbought ingredients with
   estimated prices from purchase history.
 - Shopping reminders; meal budget tracking linked to `ledger` categories.
+- **Monthly shopping plan** (from the Product Owner's notes, 2026-12-03): per item a
+  planned amount, how many times it is bought in the month, and the expected unit price;
+  each purchase ticks one of those times and shows the actual price against the plan
+  (e.g. `Le Mineral 75.000 (3) 26.000 ✅❌❌` = Rp75.000 planned for 3 purchases, now
+  Rp26.000 each, 1 of 3 bought). Grouped by store (Pasar, minimarket, buah) with section
+  totals, linked to the weekly menu.
 
 ### MVP 5+ — Personal Life Assistant
 
@@ -134,3 +140,4 @@ external integrations. Prioritized by real usage.
 | 1.0.0 | 2026-11-24 | Consolidated from brainstorming sessions. |
 | 1.0.1 | 2026-11-25 | OQ-02 reference updated; brand name to be recorded here at Phase 1 start (OQ-05). |
 | 1.1.0 | 2026-11-25 | Product name Lumbung recorded. |
+| 1.2.0 | 2026-12-03 | MVP 4: monthly shopping plan with per-item allocations and purchase counts (from the Product Owner's notes). |

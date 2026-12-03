@@ -1,10 +1,10 @@
 ---
 id: DELIVERY-PLAN-MVP2
 title: Delivery Plan — MVP 2
-status: Draft
-version: 0.1.1
+status: Accepted
+version: 1.1.0
 owner: Product Owner
-last_updated: 2026-12-02
+last_updated: 2026-12-03
 related: [PRD-MVP2, SRS-MVP2, US-MVP2, DELIVERY-PLAN, TEST-STRATEGY]
 ---
 
@@ -20,16 +20,16 @@ Production deployment (OQ-09) and with it the MVP 1 release and pilot stay **on 
 until the end** (Product Owner, 2026-12-02). Everything below runs with the API on the
 Product Owner's machine (PRD MVP 2 §3.4).
 
-## Phase 0 (MVP 2) — Planning documents
+## Phase 0 (MVP 2) — Planning documents (done 2026-12-02)
 
 | Document | Status |
 | -------- | ------ |
-| [PRD MVP 2](../01-product/prd-mvp2.md) | Draft 0.2.1 (decisions D2-01..D2-12 locked) |
-| [SRS MVP 2](../02-requirements/srs-mvp2.md) | Draft 0.3.0 |
-| [User stories MVP 2](../02-requirements/user-stories-mvp2.md) | Draft 0.1.0 |
+| [PRD MVP 2](../01-product/prd-mvp2.md) | Accepted 1.0.0 (decisions D2-01..D2-12) |
+| [SRS MVP 2](../02-requirements/srs-mvp2.md) | Accepted 1.0.0 |
+| [User stories MVP 2](../02-requirements/user-stories-mvp2.md) | Accepted 1.0.0 |
 | ADR-0025..ADR-0028 | Accepted 2026-12-02 |
-| [UX spec MVP 2](../07-design/ux-specification-mvp2.md) + prototype | Draft 0.1.0 |
-| This plan | Draft 0.1.0 |
+| [UX spec MVP 2](../07-design/ux-specification-mvp2.md) + prototype | Accepted 1.0.0 |
+| This plan | Accepted 1.0.0 |
 
 **Exit:** PRD, SRS, stories, UX spec and this plan `Accepted` by the Product Owner
 (OQ-21 resolved 2026-12-02). OQ-20 is decided in M7.0 (it needs the corpus), and blocks only the
@@ -45,27 +45,27 @@ and the recap only read existing reports and come last.
 
 | Milestone | Scope | Stories |
 | --------- | ----- | ------- |
-| M7 Parser and web text entry | corpus, `capture` module, parser, `parseEntry`, ledger write contract, S-06 text mode | US-026, US-027 |
+| M7 Parser and web text entry | corpus, `capture` module, parser, `parseEntry`, ledger write contract, S-06 text mode, price change badges (FR-23) | US-026, US-027, US-037 |
 | M8 Import | XLSX/CSV reading, import API, S-19 | US-032..US-034 |
 | M9 Telegram: link and chat recording | links, Telegram adapter, update log, outbox, job runner, record/confirm/cancel/correct | US-024, US-025, US-028..US-031 |
-| M10 Assistant | questions, weekly recap, cleanup jobs | US-035, US-036 |
+| M10 Assistant | questions, weekly recap (with price rises), monthly "Harga berubah" section, cleanup jobs | US-035, US-036, US-037 |
 | M11 Hardening | authorization, performance, accessibility, corpus accuracy, release criteria (SRS MVP 2 §8) | release criteria |
 
 ### M7 — Parser and web text entry
 
 | PR | Work | Done when |
 | -- | ---- | --------- |
-| M7.0 | **Corpus.** Collect at least 200 real lines from the household's notes and receipts (OCR tables included), each with its intended result, as a cleaned copy in `capture/internal/domain/parser/testdata/corpus.jsonl` (OQ-21 (b): store, place and personal names replaced; item names, quantities and prices kept). Measure how often `k` is dropped → decide OQ-20. | Corpus file reviewed by the Product Owner; OQ-20 resolved |
-| M7.1 | `capture` module from the template (ADR-0025); pure parser package `capture/internal/domain/parser` implementing BR-014..BR-022 with table tests for PV-001..PV-031 and the corpus (accuracy printed by the test; gate ≥ 90%, PRD MVP 2 §6); prototype `parser.js` as a behavior reference only | `make check` green; PV 100%; corpus ≥ 90% |
-| M7.2 | Ledger write contract (`TransactionWriter`, `HistoryReader.Snapshot`), `source = telegram` allowed (migration, SRS-TRX-015..017); contract `parseEntry` (contract-first) | integration tests incl. authorization matrix rows; contract checks |
-| M7.3 | Web: S-06 mode switch, text panel, draft view with issue notes and fixes, Lumbung table help and prompt (UX spec MVP 2 §3.1) | Playwright **E2E-10** (US-026: text → draft → fix → save) and **E2E-11** (US-027: pasted receipt with discount and total mismatch); a11y scan includes the text mode and a draft with issues |
+| M7.0 | **Corpus.** Collect at least 200 real lines from the household's notes and receipts (OCR tables included), each with its intended result, as a cleaned copy in `contracts/fixtures/entry-corpus.jsonl` (format and cleaning rules: `entry-corpus.md`; shared by the Go parser and the prototype, like `amounts.json`) (OQ-21 (b): store, place and personal names replaced; item names, quantities and prices kept). Measure how often `k` is dropped → decide OQ-20. | Corpus file reviewed by the Product Owner; OQ-20 resolved |
+| M7.1 | `capture` module from the template (ADR-0025); pure parser package `capture/internal/domain/parser` implementing BR-014..BR-022, BR-029, BR-030 with table tests for PV-001..PV-039 and the corpus (accuracy printed by the test; gate ≥ 90%, PRD MVP 2 §6); prototype `parser.js` as a behavior reference only | `make check` green; PV 100%; corpus ≥ 90% |
+| M7.2 | Ledger write contract (`TransactionWriter`, `HistoryReader.Snapshot`), `source = telegram` allowed (migration, SRS-TRX-015..017), price change on transaction reads and `PriceChanges` (SRS-TRX-018, 019, BR-031); contract `parseEntry` (contract-first) | integration tests incl. authorization matrix rows; contract checks |
+| M7.3 | Web: S-06 mode switch, text panel, draft view with issue notes and fixes, Lumbung table help and prompt (UX spec MVP 2 §3.1); price change badge on the draft, S-08 and S-09 (§3.5) | Playwright **E2E-10** (US-026: text → draft → fix → save) and **E2E-11** (US-027: pasted receipt with discount and total mismatch); a11y scan includes the text mode and a draft with issues |
 
 ### M8 — Import
 
 | PR | Work | Done when |
 | -- | ---- | --------- |
 | M8.1 | XLSX reader (ADR-0028) with fixtures from Excel, LibreOffice and Google Sheets, bad-file cases and a fuzz test; CSV reading (SRS-IMP-003) | reader tests green; fuzz runs in CI for a bounded time |
-| M8.2 | Import API: start (upload/paste), mapping, preview (BR-022, BR-023), row fixes, skip, merge/split, confirm via `RecordMany` (one DB transaction), content hash and duplicate warning, idempotency key, upload expiry | integration tests incl. 1 000-row preview ≤ 2 s (SRS-IMP-010) and the all-or-nothing confirm |
+| M8.2 | Import API: start (upload/paste, including a pasted WhatsApp export with one group per message, BR-030), mapping, preview (BR-022, BR-023), row fixes, skip, merge/split, confirm via `RecordMany` (one DB transaction), content hash and duplicate warning, idempotency key, upload expiry | integration tests incl. 1 000-row preview ≤ 2 s (SRS-IMP-010) and the all-or-nothing confirm |
 | M8.3 | Web: S-19 three steps; **Impor** on Transaksi | Playwright **E2E-12** (US-032..US-034: CSV + pasted range, fix and skip rows, merge, save, re-import warning) |
 
 ### M9 — Telegram: link and chat recording
@@ -82,7 +82,7 @@ and the recap only read existing reports and come last.
 | PR | Work | Done when |
 | -- | ---- | --------- |
 | M10.1 | Questions (BR-026) answered from reporting's contract | tests for every AC of US-035 |
-| M10.2 | Weekly recap job (BR-027, D2-11) with catch-up and `last_recap_week`; `/rekap` commands and the Profil toggle | test-clock tests for AC-036-1..7; Playwright **E2E-15** (recap toggle in Profil; recap delivered to the fake Bot API at the test clock's Monday) |
+| M10.2 | Weekly recap job (BR-027, D2-11, price rises SRS-PRC-005); monthly report section "Harga berubah bulan ini" (SRS-PRC-004) with catch-up and `last_recap_week`; `/rekap` commands and the Profil toggle | test-clock tests for AC-036-1..7; Playwright **E2E-15** (recap toggle in Profil; recap delivered to the fake Bot API at the test clock's Monday) |
 
 ### M11 — Hardening
 
@@ -108,7 +108,7 @@ Starts when the Product Owner lifts the hold:
 
 | ID | Journey |
 | -- | ------- |
-| E2E-10 | Text entry: `ayam setengah kilo 24k` + `teh 10` → draft with an issue → fix → save → dashboard updates |
+| E2E-10 | Text entry: `ayam setengah kilo 24k` + `kangkung 10` (read as Rp10.000) + an item with an issue → fix → save → dashboard updates; a repeated item shows its price badge |
 | E2E-11 | Pasted receipt table with discount and TOTAL → draft with mismatch warning → save |
 | E2E-12 | Import: CSV and pasted range → mapping → fix/skip/merge → save → re-import warning |
 | E2E-13 | Link Telegram through the fake Bot API → status in Profil → unlink |
@@ -120,3 +120,5 @@ Starts when the Product Owner lifts the hold:
 | Date | Note |
 | ---- | ---- |
 | 2026-12-02 | Planning documents drafted; ADR-0025..ADR-0028 accepted; prototype with parser passing PV-001..PV-031. OQ-21 resolved (b). |
+| 2026-12-02 | Accepted by the Product Owner (1.0.0). Implementation starts with M7.0 when the Product Owner says so. |
+| 2026-12-03 | M7.0: first corpus from the Product Owner's notes, chats and receipts (26 cases, `contracts/fixtures/entry-corpus.jsonl`). Prototype accuracy 15,4% → 50% after OQ-20 (b). Gaps became rules: BR-020 receipt mode, BR-029 notes-app habits, BR-030 WhatsApp export (PV-032..PV-038). New: FR-23 price change badges (BR-031, US-037). Monthly shopping plans moved to MVP 4. The corpus is below the 200 lines planned; more lines are added as the household records. |

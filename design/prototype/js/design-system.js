@@ -91,7 +91,8 @@
       <div class="ds-grid ds-grid-2"><div class="stack"><div class="seg seg-block" role="group" aria-label="Contoh mode"><button aria-pressed="false">Formulir</button><button aria-pressed="true">Tulis atau tempel</button></div>
           <div class="issue-note">${I('alert', 'class="ic-sm"')}<div class="grow"><span>Rp10 atau Rp10.000?</span><div class="pills u-mt-1"><button class="pill">Pakai Rp10</button><button class="pill">Pakai Rp10.000</button></div></div></div></div>
         <div class="stack"><ol class="stepper"><li class="done"><span class="num">1</span>Sumber</li><li aria-current="step"><span class="num">2</span>Kolom</li><li><span class="num">3</span>Periksa</li></ol>
-          <pre class="code-block">| nama | jumlah | satuan | harga | total |\n| Telur | 2 | kg | 28000 | 56000 |</pre><p class="t-body-sm u-m-0">Inline: <code>teh 10k</code></p></div></div>`;
+          <pre class="code-block">| nama | jumlah | satuan | harga | total |\n| Telur | 2 | kg | 28000 | 56000 |</pre><p class="t-body-sm u-m-0">Inline: <code>teh 10k</code></p>
+          <div class="row u-gap-2">${P.mvp2.priceBadge({ amount: 1000, prev: 25000, prevDate: '2026-11-12' })}${P.mvp2.priceBadge({ amount: -2000, prev: 28000, prevDate: '2026-11-20' }, 1)}${P.mvp2.priceBadge({ amount: 500, prev: 6400, prevDate: '2026-11-02' })}<span class="help">Badge harga (hover/fokus untuk detail)</span></div></div></div>`;
 
     const organisms = `
       ${sub('Tabel')}
