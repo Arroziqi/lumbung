@@ -123,6 +123,34 @@ func CheckMapping(m []string, width int) error {
 	return nil
 }
 
+// Fix replaces the value of one column of one source row (SRS-IMP-006). Column is a
+// mapping name; for a WhatsApp export it is "text" (the message without its prefix).
+type Fix struct {
+	Row    int
+	Column string
+	Value  string
+}
+
+// Edits are the user's changes in the check step (SRS-IMP-006). They are not stored:
+// the client sends them with every preview and with the confirmation.
+type Edits struct {
+	Fixes  []Fix
+	Skip   []int   // source rows left out
+	Joins  [][]int // rows whose transactions become one (same date only, BR-023)
+	Splits []int   // rows whose transaction becomes one transaction per row
+}
+
+// ColText is the Fix column of a WhatsApp message.
+const ColText = "text"
+
+// Edit errors (SRS-IMP-006).
+var (
+	ErrEditRow    = errors.New("importing: no such data row")
+	ErrEditColumn = errors.New("importing: unknown fix column")
+	ErrJoinDates  = errors.New("importing: joined rows have different dates")
+	ErrEditKind   = errors.New("importing: a WhatsApp export cannot be joined or split")
+)
+
 // Options are the inputs of a preview besides the table.
 type Options struct {
 	Mapping     []string      // checked with CheckMapping
@@ -130,6 +158,7 @@ type Options struct {
 	Ref         calendar.Date // today in the household timezone
 	Date1904    bool          // XLSX date system for serial dates
 	History     parser.History
+	Edits       Edits
 }
 
 // Group is one proposed transaction (BR-023).
@@ -142,9 +171,20 @@ type Group struct {
 // Preview is what the check step shows (SRS-IMP-005). Nothing is stored.
 type Preview struct {
 	Groups    []Group
-	RowCount  int       // data rows read
+	RowCount  int       // data rows read, skipped ones included
+	Skipped   int       // rows left out by the user
 	Total     money.IDR // sum of the drafts' totals
 	IssueRows int       // rows with a blocking issue (item issues, or any issue of their group)
+}
+
+// Blocking reports whether a group still has a blocking issue (SRS-DRF-002).
+func (p Preview) Blocking() bool {
+	for _, g := range p.Groups {
+		if g.Draft.Blocking() {
+			return true
+		}
+	}
+	return false
 }
 
 type row struct {
@@ -156,47 +196,72 @@ type row struct {
 	issues  []parser.Issue // row issues, Item filled when the draft is built
 }
 
-// BuildPreview reads the data rows of t with opts.Mapping (already checked), decides
-// each row's date, groups the rows (BR-023) and parses each group into a draft.
-func BuildPreview(t sheet.Table, l Layout, opts Options) Preview {
+// BuildPreview reads the data rows of t with opts.Mapping (already checked) and the
+// user's fixes, decides each row's date, leaves out skipped rows, groups the rest
+// (BR-023, then splits and joins) and parses each group into a draft.
+func BuildPreview(t sheet.Table, l Layout, opts Options) (Preview, error) {
 	first := 0
 	for i, r := range t.Rows {
 		if r.Number == l.HeaderRow {
 			first = i + 1
 		}
 	}
-	rows := make([]row, 0, len(t.Rows)-first)
-	for _, r := range t.Rows[first:] {
-		if x, ok := readRow(r, opts); ok {
-			rows = append(rows, x)
-		}
+	data := t.Rows[first:]
+	isRow := map[int]bool{}
+	for _, r := range data {
+		isRow[r.Number] = true
 	}
-	type key struct {
-		date           calendar.Date
-		store, receipt string
-		own            int // rows without store and receipt are a group each
-	}
-	var order []key
-	byKey := map[key][]int{}
-	for i, r := range rows {
-		k := key{date: r.date, store: strings.ToLower(r.store), receipt: strings.ToLower(r.receipt)}
-		if k.store == "" && k.receipt == "" {
-			k.own = i + 1
+	ed := opts.Edits
+	mapping := slices.Clone(opts.Mapping)
+	fixes := map[int]map[int]string{}
+	for _, f := range ed.Fixes {
+		if !isRow[f.Row] {
+			return Preview{}, ErrEditRow
 		}
-		if _, ok := byKey[k]; !ok {
-			order = append(order, k)
+		if f.Column == parser.ColSkip || !slices.Contains(Columns, f.Column) {
+			return Preview{}, ErrEditColumn
 		}
-		byKey[k] = append(byKey[k], i)
+		c := slices.Index(mapping, f.Column)
+		if c < 0 { // a column the source does not have, such as a category to set
+			mapping = append(mapping, f.Column)
+			c = len(mapping) - 1
+		}
+		if fixes[f.Row] == nil {
+			fixes[f.Row] = map[int]string{}
+		}
+		fixes[f.Row][c] = strings.TrimSpace(f.Value)
 	}
-	// newest date first, then source order (UX spec S-19 step 3)
-	slices.SortStableFunc(order, func(a, b key) int { return b.date.Time().Compare(a.date.Time()) })
-
-	p := Preview{RowCount: len(rows)}
-	for _, k := range order {
-		idx := byKey[k]
+	skip := map[int]bool{}
+	for _, n := range ed.Skip {
+		if !isRow[n] {
+			return Preview{}, ErrEditRow
+		}
+		skip[n] = true
+	}
+	opts.Mapping = mapping
+	p := Preview{}
+	var rows []row
+	for _, r := range data {
+		x, ok := readRow(r, fixes[r.Number], opts)
+		if !ok {
+			continue
+		}
+		p.RowCount++
+		if skip[r.Number] {
+			p.Skipped++
+			continue
+		}
+		rows = append(rows, x)
+	}
+	groups, err := group(rows, ed)
+	if err != nil {
+		return Preview{}, err
+	}
+	for _, idx := range groups {
+		date := rows[idx[0]].date
 		for len(idx) > 0 {
 			n := min(len(idx), MaxGroupItems)
-			g := buildGroup(rows, idx[:n], k.date, opts)
+			g := buildGroup(rows, idx[:n], date, opts)
 			p.Groups = append(p.Groups, g)
 			p.Total += g.Draft.Total
 			idx = idx[n:]
@@ -205,7 +270,89 @@ func BuildPreview(t sheet.Table, l Layout, opts Options) Preview {
 	for _, g := range p.Groups {
 		p.IssueRows += issueRows(g)
 	}
-	return p
+	return p, nil
+}
+
+// group forms the transactions: BR-023 (same date and same store or receipt, else one
+// per row), then the user's splits and joins; newest date first, then source order.
+func group(rows []row, ed Edits) ([][]int, error) {
+	type key struct {
+		date           calendar.Date
+		store, receipt string
+		own            int // rows without store and receipt are a group each
+	}
+	var groups [][]int
+	byKey := map[key]int{}
+	for i, r := range rows {
+		k := key{date: r.date, store: strings.ToLower(r.store), receipt: strings.ToLower(r.receipt)}
+		if k.store == "" && k.receipt == "" {
+			k.own = i + 1
+		}
+		g, ok := byKey[k]
+		if !ok {
+			g = len(groups)
+			byKey[k] = g
+			groups = append(groups, nil)
+		}
+		groups[g] = append(groups[g], i)
+	}
+	at := func(number int) (int, error) {
+		for g, idx := range groups {
+			for _, i := range idx {
+				if rows[i].number == number {
+					return g, nil
+				}
+			}
+		}
+		return 0, ErrEditRow
+	}
+	for _, n := range ed.Splits {
+		g, err := at(n)
+		if err != nil {
+			return nil, err
+		}
+		for _, i := range groups[g][1:] {
+			groups = append(groups, []int{i})
+		}
+		groups[g] = groups[g][:1]
+	}
+	for _, join := range ed.Joins {
+		if len(join) < 2 {
+			continue
+		}
+		target, err := at(join[0])
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range join[1:] {
+			g, err := at(n)
+			if err != nil {
+				return nil, err
+			}
+			if g == target {
+				continue
+			}
+			if !rows[groups[g][0]].date.Equal(rows[groups[target][0]].date) {
+				return nil, ErrJoinDates
+			}
+			groups[target] = append(groups[target], groups[g]...)
+			groups[g] = nil
+		}
+	}
+	out := groups[:0]
+	for _, idx := range groups {
+		if len(idx) > 0 {
+			slices.Sort(idx)
+			out = append(out, idx)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b []int) int {
+		if c := rows[b[0]].date.Time().Compare(rows[a[0]].date.Time()); c != 0 {
+			return c
+		}
+		return a[0] - b[0]
+	})
+	return out, nil
 }
 
 func buildGroup(rows []row, idx []int, date calendar.Date, opts Options) Group {
@@ -264,13 +411,17 @@ func issueRows(g Group) int {
 	return len(marked)
 }
 
-// readRow turns the mapped cells of a source row into parser text and decides its
-// date. A row whose mapped cells are all empty is not a data row (ok false).
-func readRow(r sheet.Row, opts Options) (row, bool) {
+// readRow turns the mapped cells of a source row, with the user's fixes by column index,
+// into parser text and decides its date. A row whose mapped cells are all empty is not
+// a data row (ok false).
+func readRow(r sheet.Row, fixes map[int]string, opts Options) (row, bool) {
 	out := row{number: r.Number, cells: make([]string, len(opts.Mapping)), date: opts.DefaultDate}
 	var dateCell sheet.Cell
 	for c, col := range opts.Mapping {
 		cell := r.Cell(c)
+		if v, ok := fixes[c]; ok {
+			cell = sheet.Cell{Value: v}
+		}
 		if col == "" || col == parser.ColSkip {
 			continue
 		}
@@ -372,19 +523,50 @@ func digits(s string) bool {
 }
 
 // WhatsApp builds the preview of a pasted WhatsApp export: one group per message
-// (BR-030 rule 3, D2-14), parsed like S-06 text.
-func WhatsApp(text string, ref calendar.Date, h parser.History) Preview {
-	drafts := parser.Parse(parser.Input{Text: text, Ref: ref, History: h})
-	p := Preview{RowCount: len(drafts)}
-	for i, d := range drafts {
-		g := Group{Rows: []int{i + 1}, ItemRows: make([]int, len(d.Items)), Draft: d}
+// (BR-030 rule 3, D2-14), parsed like S-06 text. Fixes replace a message's text
+// (column "text"); skipped messages are left out; joins and splits do not apply.
+func WhatsApp(text string, ref calendar.Date, h parser.History, ed Edits) (Preview, error) {
+	if len(ed.Joins) > 0 || len(ed.Splits) > 0 {
+		return Preview{}, ErrEditKind
+	}
+	msgs := parser.Messages(text, ref)
+	fixes := map[int]string{}
+	for _, f := range ed.Fixes {
+		if f.Row < 1 || f.Row > len(msgs) {
+			return Preview{}, ErrEditRow
+		}
+		if f.Column != ColText {
+			return Preview{}, ErrEditColumn
+		}
+		fixes[f.Row] = f.Value
+	}
+	skip := map[int]bool{}
+	for _, n := range ed.Skip {
+		if n < 1 || n > len(msgs) {
+			return Preview{}, ErrEditRow
+		}
+		skip[n] = true
+	}
+	p := Preview{RowCount: len(msgs)}
+	for i, m := range msgs {
+		n := i + 1
+		if skip[n] {
+			p.Skipped++
+			continue
+		}
+		body := m.Text
+		if v, ok := fixes[n]; ok {
+			body = v
+		}
+		d := parser.ParseMessage(body, m.Ref, h)
+		g := Group{Rows: []int{n}, ItemRows: make([]int, len(d.Items)), Draft: d}
 		for j := range g.ItemRows {
-			g.ItemRows[j] = i + 1
+			g.ItemRows[j] = n
 		}
 		p.Groups = append(p.Groups, g)
 		p.Total += d.Total
 		p.IssueRows += issueRows(g)
 	}
 	slices.SortStableFunc(p.Groups, func(a, b Group) int { return b.Draft.Date.Time().Compare(a.Draft.Date.Time()) })
-	return p
+	return p, nil
 }

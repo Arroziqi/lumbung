@@ -53,6 +53,10 @@ type ImportRepo interface {
 	Create(ctx context.Context, im Import) error
 	// Get returns the creator's import that has not expired at now, or ErrNotFound.
 	Get(ctx context.Context, householdID, userID, id ids.ID, now time.Time) (Import, error)
+	// GetForUpdate is Get with a row lock held until the transaction ends.
+	GetForUpdate(ctx context.Context, householdID, userID, id ids.ID, now time.Time) (Import, error)
+	// Delete deletes an import with its upload (SRS-IMP-011).
+	Delete(ctx context.Context, householdID, id ids.ID) error
 	// DeleteExpired deletes the imports of every household that expired at now.
 	DeleteExpired(ctx context.Context, now time.Time) (int64, error)
 }
@@ -77,11 +81,12 @@ type UnitOfWork interface {
 
 // ImportView is what start and get return: the source and the mapping step.
 type ImportView struct {
-	Import   Import
-	Sheets   []string
-	Sheet    int
-	Layout   *importing.Layout // nil for a WhatsApp export
-	Messages int               // WhatsApp messages; 0 otherwise
+	Import    Import
+	Sheets    []string
+	Sheet     int
+	Layout    *importing.Layout // nil for a WhatsApp export
+	Messages  int               // WhatsApp messages; 0 otherwise
+	Duplicate *ImportRecord     // the latest confirmed import of the same content (SRS-IMP-008)
 }
 
 // kindOf decides the kind of an upload from its media type and first bytes: text/plain
@@ -153,6 +158,7 @@ func view(r Readers, im Import, sheetIndex int, field string) (ImportView, Sourc
 // 011). Any member. Nothing is recorded.
 type StartImport struct {
 	Repo    ImportRepo
+	Records RecordRepo
 	Readers Readers
 	UoW     UnitOfWork
 	Clock   Clock
@@ -195,12 +201,17 @@ func (uc StartImport) Execute(ctx context.Context, a actor.Actor, mediaType stri
 		}
 		return uc.Repo.Create(ctx, im)
 	})
+	if err != nil {
+		return ImportView{}, err
+	}
+	v.Duplicate, err = duplicate(ctx, uc.Records, a, im)
 	return v, err
 }
 
 // GetImport returns the creator's import with the mapping step of one sheet.
 type GetImport struct {
 	Repo    ImportRepo
+	Records RecordRepo
 	Readers Readers
 	Clock   Clock
 }
@@ -212,6 +223,10 @@ func (uc GetImport) Execute(ctx context.Context, a actor.Actor, id ids.ID, sheet
 		return ImportView{}, err
 	}
 	v, _, err := view(uc.Readers, im, sheetIndex, "sheet")
+	if err != nil {
+		return ImportView{}, err
+	}
+	v.Duplicate, err = duplicate(ctx, uc.Records, a, im)
 	return v, err
 }
 
@@ -228,12 +243,14 @@ type PreviewCmd struct {
 	Sheet       int
 	Mapping     []string       // required except for a WhatsApp export
 	DefaultDate *calendar.Date // nil = today (SRS-IMP-009)
+	Edits       importing.Edits
 }
 
-// PreviewImport builds the check step (SRS-IMP-005): groups, issues, totals. Nothing is
-// stored.
+// PreviewImport builds the check step (SRS-IMP-005, 006): groups, issues, totals, with
+// the user's edits. Nothing is stored.
 type PreviewImport struct {
 	Repo    ImportRepo
+	Records RecordRepo
 	Readers Readers
 	History Histories
 	Clock   Clock
@@ -242,46 +259,74 @@ type PreviewImport struct {
 // Execute validates the command, reads the sheet and builds the preview against the
 // history snapshot and today in the household timezone.
 func (uc PreviewImport) Execute(ctx context.Context, a actor.Actor, id ids.ID, cmd PreviewCmd) (ImportView, importing.Preview, error) {
-	loc := a.Timezone
-	if loc == nil {
-		loc = time.UTC
-	}
 	now := uc.Clock.Now()
-	today := calendar.Today(now, loc)
-	def := today
-	if cmd.DefaultDate != nil {
-		def = *cmd.DefaultDate
-		switch {
-		case def.After(today):
-			return ImportView{}, importing.Preview{}, apperr.Validation(apperr.FieldError{Field: "default_date", Code: "date_in_future"})
-		case def.Before(calendar.NewDate(2000, time.January, 1)):
-			return ImportView{}, importing.Preview{}, apperr.Validation(apperr.FieldError{Field: "default_date", Code: "date_too_old"})
-		}
-	}
 	im, err := load(ctx, uc.Repo, a, id, now)
 	if err != nil {
 		return ImportView{}, importing.Preview{}, err
 	}
-	v, src, err := view(uc.Readers, im, cmd.Sheet, "sheet")
+	v, p, _, err := build(ctx, uc.Readers, uc.History, a, im, cmd, now)
 	if err != nil {
 		return ImportView{}, importing.Preview{}, err
+	}
+	v.Duplicate, err = duplicate(ctx, uc.Records, a, im)
+	return v, p, err
+}
+
+// build reads the import with the command and returns the preview and today.
+func build(ctx context.Context, r Readers, hist Histories, a actor.Actor, im Import, cmd PreviewCmd, now time.Time) (ImportView, importing.Preview, calendar.Date, error) {
+	loc := a.Timezone
+	if loc == nil {
+		loc = time.UTC
+	}
+	today := calendar.Today(now, loc)
+	def := today
+	fail := func(err error) (ImportView, importing.Preview, calendar.Date, error) {
+		return ImportView{}, importing.Preview{}, today, err
+	}
+	if cmd.DefaultDate != nil {
+		def = *cmd.DefaultDate
+		switch {
+		case def.After(today):
+			return fail(apperr.Validation(apperr.FieldError{Field: "default_date", Code: "date_in_future"}))
+		case def.Before(calendar.NewDate(2000, time.January, 1)):
+			return fail(apperr.Validation(apperr.FieldError{Field: "default_date", Code: "date_too_old"}))
+		}
+	}
+	v, src, err := view(r, im, cmd.Sheet, "sheet")
+	if err != nil {
+		return fail(err)
 	}
 	if v.Layout != nil {
 		if err := importing.CheckMapping(cmd.Mapping, src.Table.Width); err != nil {
-			return ImportView{}, importing.Preview{}, mappingError(err)
+			return fail(mappingError(err))
 		}
 	}
-	h, err := uc.History.Snapshot(ctx, a.HouseholdID, a.UserID, today.AddDays(-HistoryWindowDays))
+	h, err := hist.Snapshot(ctx, a.HouseholdID, a.UserID, today.AddDays(-HistoryWindowDays))
 	if err != nil {
-		return ImportView{}, importing.Preview{}, err
+		return fail(err)
 	}
+	var p importing.Preview
 	if v.Layout == nil {
-		return v, importing.WhatsApp(string(im.Content), today, h), nil
+		p, err = importing.WhatsApp(string(im.Content), today, h, cmd.Edits)
+	} else {
+		p, err = importing.BuildPreview(src.Table, *v.Layout, importing.Options{
+			Mapping: cmd.Mapping, DefaultDate: def, Ref: today, Date1904: src.Date1904, History: h, Edits: cmd.Edits,
+		})
 	}
-	p := importing.BuildPreview(src.Table, *v.Layout, importing.Options{
-		Mapping: cmd.Mapping, DefaultDate: def, Ref: today, Date1904: src.Date1904, History: h,
-	})
-	return v, p, nil
+	if err != nil {
+		return fail(editError(err))
+	}
+	return v, p, today, nil
+}
+
+func editError(err error) error {
+	fe := map[error]apperr.FieldError{
+		importing.ErrEditRow:    {Field: "edits", Code: "unknown_row"},
+		importing.ErrEditColumn: {Field: "fixes", Code: "invalid_format"},
+		importing.ErrJoinDates:  {Field: "joins", Code: "dates_differ"},
+		importing.ErrEditKind:   {Field: "edits", Code: "not_supported"},
+	}[err]
+	return apperr.Validation(fe)
 }
 
 func mappingError(err error) error {

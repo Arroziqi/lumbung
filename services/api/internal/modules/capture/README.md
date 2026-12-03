@@ -6,13 +6,13 @@
 | Item | Value |
 | ---- | ----- |
 | Purpose | Turn chat messages, free text, pasted tables and spreadsheet files into expenses recorded by the ledger (MVP 2, ADR-0025). |
-| Owned schema / tables | `capture.imports` (imports in progress, 24 h, creator only; database schema §6a). Import history, links, update log, outbox and chat drafts arrive in M8.2b–M9. |
+| Owned schema / tables | `capture.imports` (imports in progress, 24 h, creator only) and `capture.import_records` (summaries of confirmed imports: content hash, idempotency key, counts; database schema §6a). Links, update log, outbox and chat drafts arrive in M9. |
 | Public contract (`contract.go`) | None (nothing depends on capture, ADR-0025). |
 | Published events (`events.go`) | None. |
-| Consumed contracts / events | `ledger.HistoryReader` (snapshot, SRS-PRS-009); `household.Resolver` (membership). Later: ledger `TransactionWriter` (M8, M9), identity, reporting. |
+| Consumed contracts / events | `ledger.HistoryReader` (snapshot, SRS-PRS-009); `household.Resolver` (membership). `ledger.TransactionWriter.RecordMany` (import confirm, SRS-TRX-017). Later: `Record`/`Update`/`Delete` (M9), identity, reporting. |
 | Invariants | The parser is pure and deterministic (SRS-PRS-002); it follows BR-014..BR-022, BR-029, BR-030 and computes BR-031 price changes from the history snapshot; amounts use kernel `money` (BR-002). Import readers treat files as untrusted: standard library only, values only, ADR-0028 limits (enforced by `internal/archtest`). Ledger stays the only writer of transactions (SRS-DRF-001). |
-| HTTP | `POST /households/{householdId}/entry-drafts/parse` (`parseEntry`, any member, nothing stored, SRS-PRS-008); `POST …/imports` (`startImport`, any member; the body is the file or pasted text), `GET …/imports/{importId}` (`getImport`), `POST …/imports/{importId}/preview` (`previewImport`); the import's creator only |
-| Requirements | SRS-PRS-001..010, SRS-PRC-001; SRS-IMP-001..005, 009..011 (M8.2a; fixes, merge/split, confirm and the duplicate warning in M8.2b); PV-001..PV-039 (`internal/domain/parser/vectors_test.go`); corpus accuracy ≥ 90% (`corpus_test.go`, `contracts/fixtures/entry-corpus.jsonl`). |
+| HTTP | `POST /households/{householdId}/entry-drafts/parse` (`parseEntry`, any member, nothing stored, SRS-PRS-008); `POST …/imports` (`startImport`, any member; the body is the file or pasted text), `GET …/imports/{importId}` (`getImport`), `POST …/imports/{importId}/preview` (`previewImport`), `POST …/imports/{importId}/confirm` (`confirmImport`, `Idempotency-Key` required); the import's creator only |
+| Requirements | SRS-PRS-001..010, SRS-PRC-001; SRS-IMP-001..011; PV-001..PV-039 (`internal/domain/parser/vectors_test.go`); corpus accuracy ≥ 90% (`corpus_test.go`, `contracts/fixtures/entry-corpus.jsonl`). |
 
 ## Parser package
 
@@ -49,3 +49,15 @@ Notes and issues are codes; the Indonesian texts come from the message catalogue
 - `internal/app/imports.go`: `StartImport` (kind from media type and first bytes; holds the
   upload 24 h; deletes expired imports), `GetImport` (sheet choice), `PreviewImport`.
   Readers are wired in `module.go`.
+
+## Edits and confirmation (M8.2b)
+
+- Edits (`importing.Edits`, SRS-IMP-006) are not stored: the client sends them with every
+  preview and with the confirmation, and the server rebuilds the preview each time. Order:
+  fixes (a cell per row and column; a missing column such as `category` is added), skip,
+  BR-023 grouping, splits, joins (same date only). A WhatsApp export takes text fixes and
+  skips only.
+- `ConfirmImport` (`internal/app/confirm.go`): repeat key → first summary; rebuild; refuse
+  blocking issues (`has_issues`); in one unit of work lock the import, `RecordMany`,
+  insert the summary, delete the import (SRS-IMP-007, 011). The duplicate warning is the
+  latest summary with the same content hash in the household (SRS-IMP-008).

@@ -32,6 +32,50 @@ func (f *fakeRepo) Get(_ context.Context, _, _, id ids.ID, _ time.Time) (Import,
 	return Import{}, ErrNotFound
 }
 
+func (f *fakeRepo) GetForUpdate(ctx context.Context, h, u, id ids.ID, now time.Time) (Import, error) {
+	return f.Get(ctx, h, u, id, now)
+}
+
+func (f *fakeRepo) Delete(_ context.Context, _, id ids.ID) error {
+	for i, im := range f.created {
+		if im.ID == id {
+			f.created = append(f.created[:i], f.created[i+1:]...)
+		}
+	}
+	return nil
+}
+
+// fakeRecords keeps confirmed-import summaries in memory.
+type fakeRecords struct{ rows []ImportRecord }
+
+func (f *fakeRecords) Insert(_ context.Context, r ImportRecord) error {
+	for _, x := range f.rows {
+		if x.IdempotencyKey == r.IdempotencyKey {
+			return ErrDuplicateKey
+		}
+	}
+	f.rows = append(f.rows, r)
+	return nil
+}
+
+func (f *fakeRecords) ByKey(_ context.Context, _, _, key ids.ID) (ImportRecord, error) {
+	for _, x := range f.rows {
+		if x.IdempotencyKey == key {
+			return x, nil
+		}
+	}
+	return ImportRecord{}, ErrNotFound
+}
+
+func (f *fakeRecords) LatestBySHA256(_ context.Context, _ ids.ID, sum [32]byte) (ImportRecord, error) {
+	for i := len(f.rows) - 1; i >= 0; i-- {
+		if f.rows[i].SHA256 == sum {
+			return f.rows[i], nil
+		}
+	}
+	return ImportRecord{}, ErrNotFound
+}
+
 func (f *fakeRepo) DeleteExpired(_ context.Context, now time.Time) (int64, error) {
 	f.deleted = now
 	return 0, nil
@@ -101,7 +145,7 @@ func TestStartImport(t *testing.T) {
 	now := time.Date(2026, 12, 2, 5, 0, 0, 0, time.UTC)
 	data := tbl([]string{"Nama", "Harga"}, []string{"teh", "5000"})
 	newUC := func(r Readers, repo *fakeRepo) StartImport {
-		return StartImport{Repo: repo, Readers: r, UoW: fakeUoW{}, Clock: clockAt(now), NewID: ids.New}
+		return StartImport{Repo: repo, Records: &fakeRecords{}, Readers: r, UoW: fakeUoW{}, Clock: clockAt(now), NewID: ids.New}
 	}
 
 	// an empty first sheet: the import starts on the first sheet with data

@@ -2,7 +2,7 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.8.0
+version: 1.9.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
@@ -92,6 +92,9 @@ How it is enforced (`internal/platform/contracttest`, M5.1):
 - Concurrent reconcile calls → identical result, no duplicate rollover revisions.
 - Two updates with the same `version` → one succeeds, one gets `version_conflict`.
 - Concurrent demotion of the last two owners → at most one succeeds.
+- Two confirmations of one import → recorded once: different keys → one 201 and one 404;
+  the same key → both get the first result (`TestImport_ConfirmConcurrent`, SRS-IMP-007,
+  BR-024).
 
 Where they live: `TestBudgeting_ConcurrentChanges` and `TestBudgeting_ConcurrentReconcile`
 (`budgeting/concurrency_integration_test.go`, M5.2). Each runs three rounds and compares

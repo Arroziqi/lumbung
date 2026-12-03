@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.13.0
+  version: 1.14.0
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1); flexible entry (MVP 2).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -887,20 +887,27 @@ paths:
         value; otherwise one transaction per row; at most 100 items each), newest date
         first; a WhatsApp export gives one group per message. Cell values are read as
         written (D2-16). Amounts are computed by the server (BR-002). Nothing is stored.
+
+        The user's edits (SRS-IMP-006) travel with every request and are applied in this
+        order: `fixes` replace a cell of a row (a column the source lacks, such as
+        `category`, may be set; a WhatsApp message is fixed with column `text`), `skip`
+        leaves rows out, `splits` turn the transaction of a row into one per row, `joins`
+        put the transactions of the listed rows into one (same date only). 422 on field
+        `edits` `unknown_row`/`not_supported` (joins or splits of a WhatsApp export), on
+        `fixes` `invalid_format`, on `joins` `dates_differ`.
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              properties:
-                sheet: { type: integer, minimum: 0, default: 0 }
-                mapping:
-                  type: [array, 'null']
-                  maxItems: 30
-                  items: { type: [string, 'null'], enum: [name, quantity, unit, unit_price, line_total, category, date, description, store, receipt, skip, null] }
-                default_date: { type: [string, 'null'], format: date }
-            example: { sheet: 0, mapping: [date, name, quantity, unit, unit_price, line_total, store], default_date: '2026-12-02' }
+            schema: { $ref: '#/components/schemas/ImportRequest' }
+            example:
+              sheet: 0
+              mapping: [date, name, quantity, unit, unit_price, line_total, store]
+              default_date: '2026-12-02'
+              fixes: [{ row: 7, column: line_total, value: '42000' }, { row: 7, column: category, value: Belanja Dapur }]
+              skip: [12]
+              joins: [[4, 9]]
+              splits: []
       responses:
         '200':
           description: Preview.
@@ -909,6 +916,45 @@ paths:
               schema: { $ref: '#/components/schemas/ImportPreview' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /households/{householdId}/imports/{importId}/confirm:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+      - $ref: '#/components/parameters/ImportId'
+    post:
+      tags: [capture]
+      operationId: confirmImport
+      summary: Record every transaction of the preview (SRS-IMP-007)
+      description: |
+        The import's creator only (404 otherwise, when expired or already confirmed). The
+        body is the same as `previewImport`; the server rebuilds the preview and records all
+        its transactions through the ledger in one database transaction with
+        `source = web`, or none (SRS-IMP-007, SRS-TRX-017). Any blocking issue left in a
+        transaction is 422 `has_issues` on field `groups` (SRS-DRF-002); nothing left after
+        skipping is 422 `no_rows` on `edits`. The summary is kept with the content hash for
+        the duplicate warning (SRS-IMP-008) and the upload is deleted (SRS-IMP-011).
+        `Idempotency-Key` (a client-generated UUID) is required: a repeat with the same key
+        returns the first summary and records nothing (BR-024).
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportRequest' }
+      responses:
+        '201':
+          description: Recorded (or the first result of this key).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportResult' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
   # ───────────────────────────── budgeting ─────────────────────────────
@@ -1667,7 +1713,7 @@ components:
     Import:
       type: object
       description: An import in progress, held for its creator for 24 hours (SRS-IMP-011).
-      required: [id, kind, sheets, sheet, header_row, mapping_guessed, data_rows, columns, created_at, expires_at]
+      required: [id, kind, sheets, sheet, header_row, mapping_guessed, data_rows, columns, duplicate, created_at, expires_at]
       properties:
         id: { type: string, format: uuid }
         kind: { type: string, enum: [csv, xlsx, paste, whatsapp] }
@@ -1681,6 +1727,11 @@ components:
           maxItems: 30
           description: 'The mapping step (UX spec S-19 step 2); empty for kind `whatsapp`.'
           items: { $ref: '#/components/schemas/ImportColumn' }
+        duplicate:
+          oneOf:
+            - $ref: '#/components/schemas/ImportResult'
+            - type: 'null'
+          description: 'The latest confirmed import of the same content in this household (SRS-IMP-008): shown as a warning; the user may continue.'
         created_at: { type: string, format: date-time }
         expires_at: { type: string, format: date-time }
     ImportColumn:
@@ -1694,10 +1745,11 @@ components:
         proposed: { type: [string, 'null'], enum: [name, quantity, unit, unit_price, line_total, category, date, description, store, receipt, null] }
     ImportPreview:
       type: object
-      required: [import, row_count, transaction_count, total_amount, issue_row_count, groups]
+      required: [import, row_count, skipped_row_count, transaction_count, total_amount, issue_row_count, groups]
       properties:
         import: { $ref: '#/components/schemas/Import' }
-        row_count: { type: integer, minimum: 0 }
+        row_count: { type: integer, minimum: 0, description: 'Data rows read, skipped ones included.' }
+        skipped_row_count: { type: integer, minimum: 0 }
         transaction_count: { type: integer, minimum: 0 }
         total_amount: { $ref: '#/components/schemas/Money' }
         issue_row_count: { type: integer, minimum: 0, description: 'Rows with a blocking issue (an item issue, or any issue of their group).' }
@@ -1712,6 +1764,45 @@ components:
         rows: { type: array, items: { type: integer, minimum: 1 }, description: 'Source row numbers (message numbers for kind `whatsapp`).' }
         item_rows: { type: array, items: { type: integer, minimum: 1 }, description: 'Per item of `draft`, its source row number.' }
         draft: { $ref: '#/components/schemas/EntryDraft' }
+
+    ImportRequest:
+      type: object
+      description: The mapping step and the check step's edits (SRS-IMP-004, 006). Not stored.
+      properties:
+        sheet: { type: integer, minimum: 0, default: 0 }
+        mapping:
+          type: [array, 'null']
+          maxItems: 30
+          items: { type: [string, 'null'], enum: [name, quantity, unit, unit_price, line_total, category, date, description, store, receipt, skip, null] }
+        default_date: { type: [string, 'null'], format: date }
+        fixes:
+          type: array
+          maxItems: 5000
+          items:
+            type: object
+            required: [row, column, value]
+            properties:
+              row: { type: integer, minimum: 1, description: Source row number (message number for kind `whatsapp`). }
+              column: { type: string, enum: [name, quantity, unit, unit_price, line_total, category, date, description, store, receipt, text] }
+              value: { type: string, maxLength: 8000 }
+        skip: { type: array, maxItems: 5000, items: { type: integer, minimum: 1 } }
+        joins:
+          type: array
+          maxItems: 5000
+          items: { type: array, minItems: 2, items: { type: integer, minimum: 1 } }
+        splits: { type: array, maxItems: 5000, items: { type: integer, minimum: 1 } }
+    ImportResult:
+      type: object
+      description: The summary of a confirmed import (SRS-IMP-008).
+      required: [row_count, skipped_row_count, transaction_count, total_amount, date_from, date_to, confirmed_at]
+      properties:
+        row_count: { type: integer, minimum: 1, description: Rows recorded. }
+        skipped_row_count: { type: integer, minimum: 0 }
+        transaction_count: { type: integer, minimum: 1 }
+        total_amount: { $ref: '#/components/schemas/Money' }
+        date_from: { type: string, format: date }
+        date_to: { type: string, format: date }
+        confirmed_at: { type: string, format: date-time }
 
     # ── budgeting ──
     PutBudgetRequest:

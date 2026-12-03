@@ -42,6 +42,48 @@ func (q *Queries) CreateImport(ctx context.Context, arg CreateImportParams) erro
 	return err
 }
 
+const createImportRecord = `-- name: CreateImportRecord :exec
+INSERT INTO capture.import_records (id, household_id, created_by, import_id, content_sha256, idempotency_key,
+    row_count, skipped_count, transaction_count, total_amount, date_from, date_to, confirmed_at)
+VALUES ($1, $2, $3, $4, $5, $6,
+    $7, $8, $9, $10, $11, $12, $13)
+`
+
+type CreateImportRecordParams struct {
+	ID               uuid.UUID
+	HouseholdID      uuid.UUID
+	CreatedBy        uuid.UUID
+	ImportID         uuid.UUID
+	ContentSha256    []byte
+	IdempotencyKey   uuid.UUID
+	RowCount         int32
+	SkippedCount     int32
+	TransactionCount int32
+	TotalAmount      int64
+	DateFrom         pgtype.Date
+	DateTo           pgtype.Date
+	ConfirmedAt      pgtype.Timestamptz
+}
+
+func (q *Queries) CreateImportRecord(ctx context.Context, arg CreateImportRecordParams) error {
+	_, err := q.db.Exec(ctx, createImportRecord,
+		arg.ID,
+		arg.HouseholdID,
+		arg.CreatedBy,
+		arg.ImportID,
+		arg.ContentSha256,
+		arg.IdempotencyKey,
+		arg.RowCount,
+		arg.SkippedCount,
+		arg.TransactionCount,
+		arg.TotalAmount,
+		arg.DateFrom,
+		arg.DateTo,
+		arg.ConfirmedAt,
+	)
+	return err
+}
+
 const deleteExpiredImports = `-- name: DeleteExpiredImports :execrows
 DELETE FROM capture.imports WHERE expires_at <= $1
 `
@@ -54,6 +96,20 @@ func (q *Queries) DeleteExpiredImports(ctx context.Context, now pgtype.Timestamp
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteImport = `-- name: DeleteImport :exec
+DELETE FROM capture.imports WHERE id = $1 AND household_id = $2
+`
+
+type DeleteImportParams struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+}
+
+func (q *Queries) DeleteImport(ctx context.Context, arg DeleteImportParams) error {
+	_, err := q.db.Exec(ctx, deleteImport, arg.ID, arg.HouseholdID)
+	return err
 }
 
 const getImport = `-- name: GetImport :one
@@ -87,6 +143,108 @@ func (q *Queries) GetImport(ctx context.Context, arg GetImportParams) (CaptureIm
 		&i.ContentSha256,
 		&i.CreatedAt,
 		&i.ExpiresAt,
+	)
+	return i, err
+}
+
+const getImportForUpdate = `-- name: GetImportForUpdate :one
+SELECT id, household_id, created_by, kind, content, content_sha256, created_at, expires_at
+FROM capture.imports
+WHERE id = $1 AND household_id = $2 AND created_by = $3 AND expires_at > $4
+FOR UPDATE
+`
+
+type GetImportForUpdateParams struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+	CreatedBy   uuid.UUID
+	Now         pgtype.Timestamptz
+}
+
+func (q *Queries) GetImportForUpdate(ctx context.Context, arg GetImportForUpdateParams) (CaptureImport, error) {
+	row := q.db.QueryRow(ctx, getImportForUpdate,
+		arg.ID,
+		arg.HouseholdID,
+		arg.CreatedBy,
+		arg.Now,
+	)
+	var i CaptureImport
+	err := row.Scan(
+		&i.ID,
+		&i.HouseholdID,
+		&i.CreatedBy,
+		&i.Kind,
+		&i.Content,
+		&i.ContentSha256,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+	)
+	return i, err
+}
+
+const getImportRecordByKey = `-- name: GetImportRecordByKey :one
+SELECT id, household_id, created_by, import_id, content_sha256, idempotency_key, row_count, skipped_count, transaction_count, total_amount, date_from, date_to, confirmed_at FROM capture.import_records
+WHERE household_id = $1 AND created_by = $2 AND idempotency_key = $3
+`
+
+type GetImportRecordByKeyParams struct {
+	HouseholdID    uuid.UUID
+	CreatedBy      uuid.UUID
+	IdempotencyKey uuid.UUID
+}
+
+// Uses uq_import_records_key (BR-024).
+func (q *Queries) GetImportRecordByKey(ctx context.Context, arg GetImportRecordByKeyParams) (CaptureImportRecord, error) {
+	row := q.db.QueryRow(ctx, getImportRecordByKey, arg.HouseholdID, arg.CreatedBy, arg.IdempotencyKey)
+	var i CaptureImportRecord
+	err := row.Scan(
+		&i.ID,
+		&i.HouseholdID,
+		&i.CreatedBy,
+		&i.ImportID,
+		&i.ContentSha256,
+		&i.IdempotencyKey,
+		&i.RowCount,
+		&i.SkippedCount,
+		&i.TransactionCount,
+		&i.TotalAmount,
+		&i.DateFrom,
+		&i.DateTo,
+		&i.ConfirmedAt,
+	)
+	return i, err
+}
+
+const latestImportRecordBySHA256 = `-- name: LatestImportRecordBySHA256 :one
+SELECT id, household_id, created_by, import_id, content_sha256, idempotency_key, row_count, skipped_count, transaction_count, total_amount, date_from, date_to, confirmed_at FROM capture.import_records
+WHERE household_id = $1 AND content_sha256 = $2
+ORDER BY confirmed_at DESC
+LIMIT 1
+`
+
+type LatestImportRecordBySHA256Params struct {
+	HouseholdID   uuid.UUID
+	ContentSha256 []byte
+}
+
+// Uses ix_import_records_sha256 (SRS-IMP-008).
+func (q *Queries) LatestImportRecordBySHA256(ctx context.Context, arg LatestImportRecordBySHA256Params) (CaptureImportRecord, error) {
+	row := q.db.QueryRow(ctx, latestImportRecordBySHA256, arg.HouseholdID, arg.ContentSha256)
+	var i CaptureImportRecord
+	err := row.Scan(
+		&i.ID,
+		&i.HouseholdID,
+		&i.CreatedBy,
+		&i.ImportID,
+		&i.ContentSha256,
+		&i.IdempotencyKey,
+		&i.RowCount,
+		&i.SkippedCount,
+		&i.TransactionCount,
+		&i.TotalAmount,
+		&i.DateFrom,
+		&i.DateTo,
+		&i.ConfirmedAt,
 	)
 	return i, err
 }

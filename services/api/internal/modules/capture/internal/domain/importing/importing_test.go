@@ -75,7 +75,11 @@ func preview(t *testing.T, tb sheet.Table, mapping []string, d1904 bool) Preview
 	if err := CheckMapping(mapping, tb.Width); err != nil {
 		t.Fatalf("mapping %v: %v", mapping, err)
 	}
-	return BuildPreview(tb, l, Options{Mapping: mapping, DefaultDate: today, Ref: today, Date1904: d1904, History: history})
+	p, err := BuildPreview(tb, l, Options{Mapping: mapping, DefaultDate: today, Ref: today, Date1904: d1904, History: history})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
 }
 
 func codes(d parser.Draft) []string {
@@ -338,7 +342,10 @@ func TestRoundDecimal(t *testing.T) {
 
 // BR-030 rule 3, D2-14: a pasted WhatsApp export is one group per message.
 func TestWhatsApp_BR030(t *testing.T) {
-	p := WhatsApp("[29/11/26, 21.14.15] Ibu: jeruk 3k\ntomat 1k\n[30/11/26, 08.00.00] Ibu: kangkung 10k\n[30/11/26, 09.00.00] Ibu: teh 5k besok", today, history)
+	p, err := WhatsApp("[29/11/26, 21.14.15] Ibu: jeruk 3k\ntomat 1k\n[30/11/26, 08.00.00] Ibu: kangkung 10k\n[30/11/26, 09.00.00] Ibu: teh 5k besok", today, history, Edits{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(p.Groups) != 3 || p.RowCount != 3 || p.Total != 19000 || p.IssueRows != 1 {
 		t.Fatalf("whatsapp: %+v", p)
 	}

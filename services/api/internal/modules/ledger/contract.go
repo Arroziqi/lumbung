@@ -6,10 +6,12 @@ package ledger
 import (
 	"context"
 
+	"lumbung/services/api/internal/kernel/actor"
 	"lumbung/services/api/internal/kernel/calendar"
 	"lumbung/services/api/internal/kernel/ids"
 	"lumbung/services/api/internal/kernel/money"
 	"lumbung/services/api/internal/modules/ledger/internal/app"
+	"lumbung/services/api/internal/modules/ledger/internal/domain"
 )
 
 // DailySpending is the actual spending of one day.
@@ -187,4 +189,63 @@ func (h history) Snapshot(ctx context.Context, householdID, userID ids.ID, since
 		out.Categories = append(out.Categories, HistoryCategory{ID: c.ID, Name: c.Name, Archived: c.Archived()})
 	}
 	return out, nil
+}
+
+// NewItem is one item of a transaction another module records. Exactly one of
+// UnitPrice and LineTotal is set; the ledger computes the amounts (BR-002).
+type NewItem struct {
+	Name      string
+	Quantity  string // decimal, at most 3 decimals
+	Unit      string // "" = pcs
+	UnitPrice *money.IDR
+	LineTotal *money.IDR
+}
+
+// NewTransaction is an expense another module records on behalf of a member.
+type NewTransaction struct {
+	CategoryID  ids.ID
+	Date        calendar.Date
+	Description string // "" = none
+	Items       []NewItem
+}
+
+// TransactionWriter records transactions for capture (ADR-0025 rule 2, SRS-TRX-016):
+// the same validation, authorization (actor = the member) and events as the HTTP
+// operations. Errors are apperr errors with fields prefixed `transactions[i].`.
+type TransactionWriter interface {
+	// RecordMany records all inputs in one database transaction, or none, and publishes
+	// one TransactionRecorded per transaction after commit (SRS-TRX-017). It returns
+	// the new IDs in input order. Called inside the caller's unit of work, it joins it.
+	RecordMany(ctx context.Context, a actor.Actor, inputs []NewTransaction) ([]ids.ID, error)
+}
+
+type writer struct{ many app.RecordMany }
+
+func (w writer) RecordMany(ctx context.Context, a actor.Actor, inputs []NewTransaction) ([]ids.ID, error) {
+	cmds := make([]app.RecordCmd, len(inputs))
+	for i, in := range inputs {
+		cmd := app.RecordCmd{CategoryID: in.CategoryID.String(), Header: domain.HeaderInput{Date: in.Date.String()}}
+		if in.Description != "" {
+			desc := in.Description
+			cmd.Header.Description = &desc
+		}
+		for _, it := range in.Items {
+			x := domain.ItemInput{Name: it.Name, Quantity: it.Quantity}
+			if it.Unit != "" {
+				u := it.Unit
+				x.Unit = &u
+			}
+			if it.UnitPrice != nil {
+				v := it.UnitPrice.Int64()
+				x.UnitPrice = &v
+			}
+			if it.LineTotal != nil {
+				v := it.LineTotal.Int64()
+				x.LineTotal = &v
+			}
+			cmd.Items = append(cmd.Items, x)
+		}
+		cmds[i] = cmd
+	}
+	return w.many.Execute(ctx, a, cmds)
 }

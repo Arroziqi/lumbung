@@ -48,11 +48,13 @@ type importResp struct {
 		Samples  []string
 		Proposed *string
 	}
-	ExpiresAt string `json:"expires_at"`
+	ExpiresAt string      `json:"expires_at"`
+	Duplicate *resultResp `json:"duplicate"`
 }
 
 type previewResp struct {
 	RowCount         int   `json:"row_count"`
+	SkippedRowCount  int   `json:"skipped_row_count"`
 	TransactionCount int   `json:"transaction_count"`
 	TotalAmount      int64 `json:"total_amount"`
 	IssueRowCount    int   `json:"issue_row_count"`

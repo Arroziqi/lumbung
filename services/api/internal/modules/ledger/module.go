@@ -44,6 +44,7 @@ type Module struct {
 	spending SpendingReader
 	recent   TransactionReader
 	history  HistoryReader
+	writer   TransactionWriter
 }
 
 // New constructs the module.
@@ -65,11 +66,15 @@ func New(d Deps) *Module {
 	return &Module{
 		http: h, seed: app.SeedDefaults{Deps: core}, spending: spending{app.Spending{Deps: core}},
 		recent: transactions{app.RecentTransactions{Deps: core}}, history: history{app.HistorySnapshot{Deps: core}},
+		writer: writer{app.RecordMany{Deps: core}},
 	}
 }
 
 // History returns the HistoryReader contract for capture (SRS-PRS-009).
 func (m *Module) History() HistoryReader { return m.history }
+
+// Writer returns the TransactionWriter contract for capture (SRS-TRX-016, 017).
+func (m *Module) Writer() TransactionWriter { return m.writer }
 
 // Spending returns the SpendingReader contract for budgeting and reporting.
 func (m *Module) Spending() SpendingReader { return m.spending }

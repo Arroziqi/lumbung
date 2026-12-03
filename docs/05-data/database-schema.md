@@ -2,7 +2,7 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.11.0
+version: 1.12.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
@@ -406,8 +406,8 @@ target, status or revision moved. A concurrent first `PUT` hits
 
 ## 6a. capture
 
-MVP 2 (ADR-0025). Imports in progress (SRS-IMP-001..011); links, update log, outbox,
-chat drafts and import history arrive with M8.2b and M9.
+MVP 2 (ADR-0025). Imports in progress and summaries of confirmed imports
+(SRS-IMP-001..011); links, update log, outbox and chat drafts arrive with M9.
 
 ```sql
 CREATE TABLE capture.imports (
@@ -429,7 +429,36 @@ CREATE INDEX ix_imports_household_creator ON capture.imports (household_id, crea
 CREATE INDEX ix_imports_expires ON capture.imports (expires_at);
 ```
 
-Migrations: `0002_create_imports.sql` (M8.2a). An import is read only by its creator and
+```sql
+CREATE TABLE capture.import_records (
+    id                UUID        NOT NULL,
+    household_id      UUID        NOT NULL,
+    created_by        UUID        NOT NULL,
+    import_id         UUID        NOT NULL,   -- the confirmed import (its row is deleted)
+    content_sha256    BYTEA       NOT NULL,   -- duplicate warning (SRS-IMP-008)
+    idempotency_key   UUID        NOT NULL,   -- BR-024
+    row_count         INTEGER     NOT NULL,   -- rows recorded
+    skipped_count     INTEGER     NOT NULL,
+    transaction_count INTEGER     NOT NULL,
+    total_amount      BIGINT      NOT NULL,
+    date_from         DATE        NOT NULL,
+    date_to           DATE        NOT NULL,
+    confirmed_at      TIMESTAMPTZ NOT NULL,
+    CONSTRAINT pk_import_records PRIMARY KEY (id),
+    CONSTRAINT uq_import_records_key UNIQUE (household_id, created_by, idempotency_key),
+    CONSTRAINT ck_import_records_sha256 CHECK (octet_length(content_sha256) = 32),
+    CONSTRAINT ck_import_records_counts CHECK (row_count >= 1 AND skipped_count >= 0 AND transaction_count BETWEEN 1 AND row_count),
+    CONSTRAINT ck_import_records_total CHECK (total_amount BETWEEN 0 AND 1000000000000000),
+    CONSTRAINT ck_import_records_dates CHECK (date_from <= date_to)
+);
+CREATE INDEX ix_import_records_sha256 ON capture.import_records (household_id, content_sha256, confirmed_at DESC);
+```
+
+Migrations: `0002_create_imports.sql` (M8.2a), `0003_create_import_records.sql` (M8.2b).
+Confirming locks the import row (`FOR UPDATE`), records the transactions through the
+ledger contract, inserts the summary and deletes the import, all in one database
+transaction (SRS-IMP-007); a second confirmation waits on the lock and then finds the
+import gone. Summaries are kept (the import history of SRS MVP 2 §5). An import is read only by its creator and
 only before `expires_at` (`household_id`, `created_by` and `expires_at` in the query).
 The mapping, fixes and grouping are not stored: they travel in the preview request and
 are recomputed on confirm. Expired rows of every household are deleted when an import
@@ -464,11 +493,15 @@ the cleanup jobs of M10 take it over.
 | Do two users share a household (photo access, SRS-PRF-004) | household | `ix_members_user` (both sides) |
 | Import of its creator, not expired | capture | `pk_imports` (+ `household_id`, `created_by`, `expires_at` filters) |
 | Delete expired imports (all households, SRS-IMP-011) | capture | `ix_imports_expires` |
+| Import for confirmation (locked) | capture | `pk_imports` |
+| Summary by idempotency key (BR-024) | capture | `uq_import_records_key` |
+| Latest confirmed import of the same content (SRS-IMP-008) | capture | `ix_import_records_sha256` |
 
 ## 8. Change log
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.12.0 | 2026-12-03 | capture migration 0003: `import_records` (M8.2b, SRS-IMP-007, 008, BR-024); confirmation locking note; query catalog rows. |
 | 1.11.0 | 2026-12-03 | capture migration 0002: `imports` (M8.2a, SRS-IMP-001..011); §6a; query catalog rows. |
 | 1.10.0 | 2026-12-03 | ledger migration 0005: `source` allows `telegram` (SRS-TRX-015); query catalog: history snapshot, last used category, previous purchase (BR-031). |
 | 1.9.0 | 2026-12-03 | Schema `capture` registered (MVP 2, M7.1; migration 0001 is empty). |
