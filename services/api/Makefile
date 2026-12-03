@@ -47,9 +47,9 @@ cover: ## Tests with coverage + gates of testing strategy §8 (needs TEST_DATABA
 sqlc: ## Regenerate sqlc code from queries and migrations
 	sqlc generate
 
-perf: ## NFR-01 performance check: 10k transactions, p95 of dashboard and record (needs TEST_DATABASE_URL; PERF_FACTOR loosens the limits)
+perf: ## NFR-01 (10k transactions: p95 of dashboard and record) and SRS-PRS-007 (parse 50 lines) timing checks (needs TEST_DATABASE_URL; PERF_FACTOR loosens the limits)
 	@test -n "$(TEST_DATABASE_URL)" || (echo "TEST_DATABASE_URL is not set" && exit 1)
-	PERF=1 go test -count=1 -run TestPerf_NFR01 -v ./internal/bootstrap/
+	PERF=1 go test -count=1 -run 'TestPerf_NFR01|TestParser_Performance50Lines' -v ./internal/bootstrap/ ./internal/modules/capture/internal/domain/parser/
 
 vuln: ## Known-vulnerability scan (same pinned version as CI)
 	go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...

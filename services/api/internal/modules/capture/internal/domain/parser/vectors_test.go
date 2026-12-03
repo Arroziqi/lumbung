@@ -2,6 +2,8 @@ package parser
 
 import (
 	"fmt"
+	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -335,9 +337,19 @@ func TestParser_Deterministic(t *testing.T) {
 	}
 }
 
-// SRS-PRS-007: a 50-line text parses in ≤ 50 ms (the bound is loose on purpose; a
-// typical run takes well under a millisecond).
+// SRS-PRS-007: a 50-line text parses in ≤ 50 ms. A timing check, so it runs only with
+// PERF=1 (`make perf`, CI job api / perf) like TestPerf_NFR01; PERF_FACTOR loosens the
+// limit. Under coverage instrumentation on a shared runner a parse took 60 ms (PR #36),
+// so the plain test run must not depend on machine speed. BenchmarkParser50Lines
+// measures it locally (≈ 1 ms).
 func TestParser_Performance50Lines(t *testing.T) {
+	if os.Getenv("PERF") != "1" {
+		t.Skip("set PERF=1 (make perf) to run the SRS-PRS-007 timing check")
+	}
+	limit := 50 * time.Millisecond
+	if f, err := strconv.ParseFloat(os.Getenv("PERF_FACTOR"), 64); err == nil && f > 0 {
+		limit = time.Duration(float64(limit) * f)
+	}
 	var b strings.Builder
 	for i := range 50 {
 		fmt.Fprintf(&b, "barang %d 2kg @%dk kemarin #makan\n", i, 10+i)
@@ -347,8 +359,10 @@ func TestParser_Performance50Lines(t *testing.T) {
 	for range 20 {
 		Parse(in)
 	}
-	if per := time.Since(start) / 20; per > 50*time.Millisecond {
-		t.Fatalf("50 lines took %s per parse", per)
+	per := time.Since(start) / 20
+	t.Logf("SRS-PRS-007: 50 lines in %s per parse (limit %s)", per, limit)
+	if per > limit {
+		t.Fatalf("50 lines took %s per parse; limit %s", per, limit)
 	}
 }
 

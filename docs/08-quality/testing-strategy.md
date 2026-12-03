@@ -2,7 +2,7 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.6.0
+version: 1.6.1
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
@@ -199,6 +199,7 @@ A and AA rules on both viewports. Every violation fails the test; there is no al
 | Accessibility scan (`e2e/a11y.spec.ts`, part of `pnpm e2e`) | no axe WCAG 2.1 AA violation on any scanned screen, both viewports (§6.1, ADR-0024) |
 | `govulncheck`, dependency audit | no high/critical |
 | NFR-01 performance (`make perf`, CI job `api / perf`) | p95 dashboard ≤ 300 ms, record transaction ≤ 200 ms with 10k transactions; CI allows 2× (`PERF_FACTOR=2`) |
+| SRS-PRS-007 parse time (`make perf`, CI job `api / perf`) | 50-line entry text ≤ 50 ms per parse (`TestParser_Performance50Lines`, `PERF=1` only, `PERF_FACTOR` applies); not part of the plain test run, which is instrumented for coverage |
 
 ### 8.1 Performance check (NFR-01, M5.3)
 
