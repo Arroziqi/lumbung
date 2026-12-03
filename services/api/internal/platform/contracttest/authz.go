@@ -24,7 +24,7 @@ const (
 )
 
 // Modules are the contract tags; each module's coverage test asserts its own tag.
-var Modules = []string{"identity", "household", "ledger", "budgeting", "reporting"}
+var Modules = []string{"identity", "household", "ledger", "budgeting", "reporting", "capture"}
 
 var (
 	rolesMu sync.Mutex

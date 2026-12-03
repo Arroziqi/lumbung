@@ -36,7 +36,7 @@ FOR SHARE;
 -- name: InsertTransaction :exec
 INSERT INTO ledger.transactions (id, household_id, category_id, type, source, description, transaction_date, notes,
     total_amount, item_count, version, created_by, updated_by, created_at, updated_at)
-VALUES (@id, @household_id, @category_id, 'expense', 'web', @description, @transaction_date, @notes,
+VALUES (@id, @household_id, @category_id, 'expense', @source, @description, @transaction_date, @notes,
     @total_amount, @item_count, 1, @created_by, @created_by, @created_at, @created_at);
 
 -- name: InsertItem :exec
@@ -48,7 +48,7 @@ VALUES (@id, @transaction_id, @household_id, @position, @name, (@quantity::text)
 
 -- name: ListTransactions :many
 SELECT t.id, t.household_id, t.category_id, t.transaction_date, t.description, t.notes, t.total_amount, t.version,
-       t.created_by, t.updated_by, t.created_at, t.updated_at
+       t.created_by, t.updated_by, t.created_at, t.updated_at, t.source
 FROM ledger.transactions t
 WHERE t.household_id = @household_id AND t.deleted_at IS NULL
   AND (sqlc.narg('from_date')::date IS NULL OR t.transaction_date >= sqlc.narg('from_date')::date)
@@ -101,13 +101,13 @@ ORDER BY transaction_id, position;
 
 -- name: GetTransaction :one
 SELECT t.id, t.household_id, t.category_id, t.transaction_date, t.description, t.notes, t.total_amount, t.version,
-       t.created_by, t.updated_by, t.created_at, t.updated_at
+       t.created_by, t.updated_by, t.created_at, t.updated_at, t.source
 FROM ledger.transactions t
 WHERE t.id = @id AND t.household_id = @household_id AND t.deleted_at IS NULL;
 
 -- name: GetTransactionForUpdate :one
 SELECT t.id, t.household_id, t.category_id, t.transaction_date, t.description, t.notes, t.total_amount, t.version,
-       t.created_by, t.updated_by, t.created_at, t.updated_at
+       t.created_by, t.updated_by, t.created_at, t.updated_at, t.source
 FROM ledger.transactions t
 WHERE t.id = @id AND t.household_id = @household_id AND t.deleted_at IS NULL
 FOR UPDATE;
@@ -180,3 +180,40 @@ WHERE i.household_id = @household_id AND t.deleted_at IS NULL
 GROUP BY lower(i.name)
 ORDER BY total DESC, lower(i.name)
 LIMIT @row_limit;
+
+-- name: HistoryRows :many
+-- SRS-PRS-009 (MVP 2): every item of the household's live transactions since @since, newest
+-- first, with what the entry parser learns from it: category, unit and unit price.
+SELECT i.name, i.unit, i.unit_price, t.category_id, t.transaction_date
+FROM ledger.transaction_items i
+JOIN ledger.transactions t ON t.id = i.transaction_id AND t.household_id = i.household_id
+WHERE i.household_id = @household_id AND t.deleted_at IS NULL AND t.transaction_date >= @since
+ORDER BY t.transaction_date DESC, t.created_at DESC, i.position;
+
+-- name: LastCategoryOf :many
+-- BR-019 rule 3: the category of the user's most recently recorded live transaction.
+SELECT category_id FROM ledger.transactions
+WHERE household_id = @household_id AND created_by = @user_id AND deleted_at IS NULL
+ORDER BY created_at DESC
+LIMIT 1;
+
+-- name: PreviousPrices :many
+-- BR-031 rule 1: for each given item, the most recent item of a live transaction of the
+-- same household with the same name and unit (ignoring case; names are stored with
+-- single spaces), dated before it or on the same date and recorded earlier.
+SELECT cur.id AS item_id, prev.unit_price, prev.transaction_date
+FROM ledger.transaction_items cur
+JOIN ledger.transactions ct ON ct.id = cur.transaction_id AND ct.household_id = cur.household_id
+CROSS JOIN LATERAL (
+    SELECT pi.unit_price, pt.transaction_date
+    FROM ledger.transaction_items pi
+    JOIN ledger.transactions pt ON pt.id = pi.transaction_id AND pt.household_id = pi.household_id
+    WHERE pi.household_id = cur.household_id
+      AND lower(pi.name) = lower(cur.name) AND lower(pi.unit) = lower(cur.unit)
+      AND pt.deleted_at IS NULL AND pt.id <> ct.id
+      AND (pt.transaction_date < ct.transaction_date
+           OR (pt.transaction_date = ct.transaction_date AND pt.created_at < ct.created_at))
+    ORDER BY pt.transaction_date DESC, pt.created_at DESC
+    LIMIT 1
+) prev
+WHERE cur.household_id = @household_id AND cur.id = ANY(@item_ids::uuid[]);

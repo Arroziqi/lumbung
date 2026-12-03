@@ -1,4 +1,6 @@
+import type { DraftNote } from '@/features/capture';
 import { parseIDR } from '@/shared/lib/money';
+import type { PriceChangeValue } from '@/shared/ui/price-change-badge';
 import { computeItem, parseQty, qtyToApi } from '@/shared/lib/quantity';
 
 // S-06 entry form state and its pure rules. The total is only a preview of BR-002; the
@@ -17,6 +19,9 @@ export interface EntryItem {
   basis: Basis;
   /** "Jumlah & satuan" is expanded. */
   open: boolean;
+  /** From a parsed draft (MVP 2): notes and the price change, until the price is edited. */
+  notes?: DraftNote[];
+  priceChange?: PriceChangeValue | null;
 }
 
 export interface EntryForm {

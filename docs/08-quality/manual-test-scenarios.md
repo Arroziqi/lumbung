@@ -2,9 +2,9 @@
 id: MANUAL-TESTS
 title: Manual Test Scenarios
 status: Living
-version: 1.7.1
+version: 1.8.0
 owner: Product Owner
-last_updated: 2026-12-02
+last_updated: 2026-12-03
 related: [TEST-STRATEGY, US-MVP1]
 ---
 
@@ -327,6 +327,19 @@ on a Monday to see last week close and this week's new target.
 | MT-UI-07 | Profil with a photo: click the avatar. | A menu with Ganti foto and Hapus foto. Both work. |
 | MT-UI-08 | With a photo: open Transaksi, open a transaction, go back, open it again; also Anggota & undangan and the header. Repeat in `pnpm dev`. | The photo shows everywhere, never a broken image. |
 | MT-UI-09 | Tablet width (768–1023 px, e.g. 820 × 1180): open Ringkasan, then tap "+". | Same shell as on a phone: top bar with mark, household and avatar, the bottom bar with five items and the round "+" bottom right. The page content keeps its tablet layout (two columns on Ringkasan). |
+
+## 7. Text entry and price badges — M7 (MVP 2)
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-CP-01 | + Catat → **Tulis atau tempel**, type `ayam setengah kilo 24k` and `telur 2kg @28k`, Baca. | The normal form shows ayam 0,5 kg Rp24.000 and telur 2 kg × Rp28.000; total Rp80.000; "Terbaca 2 item". Simpan saves one transaction. |
+| MT-CP-02 | Type `kangkung 10`. | Price Rp10.000 with "dibaca Rp10.000"; no issue (D2-13). |
+| MT-CP-03 | Type `kopi 18k #b`, Baca, press Simpan, then pick Belanja Dapur. | "Kategori “b” tidak ditemukan. Pilih:" with Belanja Dapur and Belanja; Simpan says "Masih ada 1 hal yang perlu dicek."; after the pick it saves. |
+| MT-CP-04 | Paste a receipt with `DISKON -2.000` and a `TOTAL` that differs. | The discount note sits under the item, and the warning "Struk … · tercatat … · selisih …" shows; saving is allowed. |
+| MT-CP-05 | Paste a WhatsApp export with two messages. | The first message is loaded with "Ini ekspor chat dengan 2 pesan …" (Impor for many messages arrives in M8). |
+| MT-CP-06 | Record an item bought before at another price, then open Transaksi and its detail. | Badge ↑/↓ with the compact amount; hover or keyboard focus shows "Naik Rp… dari Rp… (tanggal)"; on the row, the largest change and "+N" for the others. |
+| MT-CP-07 | Close and reopen the sheet after using Tulis atau tempel. | It reopens in the last mode used. Editing a transaction always opens the form. |
+| MT-CP-08 | Open **Format tabel Lumbung**, press Salin prompt untuk AI, paste it elsewhere. | The prompt of UX spec MVP 2 §3.1 is copied; "Prompt disalin." shows. |
 
 ### Run log
 

@@ -8,6 +8,7 @@ import { Button } from '@/shared/ui/button';
 import { Field, Input } from '@/shared/ui/field';
 import { Select } from '@/shared/ui/select';
 import { Notice } from '@/shared/ui/notice';
+import { PriceChangeBadge, usePriceChangeText, type PriceChangeValue } from '@/shared/ui/price-change-badge';
 import { Toast } from '@/shared/ui/toast';
 import { useCategories } from '../api/categories';
 import { useTransactions, type Transaction } from '../api/transactions';
@@ -107,6 +108,7 @@ export function HistoryPage({ householdId, timeZone }: { householdId: string; ti
                               {[r.category.name, r.items.length > 1 ? t('itemCount', { count: r.items.length }) : null, r.created_by.full_name.split(' ')[0]].filter(Boolean).join(' · ')}
                             </span>
                           </span>
+                          <RowBadge items={r.items} />
                           <span className="shrink-0 text-label text-text">{formatIDR(r.total_amount)}</span>
                         </Link>
                       </li>
@@ -187,4 +189,16 @@ export function HistoryPage({ householdId, timeZone }: { householdId: string; ti
       <Toast message={toast} onClose={() => setToast(null)} />
     </>
   );
+}
+
+/** BR-031 rule 4: the item with the largest change, "+N" for the others, all in the details. */
+function RowBadge({ items }: { items: Transaction['items'] }) {
+  const changeText = usePriceChangeText();
+  const changed = items
+    .flatMap((it) => (it.price_change ? [{ name: it.name, pc: it.price_change as PriceChangeValue }] : []))
+    .sort((a, b) => Math.abs(b.pc.change) - Math.abs(a.pc.change));
+  const top = changed[0];
+  if (!top) return null;
+  const detail = changed.map((c) => changeText(c.pc, c.name)).join(' · ');
+  return <PriceChangeBadge change={top.pc.change} extra={changed.length - 1} detail={detail} focusable={false} />;
 }

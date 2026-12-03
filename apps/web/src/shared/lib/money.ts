@@ -35,3 +35,17 @@ export function parseIDR(input: string | null | undefined): number | null {
   if (/^\d+$/.test(num)) return Number(num);
   return null;
 }
+
+/**
+ * Compact absolute amount for badges (BR-031 rule 3): 500 → "500", 2000 → "2k",
+ * 1500 → "1,5k", 1200000 → "1,2jt". Integer arithmetic: tenths of the unit, half up.
+ */
+export function compactIDR(amount: number): string {
+  const n = Math.abs(Math.trunc(amount));
+  if (n < 1000) return String(n);
+  const [unit, suffix] = n < 1_000_000 ? [1000, 'k'] : [1_000_000, 'jt'];
+  const tenths = Math.floor((n * 10 + unit / 2) / unit);
+  const whole = Math.floor(tenths / 10);
+  const dec = tenths % 10;
+  return `${whole}${dec ? `,${dec}` : ''}${suffix}`;
+}

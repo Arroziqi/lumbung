@@ -5,6 +5,7 @@ const tones = {
   danger: 'bg-danger-soft text-danger-text',
   info: 'bg-info-soft text-info-text',
   success: 'bg-primary-soft text-primary-text',
+  warning: 'bg-warning-soft text-warning-text',
 } as const;
 
 /** Inline message (design system notice). role=alert for errors so they are announced. */

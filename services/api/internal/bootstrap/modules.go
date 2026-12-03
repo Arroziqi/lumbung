@@ -4,6 +4,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"lumbung/services/api/internal/modules/budgeting"
+	"lumbung/services/api/internal/modules/capture"
 	"lumbung/services/api/internal/modules/household"
 	"lumbung/services/api/internal/modules/identity"
 	"lumbung/services/api/internal/modules/ledger"
@@ -20,7 +21,7 @@ type module interface {
 }
 
 // MigrationSets lists schemas in dependency order: platform first, then modules
-// (database schema doc §1: identity → household → ledger → budgeting).
+// (database schema doc §1: identity → household → ledger → budgeting → capture).
 func MigrationSets() []database.MigrationSet {
 	return []database.MigrationSet{
 		database.PlatformMigrations(),
@@ -28,6 +29,7 @@ func MigrationSets() []database.MigrationSet {
 		household.Migrations(),
 		ledger.Migrations(),
 		budgeting.Migrations(),
+		capture.Migrations(),
 	}
 }
 
@@ -60,7 +62,9 @@ func (a *App) buildModules() error {
 	report := reporting.New(reporting.Deps{
 		Clock: a.Clock, Tokens: a.Tokens, Members: house.Resolver(), Spending: led.Spending(), Transactions: led.Transactions(), Budgets: budget.Budgets(),
 	})
-	a.modules = []module{ident, house, led, budget, report, notif}
+	// capture (MVP 2, ADR-0025) reads the ledger history snapshot for parseEntry.
+	capt := capture.New(capture.Deps{UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Members: house.Resolver(), History: led.History()})
+	a.modules = []module{ident, house, led, budget, report, notif, capt}
 	for _, m := range a.modules {
 		m.Subscribe(a.Bus)
 	}

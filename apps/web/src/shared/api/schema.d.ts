@@ -512,6 +512,34 @@ export interface paths {
         patch: operations["updateTransaction"];
         trace?: never;
     };
+    "/households/{householdId}/entry-drafts/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read free text or a pasted table into drafts, without saving (SRS-PRS-008)
+         * @description Any member. The server parses `text` with the entry parser (SRS MVP 2 BR-014..BR-022,
+         *     BR-029, BR-030) against the household history snapshot (SRS-PRS-009) and today in
+         *     the household timezone. Nothing is stored. A pasted WhatsApp export gives one draft
+         *     per message (BR-030); any other text gives one draft. Amounts are computed by the
+         *     server (BR-002). Drafts with `issues` must be fixed by the user before they are
+         *     recorded through `recordTransaction` (SRS-DRF-002). `text` over 8 000 characters is
+         *     422 `too_long` (SRS-PRS-004).
+         */
+        post: operations["parseEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/households/{householdId}/budgets": {
         parameters: {
             query?: never;
@@ -914,6 +942,15 @@ export interface components {
             /** @description As sent for `unit`; derived round_half_up(line_total ÷ quantity) for `total` (informational, up to 10^12). */
             unit_price: components["schemas"]["Money"];
             subtotal: components["schemas"]["Money"];
+            /** @description Change against the previous purchase of the same item name and unit (BR-031, SRS-TRX-018); null when none or unchanged. */
+            price_change: components["schemas"]["PriceChange"] | null;
+        };
+        /** @description BR-031. `change` = this unit price − the previous purchase's unit price; never 0. */
+        PriceChange: {
+            previous_unit_price: components["schemas"]["Money"];
+            /** Format: date */
+            previous_date: string;
+            change: components["schemas"]["SignedMoney"];
         };
         RecordTransactionRequest: {
             /** Format: uuid */
@@ -939,8 +976,11 @@ export interface components {
             id: string;
             /** @enum {string} */
             type: "expense";
-            /** @enum {string} */
-            source: "web";
+            /**
+             * @description Channel the transaction came from (SRS-TRX-015).
+             * @enum {string}
+             */
+            source: "web" | "telegram";
             category: components["schemas"]["CategoryRef"];
             /** Format: date */
             transaction_date: string;
@@ -988,6 +1028,69 @@ export interface components {
                 total_amount: components["schemas"]["Money"];
                 count: number;
             }[];
+        };
+        /** @description One proposed transaction (SRS-PRS-005). Nothing is stored. */
+        EntryDraft: {
+            items: components["schemas"]["DraftItem"][];
+            /**
+             * Format: uuid
+             * @description From a tag, the history or the caller's last used category (BR-019).
+             */
+            category_id: string | null;
+            /** Format: date */
+            transaction_date: string;
+            description: string | null;
+            /** @description The receipt's TOTAL or the paid amount written in the text (BR-020). */
+            stated_total: components["schemas"]["Money"] | null;
+            total_amount: components["schemas"]["Money"];
+            /** @description Blocking problems (BR-021). Recording is allowed only when empty. */
+            issues: components["schemas"]["DraftIssue"][];
+            warnings: components["schemas"]["DraftWarning"][];
+            /** @description Draft-level notes (category source, voided receipt lines). */
+            notes: components["schemas"]["DraftNote"][];
+            /** @description Read in receipt mode (BR-020). */
+            receipt: boolean;
+            /** @description Column mapping when the text was a table (BR-022). */
+            mapping: ("name" | "quantity" | "unit" | "unit_price" | "line_total" | "category" | "date" | "description" | "store" | "receipt" | "skip" | null)[] | null;
+        };
+        DraftItem: {
+            /** @description Empty when missing (issue `missing_name`). */
+            name: string;
+            quantity: components["schemas"]["Quantity"];
+            unit: string;
+            /** @enum {string} */
+            price_basis: "unit" | "total";
+            /** @description As written — the unit price for `unit`, the line total for `total`; null when missing or ambiguous. */
+            price: components["schemas"]["Money"] | null;
+            unit_price: components["schemas"]["Money"] | null;
+            subtotal: components["schemas"]["Money"] | null;
+            notes: components["schemas"]["DraftNote"][];
+            price_change: components["schemas"]["PriceChange"] | null;
+        };
+        DraftIssue: {
+            /** @enum {string} */
+            code: "missing_amount" | "missing_name" | "ambiguous_amount" | "ambiguous_unit" | "ambiguous_discount" | "unknown_category" | "missing_category" | "future_date" | "ambiguous_date" | "out_of_range" | "unparsed_line" | "columns_guessed" | "too_many_items";
+            /** @description Index in `items`; null for draft-level issues. */
+            item_index: number | null;
+            /** @enum {string} */
+            field: "name" | "price" | "unit" | "category" | "date" | "line" | "columns" | "items";
+            /** @description Fix options (amounts as integer strings, category ids, dates, units, item indexes, column names). */
+            choices: string[];
+            /** @description The unreadable line, the unknown tag or the date written. */
+            text: string | null;
+            /** @description The discount amount for `ambiguous_discount`. */
+            amount: components["schemas"]["Money"] | null;
+        };
+        DraftWarning: {
+            /** @enum {string} */
+            code: "total_mismatch";
+            stated_amount: components["schemas"]["Money"];
+            total_amount: components["schemas"]["Money"];
+        };
+        DraftNote: {
+            /** @enum {string} */
+            code: "read_as_thousands" | "discount" | "voided" | "category_history" | "category_last_used";
+            amount: components["schemas"]["Money"] | null;
         };
         PutBudgetRequest: {
             amount: number;
@@ -2189,6 +2292,39 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    parseEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Drafts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        drafts: components["schemas"]["EntryDraft"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
         };
     };

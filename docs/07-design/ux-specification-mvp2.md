@@ -2,7 +2,7 @@
 id: UX-SPEC-MVP2
 title: UX Specification — MVP 2 additions
 status: Accepted
-version: 1.1.0
+version: 1.1.1
 owner: Product Designer
 last_updated: 2026-12-03
 related: [UX-SPEC, PRD-MVP2, SRS-MVP2, US-MVP2, DESIGN-SYSTEM]
@@ -107,6 +107,9 @@ The bottom bar and header navigation are unchanged (five destinations).
   > barangnya. Tambahkan baris "TOTAL" berisi total struk di akhir. Jangan tambahkan
   > teks lain.
 
+- A pasted WhatsApp export with several messages: until S-19 Impor exists (M8), the first
+  message is loaded into the form with the notice "Ini ekspor chat dengan N pesan …"; from M8
+  the text is handed to S-19 (BR-030 rule 3).
 - More than 100 items: the banner says "Lebih dari 100 item. Pakai **Impor**." with a
   link to S-19 carrying the text.
 
@@ -232,6 +235,7 @@ frontend implementation (tech radar: Assess) and gets a tech-radar row then.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.1.1 | 2026-12-03 | Interim handling of a multi-message WhatsApp export until S-19 (M7.3). |
 | 1.1.0 | 2026-12-03 | Price change badge (§3.5, FR-23); bot copy for price changes and numbers read as thousands; bare numbers no longer an issue (D2-13). |
 | 1.0.0 | 2026-12-02 | Accepted by the Product Owner. |
 | 0.1.0 | 2026-12-02 | First draft: S-06 text mode, S-16 Telegram card, S-19 Impor, S-20 bot catalogue, new components. |

@@ -70,6 +70,7 @@ test.describe('accessibility, WCAG 2.1 AA (NFR-05)', () => {
       { category: 'Belanja Dapur', date: jakartaDate(), name: 'Beras', amount: 75_000, description: 'Pasar pagi' },
       { category: 'Transportasi', date: jakartaDate(-1), name: 'Bensin', amount: 40_000 },
       { category: 'Makan & Minum', date: jakartaDate(-8), name: 'Teh', amount: 10_000 },
+      { category: 'Makan & Minum', date: jakartaDate(-2), name: 'Teh', amount: 12_000 }, // a price badge on S-08 (BR-031)
     ]);
 
     await page.goto(`${h}/overview`); // S-05 with a week card, pace chart and categories
@@ -87,6 +88,12 @@ test.describe('accessibility, WCAG 2.1 AA (NFR-05)', () => {
     await sheet.getByRole('button', { name: 'Simpan' }).click();
     await expect(sheet.getByRole('alert').or(sheet.locator('[aria-invalid="true"]')).first()).toBeVisible();
     await expectAccessible(page, 'S-06 Catat pengeluaran with field errors');
+    await sheet.getByRole('button', { name: 'Tulis atau tempel' }).click(); // MVP 2 text mode, then a draft with issues
+    await expectAccessible(page, 'S-06 Tulis atau tempel');
+    await sheet.getByLabel('Tulis atau tempel pengeluaran').fill('Teh 15k\nkopi 18k #b\n???');
+    await sheet.getByRole('button', { name: 'Baca' }).click();
+    await expect(sheet.getByText(/hal perlu dicek/)).toBeVisible();
+    await expectAccessible(page, 'S-06 draft with issues and a price badge');
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
 

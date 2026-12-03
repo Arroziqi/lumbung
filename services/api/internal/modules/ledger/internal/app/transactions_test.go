@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -113,6 +114,60 @@ func (s *txs) Recent(_ context.Context, _ ids.ID, upTo calendar.Date, limit int)
 func (s *txs) TopItems(_ context.Context, _ ids.ID, from, to calendar.Date, limit int) ([]ItemSpending, error) {
 	s.lastRange, s.lastLimit = [2]calendar.Date{from, to}, limit
 	return []ItemSpending{{Name: "Telur", Amount: 28_000, Times: 1}}, nil
+}
+
+// History, LastCategory and PreviousPrices mirror the SQL of the postgres adapter in memory.
+func (s *txs) History(_ context.Context, hid ids.ID, since calendar.Date) ([]domain.HistoryRow, error) {
+	var out []domain.HistoryRow
+	live := s.live(hid)
+	for i := len(live) - 1; i >= 0; i-- {
+		t := live[i]
+		if t.Date.Before(since) {
+			continue
+		}
+		for _, it := range t.Items {
+			out = append(out, domain.HistoryRow{Name: it.Name, Unit: it.Unit, UnitPrice: it.UnitPrice, CategoryID: t.CategoryID, Date: t.Date})
+		}
+	}
+	return out, nil
+}
+func (s *txs) LastCategory(_ context.Context, hid, user ids.ID) (*ids.ID, error) {
+	live := s.live(hid)
+	for i := len(live) - 1; i >= 0; i-- {
+		if live[i].CreatedBy == user {
+			id := live[i].CategoryID
+			return &id, nil
+		}
+	}
+	return nil, nil
+}
+func (s *txs) PreviousPrices(_ context.Context, hid ids.ID, itemIDs []ids.ID) (map[ids.ID]domain.PricePoint, error) {
+	out := map[ids.ID]domain.PricePoint{}
+	live := s.live(hid)
+	for _, id := range itemIDs {
+		var cur domain.Item
+		var curTx domain.Transaction
+		for _, t := range live {
+			for _, it := range t.Items {
+				if it.ID == id {
+					cur, curTx = it, t
+				}
+			}
+		}
+		for _, t := range live { // insertion order = recording order
+			if t.ID == curTx.ID || t.Date.After(curTx.Date) || (t.Date.Equal(curTx.Date) && !t.CreatedAt.Before(curTx.CreatedAt)) {
+				continue
+			}
+			for _, it := range t.Items {
+				if strings.EqualFold(it.Name, cur.Name) && strings.EqualFold(it.Unit, cur.Unit) {
+					if p, ok := out[id]; !ok || !t.Date.Before(p.Date) {
+						out[id] = domain.PricePoint{UnitPrice: it.UnitPrice, Date: t.Date}
+					}
+				}
+			}
+		}
+	}
+	return out, nil
 }
 func (s *txs) SoftDelete(_ context.Context, _, id, _ ids.ID, _ time.Time) error {
 	s.deleted[id] = true

@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { IssueNote, noteMessage, TextEntryPanel, warningMessage, type DraftIssue, type DraftNote, type DraftWarning, type EntryDraft } from '@/features/capture';
 import { ApiError } from '@/shared/api/problem';
 import { formatIDR } from '@/shared/lib/money';
 import { Button } from '@/shared/ui/button';
@@ -9,11 +10,24 @@ import { Field, Input } from '@/shared/ui/field';
 import { Icon } from '@/shared/ui/icon';
 import { Select } from '@/shared/ui/select';
 import { Notice } from '@/shared/ui/notice';
+import { PriceChangeBadge, usePriceChangeText } from '@/shared/ui/price-change-badge';
 import { Toast } from '@/shared/ui/toast';
 import { useCategories } from '../api/categories';
 import { useDeleteTransaction, useRecordTransaction, type ItemSuggestion } from '../api/transactions';
 import { NamePills, PricePills } from './suggestion-pills';
 import { formKey, itemSubtotal, newItem, todayIn, toRequest, totalPreview, validateEntry, type EntryErrors, type EntryForm, type EntryItem } from '../model/entry';
+import { applyFix, clearIssues, draftToForm } from '../model/draft';
+
+const entryModeKey = 'lumbung.entryMode';
+type Mode = 'form' | 'text';
+
+function storedMode(): Mode {
+  try {
+    return window.localStorage.getItem(entryModeKey) === 'text' ? 'text' : 'form';
+  } catch {
+    return 'form';
+  }
+}
 
 const lastCategoryKey = (householdId: string) => `lumbung.lastCategory.${householdId}`;
 
@@ -46,6 +60,8 @@ interface EntrySheetProps {
   /** Saves the form; throws ApiError on failure. */
   onSubmit: (form: EntryForm) => Promise<void>;
   onClose: () => void;
+  /** Offer the "Tulis atau tempel" mode (new entries only, UX spec MVP 2 §3.1). */
+  allowText?: boolean;
 }
 
 /**
@@ -54,9 +70,18 @@ interface EntrySheetProps {
  * quantity/unit and description/notes collapsed; "Tambah item lain" adds items to the same
  * receipt (AC-010-6). The total is a BR-002 preview; the server is authoritative.
  */
-export function EntrySheet({ householdId, initial, title, submitLabel, timeZone, categories, busy, onSubmit, onClose }: EntrySheetProps) {
+export function EntrySheet({ householdId, initial, title, submitLabel, timeZone, categories, busy, onSubmit, onClose, allowText = false }: EntrySheetProps) {
   const t = useTranslations('ledger.entry');
   const te = useTranslations('errors');
+  const tc = useTranslations('capture');
+  const changeText = usePriceChangeText();
+  const [mode, setMode] = useState<Mode>('form');
+  const [text, setText] = useState('');
+  const [issues, setIssues] = useState<DraftIssue[]>([]);
+  const [warnings, setWarnings] = useState<DraftWarning[]>([]);
+  const [draftNotes, setDraftNotes] = useState<DraftNote[]>([]);
+  const [draftItems, setDraftItems] = useState<number | null>(null);
+  const [messages, setMessages] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const [form, setForm] = useState<EntryForm | null>(initial);
   const [errors, setErrors] = useState<EntryErrors>({});
@@ -68,7 +93,52 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
     setErrors({});
     setFormError(null);
     setShowMore(Boolean(initial && (initial.description || initial.notes)));
-  }, [initial]);
+    setMode(allowText && initial ? storedMode() : 'form');
+    setText('');
+    setIssues([]);
+    setWarnings([]);
+    setDraftNotes([]);
+    setDraftItems(null);
+    setMessages(0);
+  }, [initial, allowText]);
+
+  const chooseMode = (m: Mode) => {
+    setMode(m);
+    try {
+      window.localStorage.setItem(entryModeKey, m);
+    } catch {
+      // storage disabled: the form stays the default
+    }
+  };
+
+  /** A parsed draft becomes the normal form; its issues sit on the fields (US-026, US-027). */
+  const loadDrafts = (drafts: EntryDraft[]) => {
+    const d = drafts[0];
+    if (!d || !form) return;
+    setForm(draftToForm(d, form));
+    setIssues(d.issues);
+    setWarnings(d.warnings);
+    setDraftNotes(d.notes);
+    setDraftItems(d.items.length);
+    setMessages(drafts.length);
+    setErrors({});
+    setFormError(null);
+    setShowMore(Boolean(d.description));
+    setMode('form');
+  };
+
+  const fix = (issue: DraftIssue, value: string | null) => {
+    if (!form) return;
+    setForm(applyFix(form, issue, value));
+    setIssues((xs) => xs.filter((x) => x !== issue));
+  };
+  const issuesFor = (item: number | null, field: string) => issues.filter((x) => x.item_index === item && x.field === field);
+  const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? id;
+  const issueNotes = (list: DraftIssue[]) =>
+    list.map((x, k) => (
+      <IssueNote key={`${x.code}-${x.item_index}-${x.field}-${k}`} issue={x} onFix={(v) => fix(x, v)}
+        label={x.code === 'unknown_category' ? categoryName : x.code === 'ambiguous_discount' ? (c) => form?.items[Number(c)]?.name || t('itemLabel', { n: Number(c) + 1 }) : undefined} />
+    ));
 
   useEffect(() => {
     const d = dialog.current;
@@ -79,7 +149,9 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
 
   const setItem = (i: number, patch: Partial<EntryItem>) => {
     if (!form) return;
-    setForm({ ...form, items: form.items.map((it, j) => (j === i ? { ...it, ...patch } : it)) });
+    const priced = 'price' in patch || 'unit' in patch || 'basis' in patch || 'qty' in patch;
+    setForm({ ...form, items: form.items.map((it, j) => (j === i ? { ...it, ...(priced ? { priceChange: null } : {}), ...patch } : it)) });
+    setIssues((xs) => clearIssues(xs, { item: i, keys: Object.keys(patch) }));
     setErrors((e) => {
       const next = { ...e };
       for (const k of Object.keys(patch)) delete next[`items[${i}].${k === 'qty' ? 'quantity' : k}`];
@@ -113,6 +185,10 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
     e.preventDefault();
     if (!form) return;
     setFormError(null);
+    if (issues.length) {
+      setFormError(tc('draft.blocked', { count: issues.length }));
+      return;
+    }
     const found = validateEntry(form, todayIn(timeZone));
     setErrors(found);
     if (Object.keys(found).length) return;
@@ -144,15 +220,23 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
           </div>
         ) : null}
         <Field id={`e-name-${it.key}`} label={t('name')} error={msg(`${p}.name`)}>
-          {(aria) => <Input {...aria} autoComplete="off" placeholder={t('namePlaceholder')} value={it.name} onChange={(e) => setItem(i, { name: e.target.value })} />}
+          {(aria) => <Input {...aria} aria-invalid={aria['aria-invalid'] || issuesFor(i, 'name').length > 0 || undefined} autoComplete="off" placeholder={t('namePlaceholder')} value={it.name} onChange={(e) => setItem(i, { name: e.target.value })} />}
         </Field>
+        {issueNotes(issuesFor(i, 'name'))}
         <NamePills householdId={householdId} name={it.name} onPick={(sug) => pickName(i, it.key, sug)} />
         <Field id={`e-price-${it.key}`} label={it.basis === 'unit' ? t('pricePerUnit', { unit: it.unit || t('unitFallback') }) : t('price')}
           help={sub !== null ? t('subtotal', { amount: formatIDR(sub) }) : t('priceHelp')} error={msg(`${p}.price`)}>
-          {(aria) => <Input {...aria} inputMode="decimal" autoComplete="off" placeholder={t('pricePlaceholder')} value={it.price} onChange={(e) => setItem(i, { price: e.target.value })} />}
+          {(aria) => <Input {...aria} aria-invalid={aria['aria-invalid'] || issuesFor(i, 'price').length > 0 || undefined} inputMode="decimal" autoComplete="off" placeholder={t('pricePlaceholder')} value={it.price} onChange={(e) => setItem(i, { price: e.target.value })} />}
         </Field>
+        {issueNotes(issuesFor(i, 'price'))}
+        {(it.notes?.length || it.priceChange) ? (
+          <div className="flex flex-wrap items-center gap-2 text-caption text-text-muted">
+            {it.priceChange ? <PriceChangeBadge change={it.priceChange.change} detail={changeText(it.priceChange)} align="start" /> : null}
+            {(it.notes ?? []).map((n, k) => { const m = noteMessage(n); return <span key={k}>{tc(m.key, m.values)}</span>; })}
+          </div>
+        ) : null}
         <PricePills householdId={householdId} name={it.name} price={it.price} onPick={(amount) => setItem(i, { price: String(amount), basis: 'total' })} />
-        <details open={it.open} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; if (o !== it.open) setItem(i, { open: o }); }}>
+        <details open={it.open || issuesFor(i, 'unit').length > 0} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; if (o !== it.open) setItem(i, { open: o }); }}>
           <summary className="cursor-pointer text-body-sm font-semibold text-primary-text">{t('qtyToggle')}</summary>
           <div className="mt-3 grid gap-3">
             <div className="grid grid-cols-2 gap-3">
@@ -160,9 +244,10 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
                 {(aria) => <Input {...aria} inputMode="decimal" value={it.qty} onChange={(e) => setItem(i, { qty: e.target.value })} />}
               </Field>
               <Field id={`e-unit-${it.key}`} label={t('unit')} error={msg(`${p}.unit`)}>
-                {(aria) => <Input {...aria} list="lumbung-units" value={it.unit} onChange={(e) => setItem(i, { unit: e.target.value })} />}
+                {(aria) => <Input {...aria} aria-invalid={aria['aria-invalid'] || issuesFor(i, 'unit').length > 0 || undefined} list="lumbung-units" value={it.unit} onChange={(e) => setItem(i, { unit: e.target.value })} />}
               </Field>
             </div>
+            {issueNotes(issuesFor(i, 'unit'))}
             <fieldset className="grid gap-1.5">
               <legend className="text-label text-text">{t('basisLabel')}</legend>
               <div className="flex gap-2">
@@ -192,9 +277,37 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
             <h2 id="entry-title" className="text-heading">{title}</h2>
             <Button type="button" size="sm" variant="ghost" onClick={onClose}>{t('close')}</Button>
           </div>
-          <div className="grid gap-4 overflow-y-auto px-4 py-4">
+          {allowText ? (
+            <div className="border-b border-border px-4 py-2">
+              <div role="group" aria-label={tc('mode.label')} className="flex rounded-sm bg-surface-muted p-1">
+                {(['form', 'text'] as const).map((m) => (
+                  <button key={m} type="button" aria-pressed={mode === m} onClick={() => chooseMode(m)}
+                    className="min-h-11 flex-1 rounded-xs text-body-sm text-text-muted aria-pressed:bg-surface aria-pressed:font-semibold aria-pressed:text-text aria-pressed:shadow-1 focus-visible:outline-2 focus-visible:outline-focus-ring">
+                    {tc(`mode.${m}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {mode === 'text' ? (
+            <div className="overflow-y-auto px-4 py-4">
+              <TextEntryPanel householdId={householdId} text={text} onTextChange={setText} onDrafts={loadDrafts} />
+            </div>
+          ) : null}
+          <div className={mode === 'text' ? 'hidden' : 'grid gap-4 overflow-y-auto px-4 py-4'}>
             {formError ? <Notice tone="danger">{formError}</Notice> : null}
             {msg('items') ? <Notice tone="danger">{msg('items')}</Notice> : null}
+            {draftItems !== null ? (
+              <div className="grid gap-2">
+                <Notice tone={issues.length ? 'warning' : 'info'}>
+                  {issues.length ? tc('draft.issues', { count: issues.length }) : tc('draft.clean', { count: draftItems })}
+                </Notice>
+                {messages > 1 ? <Notice tone="info">{tc('text.messages', { count: messages })}</Notice> : null}
+                {warnings.map((w, k) => { const m = warningMessage(w); return <Notice key={k} tone="warning">{tc(m.key, m.values)}</Notice>; })}
+                {issueNotes(issues.filter((x) => x.item_index === null && ['line', 'columns', 'items'].includes(x.field)))}
+                <button type="button" className="w-fit text-body-sm font-semibold text-primary-text hover:underline" onClick={() => setMode('text')}>{tc('draft.showText')}</button>
+              </div>
+            ) : null}
             {form.items[0] ? itemBlock(form.items[0], 0, form.items.length) : null}
             <div className="grid grid-cols-2 gap-3">
               <Field id="e-category" label={t('category')} error={msg('category_id')}>
@@ -202,15 +315,17 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
                   <Select
                     {...aria}
                     value={form.categoryId}
-                    onValueChange={(v) => setForm({ ...form, categoryId: v })}
+                    onValueChange={(v) => { setForm({ ...form, categoryId: v }); setIssues((xs) => clearIssues(xs, { field: 'category' })); }}
                     options={categories.map((c) => ({ value: c.id, label: c.name }))}
                   />
                 )}
               </Field>
               <Field id="e-date" label={t('date')} error={msg('transaction_date')}>
-                {(aria) => <Input {...aria} type="date" max={todayIn(timeZone)} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />}
+                {(aria) => <Input {...aria} type="date" max={todayIn(timeZone)} value={form.date} onChange={(e) => { setForm({ ...form, date: e.target.value }); setIssues((xs) => clearIssues(xs, { field: 'date' })); }} />}
               </Field>
             </div>
+            {draftNotes.filter((n) => n.code.startsWith('category_') || n.code === 'voided').map((n, k) => { const m = noteMessage(n); return <span key={k} className="-mt-2 text-caption text-text-muted">{tc(m.key, m.values)}</span>; })}
+            {issueNotes([...issuesFor(null, 'category'), ...issuesFor(null, 'date')])}
             {form.items.slice(1).map((it, j) => itemBlock(it, j + 1, form.items.length))}
             <Button type="button" variant="ghost" onClick={() => setForm({ ...form, items: [...form.items, newItem()] })}>{t('addItem')}</Button>
             <details open={showMore} onToggle={(e) => setShowMore((e.currentTarget as HTMLDetailsElement).open)}>
@@ -228,7 +343,7 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
               </div>
             </details>
           </div>
-          <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
+          <div className={mode === 'text' ? 'hidden' : 'flex items-center justify-between gap-3 border-t border-border px-4 py-3'}>
             <div>
               <div className="text-caption text-text-muted">{form.items.length > 1 ? t('totalItems', { count: form.items.length }) : t('total')}</div>
               <output aria-label={t('total')} className="text-title text-text">{formatIDR(total)}</output>
@@ -298,6 +413,7 @@ export function RecordExpenseButton({ householdId, timeZone }: { householdId: st
         busy={record.isPending}
         onSubmit={save}
         onClose={() => setInitial(null)}
+        allowText
       />
     </>
   );

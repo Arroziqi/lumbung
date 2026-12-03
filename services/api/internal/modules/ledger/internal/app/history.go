@@ -40,12 +40,39 @@ func (d *Deps) views(ctx context.Context, a actor.Actor, ts []domain.Transaction
 	if err != nil {
 		return nil, err
 	}
+	pcs, err := d.priceChanges(ctx, a.HouseholdID, ts)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]TransactionView, 0, len(ts))
 	for _, t := range ts {
 		out = append(out, TransactionView{
 			Transaction: t, Category: byID[t.CategoryID], CreatedBy: users[t.CreatedBy], UpdatedBy: users[t.UpdatedBy],
-			CanModify: domain.CanModify(a.IsOwner(), a.UserID, t.CreatedBy),
+			CanModify: domain.CanModify(a.IsOwner(), a.UserID, t.CreatedBy), PriceChanges: pcs,
 		})
+	}
+	return out, nil
+}
+
+// priceChanges computes BR-031 for the items of ts in one query (SRS-TRX-018).
+func (d *Deps) priceChanges(ctx context.Context, householdID ids.ID, ts []domain.Transaction) (map[ids.ID]PriceChange, error) {
+	var itemIDs []ids.ID
+	price := map[ids.ID]money.IDR{}
+	for _, t := range ts {
+		for _, it := range t.Items {
+			itemIDs = append(itemIDs, it.ID)
+			price[it.ID] = it.UnitPrice
+		}
+	}
+	prev, err := d.Transactions.PreviousPrices(ctx, householdID, itemIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[ids.ID]PriceChange, len(prev))
+	for id, p := range prev {
+		if ch, ok := domain.PriceChangeOf(price[id], p.UnitPrice); ok {
+			out[id] = PriceChange{Previous: p.UnitPrice, PreviousDate: p.Date, Change: ch}
+		}
 	}
 	return out, nil
 }
