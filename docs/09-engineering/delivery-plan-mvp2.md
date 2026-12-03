@@ -2,7 +2,7 @@
 id: DELIVERY-PLAN-MVP2
 title: Delivery Plan — MVP 2
 status: Accepted
-version: 1.1.0
+version: 1.2.0
 owner: Product Owner
 last_updated: 2026-12-03
 related: [PRD-MVP2, SRS-MVP2, US-MVP2, DELIVERY-PLAN, TEST-STRATEGY]
@@ -57,7 +57,7 @@ and the recap only read existing reports and come last.
 | -- | ---- | --------- |
 | M7.0 | **Corpus.** Collect at least 200 real lines from the household's notes and receipts (OCR tables included), each with its intended result, as a cleaned copy in `contracts/fixtures/entry-corpus.jsonl` (format and cleaning rules: `entry-corpus.md`; shared by the Go parser and the prototype, like `amounts.json`) (OQ-21 (b): store, place and personal names replaced; item names, quantities and prices kept). Measure how often `k` is dropped → decide OQ-20. | Corpus file reviewed by the Product Owner; OQ-20 resolved |
 | M7.1 | `capture` module from the template (ADR-0025); pure parser package `capture/internal/domain/parser` implementing BR-014..BR-022, BR-029, BR-030 with table tests for PV-001..PV-039 and the corpus (accuracy printed by the test; gate ≥ 90%, PRD MVP 2 §6); prototype `parser.js` as a behavior reference only | `make check` green; PV 100%; corpus ≥ 90% |
-| M7.2 | Ledger write contract (`TransactionWriter`, `HistoryReader.Snapshot`), `source = telegram` allowed (migration, SRS-TRX-015..017), price change on transaction reads and `PriceChanges` (SRS-TRX-018, 019, BR-031); contract `parseEntry` (contract-first) | integration tests incl. authorization matrix rows; contract checks |
+| M7.2 | Ledger `HistoryReader.Snapshot`; `source = telegram` allowed (migration 0005, SRS-TRX-015); price change on transaction reads (SRS-TRX-018, BR-031); contract `parseEntry` (contract-first). The write contract (`TransactionWriter`, SRS-TRX-016/017) moves to its first user (M8.2 `RecordMany`, M9.4 `Record`/`Update`/`Delete`) and `PriceChanges` (SRS-TRX-019) to M10.2 (constitution A6) | integration tests incl. authorization matrix rows; contract checks |
 | M7.3 | Web: S-06 mode switch, text panel, draft view with issue notes and fixes, Lumbung table help and prompt (UX spec MVP 2 §3.1); price change badge on the draft, S-08 and S-09 (§3.5) | Playwright **E2E-10** (US-026: text → draft → fix → save) and **E2E-11** (US-027: pasted receipt with discount and total mismatch); a11y scan includes the text mode and a draft with issues |
 
 ### M8 — Import
@@ -65,7 +65,7 @@ and the recap only read existing reports and come last.
 | PR | Work | Done when |
 | -- | ---- | --------- |
 | M8.1 | XLSX reader (ADR-0028) with fixtures from Excel, LibreOffice and Google Sheets, bad-file cases and a fuzz test; CSV reading (SRS-IMP-003) | reader tests green; fuzz runs in CI for a bounded time |
-| M8.2 | Import API: start (upload/paste, including a pasted WhatsApp export with one group per message, BR-030), mapping, preview (BR-022, BR-023), row fixes, skip, merge/split, confirm via `RecordMany` (one DB transaction), content hash and duplicate warning, idempotency key, upload expiry | integration tests incl. 1 000-row preview ≤ 2 s (SRS-IMP-010) and the all-or-nothing confirm |
+| M8.2 | Import API: start (upload/paste, including a pasted WhatsApp export with one group per message, BR-030), mapping, preview (BR-022, BR-023), row fixes, skip, merge/split, confirm via a new ledger `TransactionWriter.RecordMany` (SRS-TRX-017; one DB transaction), content hash and duplicate warning, idempotency key, upload expiry | integration tests incl. 1 000-row preview ≤ 2 s (SRS-IMP-010) and the all-or-nothing confirm |
 | M8.3 | Web: S-19 three steps; **Impor** on Transaksi | Playwright **E2E-12** (US-032..US-034: CSV + pasted range, fix and skip rows, merge, save, re-import warning) |
 
 ### M9 — Telegram: link and chat recording
@@ -75,14 +75,14 @@ and the recap only read existing reports and come last.
 | M9.1 | Job runner `platform/jobs` (ADR-0027) with test-clock tests | runner tests green |
 | M9.2 | Channel links: link codes, `/start` handling, unlink, link status API; S-16 Telegram card (QR library chosen here: tech-radar row) | Playwright **E2E-13** (US-024: create code, link through the fake Bot API, unlink) |
 | M9.3 | Telegram adapter (ADR-0026): Bot API client, long poller with advisory lock, update log, offset after commit; fake Bot API server for tests and E2E (a test-only process or in-API fake behind `APP_ENV=test`; decided here, ADR-0020 amended if the E2E workflow changes) | adapter tests against the fake; restart and redelivery tests (SRS-CHT-009) |
-| M9.4 | Chat recording: classification, record at once / confirm drafts, Batalkan, `batal`, corrections (BR-025), outbox delivery and retry, rate limit, message text cleanup | integration tests for US-028..US-031; Playwright **E2E-14** (message → recorded → visible on the web dashboard → Batalkan) |
+| M9.4 | Chat recording through a new ledger `TransactionWriter` (`Record`, `Update`, `Delete`; SRS-TRX-016): classification, record at once / confirm drafts, Batalkan, `batal`, corrections (BR-025), outbox delivery and retry, rate limit, message text cleanup | integration tests for US-028..US-031; Playwright **E2E-14** (message → recorded → visible on the web dashboard → Batalkan) |
 
 ### M10 — Assistant
 
 | PR | Work | Done when |
 | -- | ---- | --------- |
 | M10.1 | Questions (BR-026) answered from reporting's contract | tests for every AC of US-035 |
-| M10.2 | Weekly recap job (BR-027, D2-11, price rises SRS-PRC-005); monthly report section "Harga berubah bulan ini" (SRS-PRC-004) with catch-up and `last_recap_week`; `/rekap` commands and the Profil toggle | test-clock tests for AC-036-1..7; Playwright **E2E-15** (recap toggle in Profil; recap delivered to the fake Bot API at the test clock's Monday) |
+| M10.2 | Weekly recap job (BR-027, D2-11, price rises SRS-PRC-005); monthly report section "Harga berubah bulan ini" (SRS-PRC-004) from a new ledger `PriceChanges` (SRS-TRX-019) with catch-up and `last_recap_week`; `/rekap` commands and the Profil toggle | test-clock tests for AC-036-1..7; Playwright **E2E-15** (recap toggle in Profil; recap delivered to the fake Bot API at the test clock's Monday) |
 
 ### M11 — Hardening
 
@@ -123,3 +123,4 @@ Starts when the Product Owner lifts the hold:
 | 2026-12-02 | Accepted by the Product Owner (1.0.0). Implementation starts with M7.0 when the Product Owner says so. |
 | 2026-12-03 | M7.0: first corpus from the Product Owner's notes, chats and receipts (26 cases, `contracts/fixtures/entry-corpus.jsonl`). Prototype accuracy 15,4% → 50% after OQ-20 (b). Gaps became rules: BR-020 receipt mode, BR-029 notes-app habits, BR-030 WhatsApp export (PV-032..PV-038). New: FR-23 price change badges (BR-031, US-037). Monthly shopping plans moved to MVP 4. The corpus is below the 200 lines planned; more lines are added as the household records. |
 | 2026-12-03 | M7.1 (branch `feat/capture-parser`): `capture` module scaffolded and registered (empty `capture` schema); pure Go parser `capture/internal/domain/parser` (BR-014..BR-022, BR-029, BR-030, BR-031 price change from the history snapshot). Tests: PV-001..PV-039 all pass, corpus 26/26 (100%, gate ≥ 90%; the rules were written from this same corpus, so new real lines are the real test), rule tests, 50 lines ≈ 1 ms (SRS-PRS-007 ≤ 50 ms); parser coverage 93,2%, domain+kernel 95,9%. SRS 1.2.0 refinements from the implementation. Not done: HTTP `parseEntry`, ledger write contract (M7.2), web (M7.3). |
+| 2026-12-03 | M7.2 (branch `feat/ledger-write-contract-parse-entry`): contract 1.12.0 (`parseEntry`, `Item.price_change`, `source` web/telegram); ledger migration 0005, `HistoryReader.Snapshot`, previous-purchase query (BR-031) on detail and list; capture `ParseEntry` use case and HTTP handler; `capture` in the authorization gate. Integration tests with contract checks and the matrix; database schema 1.10.0. Scope change: write contract to M8/M9, `PriceChanges` to M10 (A6). |

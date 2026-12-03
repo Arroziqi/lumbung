@@ -38,14 +38,15 @@ type userRef struct {
 }
 
 type itemDTO struct {
-	ID         string `json:"id"`
-	Position   int    `json:"position"`
-	Name       string `json:"name"`
-	Quantity   string `json:"quantity"`
-	Unit       string `json:"unit"`
-	PriceBasis string `json:"price_basis"`
-	UnitPrice  int64  `json:"unit_price"`
-	Subtotal   int64  `json:"subtotal"`
+	ID          string          `json:"id"`
+	Position    int             `json:"position"`
+	Name        string          `json:"name"`
+	Quantity    string          `json:"quantity"`
+	Unit        string          `json:"unit"`
+	PriceBasis  string          `json:"price_basis"`
+	UnitPrice   int64           `json:"unit_price"`
+	Subtotal    int64           `json:"subtotal"`
+	PriceChange *priceChangeDTO `json:"price_change"`
 }
 
 type transactionDTO struct {
@@ -76,10 +77,11 @@ func toTransaction(v app.TransactionView) transactionDTO {
 		items = append(items, itemDTO{
 			ID: it.ID.String(), Position: it.Position, Name: it.Name, Quantity: it.Quantity.String(), Unit: it.Unit,
 			PriceBasis: it.PriceBasis, UnitPrice: it.UnitPrice.Int64(), Subtotal: it.Subtotal.Int64(),
+			PriceChange: toPriceChange(v.PriceChanges, it.ID),
 		})
 	}
 	return transactionDTO{
-		ID: v.ID.String(), Type: "expense", Source: "web", Category: toCategoryRef(v.Category), TransactionDate: v.Date.String(),
+		ID: v.ID.String(), Type: "expense", Source: sourceOf(v.Source), Category: toCategoryRef(v.Category), TransactionDate: v.Date.String(),
 		Description: v.Description, Notes: v.Notes, TotalAmount: v.Total.Int64(), Items: items, Version: v.Version,
 		CreatedBy: userRef{ID: v.Transaction.CreatedBy.String(), FullName: v.CreatedBy.FullName, AvatarURL: v.CreatedBy.AvatarURL},
 		UpdatedBy: userRef{ID: v.Transaction.UpdatedBy.String(), FullName: v.UpdatedBy.FullName, AvatarURL: v.UpdatedBy.AvatarURL},
@@ -288,4 +290,25 @@ func (h *Handlers) suggestions(w http.ResponseWriter, r *http.Request) {
 		data = append(data, d)
 	}
 	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"data": data, "common_line_totals": amounts(s.CommonLineTotals)})
+}
+
+type priceChangeDTO struct {
+	PreviousUnitPrice int64  `json:"previous_unit_price"`
+	PreviousDate      string `json:"previous_date"`
+	Change            int64  `json:"change"`
+}
+
+func toPriceChange(m map[ids.ID]app.PriceChange, itemID ids.ID) *priceChangeDTO {
+	pc, ok := m[itemID]
+	if !ok {
+		return nil
+	}
+	return &priceChangeDTO{PreviousUnitPrice: pc.Previous.Int64(), PreviousDate: pc.PreviousDate.String(), Change: pc.Change.Int64()}
+}
+
+func sourceOf(s string) string {
+	if s == "" {
+		return "web"
+	}
+	return s
 }

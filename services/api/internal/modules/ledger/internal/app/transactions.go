@@ -19,6 +19,8 @@ type TransactionView struct {
 	CreatedBy UserInfo
 	UpdatedBy UserInfo
 	CanModify bool
+	// PriceChanges by item ID (BR-031, SRS-TRX-018); items without a change are absent.
+	PriceChanges map[ids.ID]PriceChange
 }
 
 // RecordCmd records an expense: quick entry is one item, detailed entry many
@@ -95,5 +97,9 @@ func (uc RecordTransaction) Execute(ctx context.Context, a actor.Actor, cmd Reco
 		return TransactionView{}, err
 	}
 	me := users[a.UserID]
-	return TransactionView{Transaction: t, Category: category, CreatedBy: me, UpdatedBy: me, CanModify: true}, nil
+	pcs, err := uc.priceChanges(ctx, a.HouseholdID, []domain.Transaction{t})
+	if err != nil {
+		return TransactionView{}, err
+	}
+	return TransactionView{Transaction: t, Category: category, CreatedBy: me, UpdatedBy: me, CanModify: true, PriceChanges: pcs}, nil
 }

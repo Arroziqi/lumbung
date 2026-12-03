@@ -2,7 +2,7 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.9.0
+version: 1.10.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
@@ -223,7 +223,7 @@ CREATE TABLE ledger.transactions (
     CONSTRAINT fk_transactions_category FOREIGN KEY (category_id, household_id)
         REFERENCES ledger.categories (id, household_id),
     CONSTRAINT ck_transactions_type   CHECK (type IN ('expense')),        -- 'income' in MVP 3
-    CONSTRAINT ck_transactions_source CHECK (source IN ('web')),          -- channels in MVP 2
+    CONSTRAINT ck_transactions_source CHECK (source IN ('web', 'telegram')), -- migration 0005 (MVP 2, SRS-TRX-015)
     CONSTRAINT ck_transactions_total  CHECK (total_amount BETWEEN 0 AND 100000000000), -- 100 × max subtotal (OQ-14)
     CONSTRAINT ck_transactions_items  CHECK (item_count BETWEEN 1 AND 100),
     CONSTRAINT ck_transactions_date   CHECK (transaction_date >= DATE '2000-01-01'),
@@ -416,6 +416,9 @@ target, status or revision moved. A concurrent first `PUT` hits
 | History page, count and range total, day/month totals of the page | ledger | `ix_transactions_household_date` (+ `ix_transactions_household_category_date` with a category) |
 | Items of a page of transactions | ledger | `ix_items_transaction` |
 | Entry suggestions: items of the last 180 days (ranked in the application, SRS-TRX-014) | ledger | `ix_transactions_household_date` + `ix_items_transaction` |
+| History snapshot for the entry parser: items of the last 180 days with unit and unit price (SRS-PRS-009) | ledger | `ix_transactions_household_date` + `ix_items_transaction` |
+| Last used category of a user (BR-019 rule 3; newest live transaction by `created_by`) | ledger | `ix_transactions_household_date` (`household_id` prefix; filtered on `created_by`, small per household) |
+| Previous purchase of each item on a page (BR-031, `LATERAL`, same name and unit ignoring case) | ledger | `ix_items_household_name` (`household_id`, `lower(name)`) + `transactions_pkey` |
 | Segments intersecting range | budgeting | `ix_allocations_household_range` |
 | Resolve membership / get household for member | household | `uq_members_active` |
 | Budget of a period (locked), budgets of a year | budgeting | `uq_monthly_budgets_period` |
@@ -432,6 +435,7 @@ target, status or revision moved. A concurrent first `PUT` hits
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.10.0 | 2026-12-03 | ledger migration 0005: `source` allows `telegram` (SRS-TRX-015); query catalog: history snapshot, last used category, previous purchase (BR-031). |
 | 1.9.0 | 2026-12-03 | Schema `capture` registered (MVP 2, M7.1; migration 0001 is empty). |
 | 1.7.0 | 2026-11-30 | budgeting migration 0002 (budgets, revisions, allocations); locking and revision notes; query catalog rows. |
 | 1.0.0 | 2026-11-24 | Initial schema from brainstorming. |

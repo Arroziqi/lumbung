@@ -61,6 +61,7 @@ type Transaction struct {
 	Notes       *string
 	Total       money.IDR
 	Items       []Item
+	Source      string // channel: web or telegram (SRS-TRX-015); empty means web
 	Version     int
 	CreatedBy   ids.ID
 	UpdatedBy   ids.ID
