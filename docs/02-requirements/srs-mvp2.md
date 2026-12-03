@@ -2,7 +2,7 @@
 id: SRS-MVP2
 title: Software Requirements Specification — MVP 2
 status: Accepted
-version: 1.2.1
+version: 1.3.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [PRD-MVP2, SRS-MVP1, GOV-OPEN-QUESTIONS]
@@ -144,7 +144,7 @@ stays the only source of report figures (P4).
 | SRS-IMP-008 | The system MUST keep a SHA-256 hash of each confirmed import's file (or pasted text) per household and MUST warn, before confirmation, when the same content was confirmed before (date and row count of the earlier import). The user MAY continue. | Must | FR-19 |
 | SRS-IMP-009 | Dates in rows MUST follow BR-018's explicit formats plus Excel serial dates; a row without a date MUST take a default date chosen on the import screen (default today). Future dates MUST be a blocking issue on that row. | Must | FR-19, D-11 |
 | SRS-IMP-010 | The import preview of 1 000 rows MUST be ready in ≤ 2 s server side. | Must | NFR-11 |
-| SRS-IMP-011 | An uploaded file MUST be held only until the import is confirmed or abandoned, at most 24 hours; only the hash and the import summary stay. | Must | NFR-15 |
+| SRS-IMP-011 | An uploaded file MUST be held only until the import is confirmed or abandoned, at most 24 hours; only the hash and the import summary stay. An expired import is not found; until the cleanup jobs (M10) it is deleted when any import starts. | Must | NFR-15 |
 
 ### 2.7 Weekly recap
 
@@ -406,7 +406,12 @@ Blocking issues stop recording (SRS-DRF-002); warnings are shown and do not stop
    (`total` basis); if `round_half_up(q × unit_price) ≠ line_total` the row gets a note,
    not an issue (receipts round). Only `unit_price` → `unit` basis; only `line_total` →
    `total` basis.
-6. Cell values are parsed with BR-014..BR-018; footer and discount rows follow BR-020.
+6. Cell values are parsed with BR-014..BR-018, except that a plain number below 1 000 in a
+   price cell is read as written, not as thousands (D2-16); footer and discount rows
+   follow BR-020. In an import (S-19), an XLSX number cell is used as stored: rounded half
+   up to whole rupiah in a price column and to 3 decimals in a quantity column, and read
+   as an Excel serial date in a date column (ADR-0028). An XLSX error cell (`#N/A`) is
+   empty and gives the row an `unparsed_line` issue.
 
 ### BR-023 Grouping into transactions
 - Chat messages and web text (free text or pasted table) are **one transaction** (D2-09).
@@ -535,6 +540,7 @@ the actor of a web request or the linked user of a chat.
 | Cancel/correct others' transaction by chat | ✓ | refused | — | instructions only |
 | Questions by chat | ✓ | ✓ | — | instructions only |
 | Start, preview, confirm an import | ✓ | ✓ | 404 | — |
+| Read, preview or confirm another member's import (an import is its creator's working state) | 404 | 404 | 404 | — |
 | Turn own recap on/off | ✓ | ✓ | — | — |
 
 ---
@@ -556,7 +562,8 @@ Tables and owning module: decided with the ADRs, then written in the
 ## 6. Interface requirements
 
 - New REST operations (contract-first): create/delete link code and read link status,
-  `parseEntry`, import start/preview/update/confirm, recap setting. Names and shapes are
+  `parseEntry`, import `startImport`/`getImport`/`previewImport` (contract 1.13.0) and
+  confirm, recap setting. Names and shapes are
   decided in the contract.
 - Telegram Bot API over HTTPS: `getUpdates`, `sendMessage`, `editMessageText`,
   `answerCallbackQuery`, `setMyCommands`.
@@ -658,6 +665,7 @@ fixed here first, then the code.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.3.0 | 2026-12-03 | M8.2a: BR-022 rule 6 numbers in table cells read as written (D2-16) and XLSX number and error cells; SRS-IMP-011 interim deletion; §4 an import is its creator's; §6 import operations named (contract 1.13.0). |
 | 1.2.1 | 2026-12-03 | SRS-PRS-008 names the operation (contract 1.12.0). |
 | 1.2.0 | 2026-12-03 | From the Go parser (M7.1): receipt mode is not triggered by a plain TOTAL/JUMLAH/BAYAR line; bare numbers are raw in receipt mode; `=amount` and `bayar 79k` are stated totals. |
 | 1.1.0 | 2026-12-03 | From the real-message corpus (M7.0): BR-014 bare numbers read as thousands (OQ-20); BR-020 receipt mode (sizes in names, quantity lines, bracket negatives, void lines, stated-total preference, date-time stamps, receipt-level discounts); BR-029 notes-app habits; BR-030 WhatsApp export; price changes (BR-031, SRS-PRC-001..005, SRS-TRX-018, 019); PV-013 changed, PV-032..PV-039 added. |

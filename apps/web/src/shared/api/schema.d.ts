@@ -540,6 +540,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/households/{householdId}/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an import from a CSV or XLSX file or pasted text (SRS-IMP-001..004)
+         * @description Any member. The request body **is** the source, at most 1 MB (SRS-IMP-002):
+         *     `text/plain` is text pasted from a spreadsheet (tab-separated range; a WhatsApp
+         *     export with several messages becomes kind `whatsapp`, BR-030); any other media type
+         *     is read as XLSX when it is a ZIP archive and as CSV otherwise (UTF-8, delimiter
+         *     detected, SRS-IMP-003). The first sheet with data is read and a column mapping is
+         *     proposed (BR-022). The upload is held for the creator only, for 24 hours
+         *     (SRS-IMP-011); nothing is recorded. 422 on field `source`: `required`, `too_large`,
+         *     `too_many_rows`, `too_many_columns`, `unreadable` (save again as XLSX or CSV),
+         *     `not_utf8`, `no_rows`.
+         */
+        post: operations["startImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/households/{householdId}/imports/{importId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The mapping step of one sheet of an import
+         * @description The import's creator only; anyone else, and an expired import, get 404
+         *     (SRS-IMP-011). `sheet` picks another XLSX sheet (422 `out_of_range` on field
+         *     `sheet` when the file has no such sheet; the sheet's limits as in `startImport`).
+         */
+        get: operations["getImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/households/{householdId}/imports/{importId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview the transactions an import would create (SRS-IMP-005)
+         * @description The import's creator only (404 otherwise or when expired). Rows are read with
+         *     `mapping`, which is required except for kind `whatsapp`: one entry per column, each
+         *     column name at most once (`skip` and null any number of times), at least `name` and
+         *     one of `unit_price`/`line_total` (422 on field `mapping`: `invalid_format`,
+         *     `duplicate_column`, `name_required`, `price_required`; SRS-IMP-004). Each row's date
+         *     comes from the date column (BR-018 explicit formats or an Excel serial date), else
+         *     `default_date` (today when omitted; 422 `date_in_future`/`date_too_old`)
+         *     (SRS-IMP-009). Rows are grouped per BR-023 (same date and same store or receipt
+         *     value; otherwise one transaction per row; at most 100 items each), newest date
+         *     first; a WhatsApp export gives one group per message. Cell values are read as
+         *     written (D2-16). Amounts are computed by the server (BR-002). Nothing is stored.
+         */
+        post: operations["previewImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/households/{householdId}/budgets": {
         parameters: {
             query?: never;
@@ -1092,6 +1180,55 @@ export interface components {
             code: "read_as_thousands" | "discount" | "voided" | "category_history" | "category_last_used";
             amount: components["schemas"]["Money"] | null;
         };
+        /** @description An import in progress, held for its creator for 24 hours (SRS-IMP-011). */
+        Import: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "csv" | "xlsx" | "paste" | "whatsapp";
+            /** @description XLSX sheet names in order; empty for other kinds. */
+            sheets: string[];
+            /** @description The sheet read. */
+            sheet: number;
+            /** @description Source row number of the recognized header (BR-022). */
+            header_row: number | null;
+            /** @description Headerless table guessed by content (BR-022 rule 4): the user must confirm the mapping. */
+            mapping_guessed: boolean;
+            /** @description Data rows (messages for kind `whatsapp`). */
+            data_rows: number;
+            /** @description The mapping step (UX spec S-19 step 2); empty for kind `whatsapp`. */
+            columns: components["schemas"]["ImportColumn"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        ImportColumn: {
+            index: number;
+            /** @description Spreadsheet column letters ("Kolom C"). */
+            letter: string;
+            header: string | null;
+            samples: string[];
+            /** @enum {string|null} */
+            proposed: "name" | "quantity" | "unit" | "unit_price" | "line_total" | "category" | "date" | "description" | "store" | "receipt" | null;
+        };
+        ImportPreview: {
+            import: components["schemas"]["Import"];
+            row_count: number;
+            transaction_count: number;
+            total_amount: components["schemas"]["Money"];
+            /** @description Rows with a blocking issue (an item issue, or any issue of their group). */
+            issue_row_count: number;
+            groups: components["schemas"]["ImportGroup"][];
+        };
+        /** @description One proposed transaction (BR-023). */
+        ImportGroup: {
+            /** @description Source row numbers (message numbers for kind `whatsapp`). */
+            rows: number[];
+            /** @description Per item of `draft`, its source row number. */
+            item_rows: number[];
+            draft: components["schemas"]["EntryDraft"];
+        };
         PutBudgetRequest: {
             amount: number;
             reason?: string | null;
@@ -1346,6 +1483,7 @@ export interface components {
         InvitationId: string;
         CategoryId: string;
         TransactionId: string;
+        ImportId: string;
         Period: components["schemas"]["Period"];
         Page: number;
         PageSize: number;
@@ -2321,6 +2459,122 @@ export interface operations {
                     "application/json": {
                         drafts: components["schemas"]["EntryDraft"][];
                     };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    startImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example Nama	Jumlah	Harga
+                 *     Telur	1,5	28000
+                 */
+                "text/plain": string;
+                "text/csv": string;
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Import started. */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Import"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getImport: {
+        parameters: {
+            query?: {
+                sheet?: number;
+            };
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Import. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Import"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    previewImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "sheet": 0,
+                 *       "mapping": [
+                 *         "date",
+                 *         "name",
+                 *         "quantity",
+                 *         "unit",
+                 *         "unit_price",
+                 *         "line_total",
+                 *         "store"
+                 *       ],
+                 *       "default_date": "2026-12-02"
+                 *     }
+                 */
+                "application/json": {
+                    /** @default 0 */
+                    sheet?: number;
+                    mapping?: ("name" | "quantity" | "unit" | "unit_price" | "line_total" | "category" | "date" | "description" | "store" | "receipt" | "skip" | null)[] | null;
+                    /** Format: date */
+                    default_date?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreview"];
                 };
             };
             401: components["responses"]["Unauthenticated"];

@@ -2,7 +2,7 @@
 id: PRD-MVP2
 title: Product Requirements — MVP 2 Flexible Entry and Conversational Assistant
 status: Accepted
-version: 1.1.0
+version: 1.2.0
 owner: Product Owner
 last_updated: 2026-12-03
 related: [PRODUCT-VISION, PRD-MVP1, SRS-MVP1, GOV-OPEN-QUESTIONS]
@@ -70,6 +70,7 @@ as MVP 1. Nothing about budgets or reports changes.
 | D2-13 | Numbers without `k` | A plain number below 1 000 is read as thousands (`kangkung 10` = Rp10.000), with a visible note (OQ-20, decided from the corpus 2026-12-03). |
 | D2-14 | Pasted WhatsApp export | The `[date, time] name:` prefix is removed and gives the date; each message is one transaction (Product Owner, 2026-12-03). |
 | D2-15 | Price changes | Each item bought before is compared with its last purchase (same name and unit); rises and drops are shown as a compact badge (↑2k / ↓1k) with details on hover, in chat replies, drafts, the transaction list and detail, the monthly report and the weekly recap (FR-23). |
+| D2-16 | Numbers in table cells | A cell of a table (pasted in S-06 or imported in S-19) is read as written: `500` is Rp500; D2-13 applies to free text only. XLSX number cells are used as stored, money rounded half up to whole rupiah (Product Owner, 2026-12-03). |
 
 ### 1.4 Principles
 
@@ -338,6 +339,7 @@ OQ-15..OQ-19 were raised by version 0.1.0 and resolved by the Product Owner on
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.2.0 | 2026-12-03 | D2-16 numbers in table cells are read as written (M8.2a). |
 | 1.1.0 | 2026-12-03 | From the real-message corpus (M7.0): D2-13 numbers without `k` (OQ-20), D2-14 WhatsApp export, D2-15 + FR-23 price change badges; notes-app and receipt coverage in §4.2; monthly shopping plans moved to MVP 4. |
 | 1.0.0 | 2026-12-02 | Accepted by the Product Owner. |
 | 0.2.1 | 2026-12-02 | §4.2/§4.3 link to SRS MVP 2; category hint wording aligned with BR-019. |

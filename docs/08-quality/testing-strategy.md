@@ -2,7 +2,7 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.7.0
+version: 1.8.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
@@ -201,6 +201,7 @@ A and AA rules on both viewports. Every violation fails the test; there is no al
 | Fuzzing of untrusted-input readers (`make fuzz`, CI job `api / check`) | XLSX (`FuzzRead`) and CSV (`FuzzReadCSV`) readers run 30 s each with no panic and no table beyond the SRS-IMP-002 limits (ADR-0028); bad-file cases (ZIP bomb, DOCTYPE, paths outside `xl/`) are plain tests |
 | NFR-01 performance (`make perf`, CI job `api / perf`) | p95 dashboard ≤ 300 ms, record transaction ≤ 200 ms with 10k transactions; CI allows 2× (`PERF_FACTOR=2`) |
 | SRS-PRS-007 parse time (`make perf`, CI job `api / perf`) | 50-line entry text ≤ 50 ms per parse (`TestParser_Performance50Lines`, `PERF=1` only, `PERF_FACTOR` applies); not part of the plain test run, which is instrumented for coverage |
+| SRS-IMP-010 import preview (`make perf`, CI job `api / perf`) | 1 000-row CSV preview through the HTTP API ≤ 2 s (`TestImport_Performance1000Rows`, `PERF=1` only, `PERF_FACTOR` applies) |
 
 ### 8.1 Performance check (NFR-01, M5.3)
 

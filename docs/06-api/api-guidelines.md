@@ -2,7 +2,7 @@
 id: API-GUIDELINES
 title: API Design Guidelines
 status: Accepted
-version: 1.2.2
+version: 1.3.0
 owner: Tech Lead
 last_updated: 2026-11-29
 related: [ADR-0008, API-CONTRACT]
@@ -108,6 +108,12 @@ Field-level codes (in `errors[].code`): `required`, `too_short`, `too_long`,
 `date_in_future`, `date_too_old`, `exactly_one_price_required`, `too_many_items`,
 `invalid_timezone`, `period_too_far`, `not_found` (a referenced resource, e.g.
 `category_id`, is not in this household).
+
+Import codes (MVP 2, `startImport`/`getImport` on field `source` or `sheet`,
+SRS-IMP-002/003): `too_large`, `too_many_rows`, `too_many_columns`, `unreadable` (not a
+readable CSV or XLSX: "Simpan ulang sebagai XLSX atau CSV"), `not_utf8`, `no_rows`,
+`out_of_range` (no such sheet). `previewImport` on field `mapping` (SRS-IMP-004):
+`invalid_format`, `duplicate_column`, `name_required`, `price_required`.
 
 ## 5. Data formats
 

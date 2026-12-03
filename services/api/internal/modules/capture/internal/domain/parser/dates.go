@@ -190,3 +190,18 @@ func removeSpans(s string, fs []dateFind) string {
 	}
 	return string(b)
 }
+
+// DateOf reads the date written in a table cell (BR-018, SRS-IMP-009): ok when the
+// cell holds exactly one distinct date.
+func DateOf(cell string, ref calendar.Date) (calendar.Date, bool) {
+	fs := findDates(asciiLower(strings.TrimSpace(cell)), ref)
+	if len(fs) == 0 {
+		return calendar.Date{}, false
+	}
+	for _, f := range fs[1:] {
+		if !f.date.Equal(fs[0].date) {
+			return calendar.Date{}, false
+		}
+	}
+	return fs[0].date, true
+}

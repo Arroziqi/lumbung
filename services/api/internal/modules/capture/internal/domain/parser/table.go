@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 
+	"lumbung/services/api/internal/kernel/calendar"
 	"lumbung/services/api/internal/kernel/quantity"
 )
 
@@ -93,7 +94,25 @@ func (s *state) parseTable(lines []string, sep string) {
 			rows = append(rows, cellsOf(l, sep))
 		}
 	}
-	mapping := []string(nil)
+	mapping, header, guessed := ProposeMapping(rows)
+	rows = rows[header+1:]
+	if guessed {
+		s.issue(IssueColumnsGuessed, -1, "columns", mapping, "", 0)
+	}
+	s.d.Mapping = mapping
+	s.tableRows(rows, mapping, true)
+}
+
+func isSpecialRow(r []string) bool {
+	j := strings.Join(r, " ")
+	return footerOf(j) != "" || (len(r) > 0 && reDiscount.MatchString(r[0]))
+}
+
+// ProposeMapping proposes the column mapping of table rows (BR-022 rules 2–4): the
+// first row with at least two header names is the header (its index is returned, -1
+// without one); without a header a Lumbung table takes the fixed order; otherwise the
+// columns are guessed by content and guessed is true (issue columns_guessed).
+func ProposeMapping(rows [][]string) (mapping []string, header int, guessed bool) {
 	for i, r := range rows {
 		n := 0
 		for _, c := range r {
@@ -106,33 +125,29 @@ func (s *state) parseTable(lines []string, sep string) {
 			for j, c := range r {
 				mapping[j] = HeaderKey(c)
 			}
-			rows = rows[i+1:]
-			break
+			return mapping, i, false
 		}
 	}
-	isSpecial := func(r []string) bool {
-		j := strings.Join(r, " ")
-		return footerOf(j) != "" || (len(r) > 0 && reDiscount.MatchString(r[0]))
-	}
-	if mapping == nil {
-		lum, data := 0, 0
-		for _, r := range rows {
-			if isSpecial(r) {
-				continue
-			}
-			data++
-			if len(r) >= 5 && len(r) <= 7 && qtyOf(r[1]) > 0 && isAmountCell(r[3]) && isAmountCell(r[4]) {
-				lum++
-			}
+	lum, data := 0, 0
+	for _, r := range rows {
+		if isSpecialRow(r) {
+			continue
 		}
-		if lum > 0 && lum == data {
-			mapping = append([]string(nil), lumbungOrder...)
-		} else {
-			mapping = guessColumns(rows)
-			s.issue(IssueColumnsGuessed, -1, "columns", mapping, "", 0)
+		data++
+		if len(r) >= 5 && len(r) <= 7 && qtyOf(r[1]) > 0 && isAmountCell(r[3]) && isAmountCell(r[4]) {
+			lum++
 		}
 	}
-	s.d.Mapping = mapping
+	if lum > 0 && lum == data {
+		return append([]string(nil), lumbungOrder...), -1, false
+	}
+	return guessColumns(rows), -1, true
+}
+
+// tableRows reads data rows with a known mapping (BR-022 rules 5–6). It returns, per
+// item, the index of its row. Dates in a date column are collected only for
+// pasted text (an import decides dates and the category per group, BR-023).
+func (s *state) tableRows(rows [][]string, mapping []string, pasted bool) []int {
 	get := func(r []string, col string) string {
 		for i, m := range mapping {
 			if m == col && i < len(r) {
@@ -141,7 +156,8 @@ func (s *state) parseTable(lines []string, sep string) {
 		}
 		return ""
 	}
-	for _, r := range rows {
+	var itemRows []int
+	for ri, r := range rows {
 		line := strings.Join(r, " ")
 		if len(r) > 0 && reDiscount.MatchString(r[0]) {
 			if v, ok := lastAmount(line); ok {
@@ -185,21 +201,72 @@ func (s *state) parseTable(lines []string, sep string) {
 			it.Price, it.HasPrice = a.value, true
 		}
 		k := s.addItem(it)
+		itemRows = append(itemRows, ri)
 		if name == "" {
 			s.issue(IssueMissingName, k, "name", nil, "", 0)
 		}
 		if !it.HasPrice {
 			s.issue(IssueMissingAmount, k, "price", nil, "", 0)
 		}
-		if c := get(r, ColCategory); c != "" {
+		if c := get(r, ColCategory); c != "" && pasted {
 			s.tags = append(s.tags, c)
 		}
-		if dv := get(r, ColDate); dv != "" {
+		if dv := get(r, ColDate); dv != "" && pasted {
 			for _, d := range findDates(asciiLower(dv), s.ref) {
 				s.dates = append(s.dates, d.date)
 			}
 		}
 	}
+	return itemRows
+}
+
+// ParseRows turns the rows of one import group into one draft (BR-022 rules 5–6,
+// BR-023): every row is on date, already decided per row by the caller. The category
+// is the category cell when all non-empty ones agree, else BR-019 over the group; the
+// description is the first store value, else the joined row descriptions. ItemRows[i]
+// is the index in rows of item i (footer and discount rows make no item).
+func ParseRows(rows [][]string, mapping []string, date, ref calendar.Date, h History) (d Draft, itemRows []int) {
+	s := &state{ref: ref, h: h}
+	s.d.Date = date
+	s.d.Mapping = mapping
+	itemRows = s.tableRows(rows, mapping, false)
+	cell := func(r []string, col string) string {
+		for i, m := range mapping {
+			if m == col && i < len(r) {
+				if v := strings.TrimSpace(r[i]); v != "" {
+					return v
+				}
+			}
+		}
+		return ""
+	}
+	var cat, store string
+	agree := true
+	var descs []string
+	for _, r := range rows {
+		if c := cell(r, ColCategory); c != "" {
+			if cat != "" && !strings.EqualFold(cat, c) {
+				agree = false
+			}
+			cat = c
+		}
+		if v := cell(r, ColStore); v != "" && store == "" {
+			store = v
+		}
+		if v := cell(r, ColDescription); v != "" {
+			descs = append(descs, v)
+		}
+	}
+	if cat != "" && agree {
+		s.tags = []string{cat}
+	}
+	if store != "" {
+		s.d.Description = store
+	} else {
+		s.d.Description = strings.Join(descs, "; ")
+	}
+	s.finish()
+	return s.d, itemRows
 }
 
 func isAmountCell(c string) bool { a := amountOf(c); return a.ok || a.bare }
