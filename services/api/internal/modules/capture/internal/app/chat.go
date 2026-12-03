@@ -30,6 +30,8 @@ type Incoming struct {
 	Private     bool // a private chat; groups and channels are refused (SRS-CHN-007)
 	MessageID   int64
 	FromID      int64
+	FromName    string // Telegram first name
+	FromHandle  string // Telegram username, without @
 	Text        string
 	Media       bool   // photo, voice, sticker, document… (SRS-CHT-008)
 	CallbackID  string // a button press
@@ -39,13 +41,21 @@ type Incoming struct {
 
 // Update outcomes stored in the update log (SRS-CHT-010).
 const (
-	OutcomeUnlinked    = "unlinked"
-	OutcomePrivateOnly = "private_only"
-	OutcomeIgnored     = "ignored"
+	OutcomeUnlinked       = "unlinked"
+	OutcomePrivateOnly    = "private_only"
+	OutcomeIgnored        = "ignored"
+	OutcomeLinked         = "linked"
+	OutcomeLinkInvalid    = "link_invalid"
+	OutcomeLinkConflict   = "link_conflict"
+	OutcomeLinkLimited    = "link_limited"
+	OutcomeUnlinkedByUser = "unlinked_by_user"
+	OutcomeNoHousehold    = "no_household"
+	OutcomeReceived       = "received" // a linked user's message (recorded from M9.4)
 )
 
-// UpdateLog is one processed update (SRS-CHT-010). Text is kept only when the update
-// is acted on for a linked user (from M9.3); never for unlinked senders (SRS-CHN-008).
+// UpdateLog is one processed update (SRS-CHT-010). Text is kept only for a linked
+// user's messages (removed after 30 days, M9.4b); never for unlinked senders, commands
+// or groups (SRS-CHN-008).
 type UpdateLog struct {
 	UpdateID   int64
 	ChatID     int64
@@ -114,38 +124,61 @@ type ChatChannel interface {
 }
 
 // HandleUpdate processes one update in one transaction (ADR-0025 rule 5): a repeat of
-// an update_id is a no-op (SRS-CHT-009). From M9.3 linked users are served; until then
-// every private sender gets the linking instructions.
+// an update_id is a no-op (SRS-CHT-009). Private chats only (SRS-CHN-007); `/start
+// <code>` links and `/putus` unlinks (SRS-CHN-004..006); an unlinked sender gets the
+// instructions (SRS-CHN-008); a linked user's household is resolved per message
+// (SRS-CHN-009, D2-10).
 type HandleUpdate struct {
-	Repo  ChatRepo
-	UoW   UnitOfWork
-	Clock Clock
-	NewID func() ids.ID
+	Repo       ChatRepo
+	Links      LinkRepo
+	Households Households
+	Users      Users
+	UoW        UnitOfWork
+	Clock      Clock
+	NewID      func() ids.ID
+	// OnboardingURL is the web page that creates or joins a household.
+	OnboardingURL string
 }
+
+// errRepeat marks an update processed before (SRS-CHT-009): its transaction rolls back.
+var errRepeat = errors.New("capture: update already processed")
 
 // Execute logs the update and queues its replies.
 func (uc HandleUpdate) Execute(ctx context.Context, in Incoming) error {
 	now := uc.Clock.Now()
-	return uc.UoW.Do(ctx, func(ctx context.Context) error {
+	err := uc.UoW.Do(ctx, func(ctx context.Context) error {
 		row := UpdateLog{UpdateID: in.UpdateID, ChatID: in.ChatID, MessageID: in.MessageID, FromID: in.FromID, ReceivedAt: now}
+		send := func(text string) []Reply { return []Reply{{Method: MethodSend, ChatID: in.ChatID, Text: text}} }
 		var replies []Reply
+		var err error
 		switch {
 		case in.CallbackID != "":
 			// No buttons exist before M9.4; answer so the client stops its spinner.
 			row.Outcome = OutcomeIgnored
-			replies = append(replies, Reply{Method: MethodAnswer, ChatID: in.ChatID, CallbackID: in.CallbackID})
+			replies = []Reply{{Method: MethodAnswer, ChatID: in.ChatID, CallbackID: in.CallbackID}}
 		case in.ChatID == 0:
 			row.Outcome = OutcomeIgnored // an update kind not asked for
 		case !in.Private:
 			row.Outcome = OutcomePrivateOnly
-			replies = append(replies, Reply{Method: MethodSend, ChatID: in.ChatID, Text: chat.PrivateOnly})
+			replies = send(chat.PrivateOnly)
 		default:
-			row.Outcome = OutcomeUnlinked
-			replies = append(replies, Reply{Method: MethodSend, ChatID: in.ChatID, Text: chat.NotLinked})
+			var text string
+			row.Outcome, text, err = uc.private(ctx, in, now)
+			if err != nil {
+				return err
+			}
+			replies = send(text)
+			if row.Outcome == OutcomeReceived {
+				t := in.Text
+				row.Text = &t
+			}
 		}
 		fresh, err := uc.Repo.LogUpdate(ctx, row)
-		if err != nil || !fresh {
+		if err != nil {
 			return err
+		}
+		if !fresh {
+			return errRepeat // roll back whatever this repeat did (a link, an unlink)
 		}
 		for _, r := range replies {
 			if err := uc.Repo.Enqueue(ctx, uc.NewID(), in.UpdateID, r, now); err != nil {
@@ -154,6 +187,89 @@ func (uc HandleUpdate) Execute(ctx context.Context, in Incoming) error {
 		}
 		return nil
 	})
+	if errors.Is(err, errRepeat) {
+		return nil
+	}
+	return err
+}
+
+// private serves a private chat message and returns the outcome and the reply.
+func (uc HandleUpdate) private(ctx context.Context, in Incoming, now time.Time) (string, string, error) {
+	cmd, arg := command(in.Text)
+	link, err := uc.Links.ByTelegram(ctx, in.FromID)
+	linked := err == nil
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return "", "", err
+	}
+	switch {
+	case cmd == "/start" && arg != "":
+		return uc.linkWith(ctx, in, arg, now)
+	case cmd == "/putus" && linked:
+		if err := uc.Links.DeleteByTelegram(ctx, in.FromID); err != nil {
+			return "", "", err
+		}
+		return OutcomeUnlinkedByUser, chat.Unlinked, nil
+	case !linked:
+		return OutcomeUnlinked, chat.NotLinked, nil
+	}
+	name, err := uc.Users.Name(ctx, link.UserID)
+	if err != nil {
+		return "", "", err
+	}
+	h, ok, err := uc.Households.Primary(ctx, link.UserID)
+	switch {
+	case err != nil:
+		return "", "", err
+	case !ok:
+		return OutcomeNoHousehold, chat.NoHousehold(name, uc.OnboardingURL), nil
+	case cmd == "/start":
+		return OutcomeReceived, chat.Welcome(h.Name, name), nil
+	}
+	return OutcomeReceived, chat.ChatSoon, nil
+}
+
+// linkWith links the sender with a code (SRS-CHN-004, 005; BR-028).
+func (uc HandleUpdate) linkWith(ctx context.Context, in Incoming, code string, now time.Time) (string, string, error) {
+	n, err := uc.Links.CountStartsSince(ctx, in.FromID, now.Add(-time.Hour))
+	if err != nil {
+		return "", "", err
+	}
+	if n >= LinkStartsPerHour {
+		return OutcomeLinkLimited, chat.LinkLimited, nil
+	}
+	sum := codeSum(code)
+	owner, err := uc.Links.PeekCode(ctx, sum, now)
+	if errors.Is(err, ErrNotFound) {
+		return OutcomeLinkInvalid, chat.LinkInvalid, nil
+	}
+	if err != nil {
+		return "", "", err
+	}
+	if other, err := uc.Links.ByTelegram(ctx, in.FromID); err == nil && other.UserID != owner {
+		return OutcomeLinkConflict, chat.LinkConflict, nil // the code stays usable
+	} else if err != nil && !errors.Is(err, ErrNotFound) {
+		return "", "", err
+	}
+	if _, err := uc.Links.UseCode(ctx, sum, now); errors.Is(err, ErrNotFound) {
+		return OutcomeLinkInvalid, chat.LinkInvalid, nil // used by a concurrent /start
+	} else if err != nil {
+		return "", "", err
+	}
+	if err := uc.Links.Save(ctx, Link{UserID: owner, TelegramUserID: in.FromID, Name: in.FromName, Username: in.FromHandle, LinkedAt: now}); err != nil {
+		return "", "", err
+	}
+	name, err := uc.Users.Name(ctx, owner)
+	if err != nil {
+		return "", "", err
+	}
+	h, ok, err := uc.Households.Primary(ctx, owner)
+	switch {
+	case err != nil:
+		return "", "", err
+	case !ok:
+		return OutcomeLinked, chat.NoHousehold(name, uc.OnboardingURL), nil
+	}
+	return OutcomeLinked, chat.Linked(h.Name, name), nil
 }
 
 // DeliverReplies sends due outbox rows (after each processed batch and every 5 s from

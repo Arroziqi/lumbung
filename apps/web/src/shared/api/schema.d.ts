@@ -127,6 +127,57 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/me/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telegram chat status and the caller's link (SRS-CHN-010, 011)
+         * @description Any signed-in user. `available` is false when the API runs without a bot token;
+         *     the web then hides **Hubungkan Telegram** (SRS-CHN-011). The token never appears
+         *     in any response.
+         */
+        get: operations["getTelegramLink"];
+        put?: never;
+        post?: never;
+        /**
+         * Unlink the caller's Telegram account (SRS-CHN-006)
+         * @description Any signed-in user; idempotent. The next Telegram message gets the linking instructions.
+         */
+        delete: operations["unlinkTelegram"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/telegram/link-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a Telegram link code (SRS-CHN-001..003)
+         * @description Any signed-in user. A new code invalidates the caller's earlier unused codes. The
+         *     code has 128 random bits, is URL-safe, valid 10 minutes and single use, and is
+         *     stored only as its hash, so it is returned once. `deep_link` opens the bot with
+         *     `/start <code>`; the web shows it as a button and a QR code. At most 5 codes per
+         *     user per hour (429, BR-028). 409 `chat_unavailable` when the API runs without a
+         *     bot token.
+         */
+        post: operations["createTelegramLinkCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/avatar": {
         parameters: {
             query?: never;
@@ -1307,6 +1358,31 @@ export interface components {
             /** Format: date-time */
             confirmed_at: string;
         };
+        TelegramStatus: {
+            /** @description False when chat is disabled (no bot token, SRS-CHN-011). */
+            available: boolean;
+            /** @description The bot, without @; null when unavailable. */
+            bot_username: string | null;
+            link: components["schemas"]["TelegramLink"] | null;
+        };
+        TelegramLink: {
+            /** @description Telegram first name. */
+            name: string;
+            /** @description Telegram username without @. */
+            username: string | null;
+            /** Format: date-time */
+            linked_at: string;
+        };
+        TelegramLinkCode: {
+            code: string;
+            /**
+             * Format: uri
+             * @description https://t.me/<bot>?start=<code>
+             */
+            deep_link: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
         PutBudgetRequest: {
             amount: number;
             reason?: string | null;
@@ -1780,6 +1856,69 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getTelegramLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramStatus"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    unlinkTelegram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unlinked (or nothing was linked). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    createTelegramLinkCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Code created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramLinkCode"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     putMyAvatar: {

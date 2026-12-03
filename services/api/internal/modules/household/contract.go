@@ -48,3 +48,28 @@ type peers struct{ uc app.SharesHousehold }
 func (p peers) ShareHousehold(ctx context.Context, a, b ids.ID) (bool, error) {
 	return p.uc.Execute(ctx, a, b)
 }
+
+// HouseholdRef is a household as another module needs it.
+type HouseholdRef struct {
+	ID       ids.ID
+	Name     string
+	Timezone string
+}
+
+// Primary gives the household a user acts in outside the web app: the one the web opens
+// first, the oldest active membership (D2-10, OQ-11). Capture uses it for chat
+// (SRS-CHN-009); ok is false for a user without a household.
+type Primary interface {
+	PrimaryHousehold(ctx context.Context, userID ids.ID) (h HouseholdRef, role actor.Role, ok bool, err error)
+}
+
+type primary struct{ uc app.ListMyHouseholds }
+
+func (p primary) PrimaryHousehold(ctx context.Context, userID ids.ID) (HouseholdRef, actor.Role, bool, error) {
+	ms, err := p.uc.Execute(ctx, userID)
+	if err != nil || len(ms) == 0 {
+		return HouseholdRef{}, "", false, err
+	}
+	h := ms[0].Household
+	return HouseholdRef{ID: h.ID, Name: h.Name, Timezone: h.Timezone}, ms[0].Role, true, nil
+}

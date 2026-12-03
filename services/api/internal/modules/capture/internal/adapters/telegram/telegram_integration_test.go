@@ -31,6 +31,16 @@ type movable struct {
 func (m *movable) Now() time.Time      { m.mu.Lock(); defer m.mu.Unlock(); return m.t }
 func (m *movable) add(d time.Duration) { m.mu.Lock(); m.t = m.t.Add(d); m.mu.Unlock() }
 
+type noHousehold struct{}
+
+func (noHousehold) Primary(context.Context, ids.ID) (app.HouseholdRef, bool, error) {
+	return app.HouseholdRef{}, false, nil
+}
+
+type noName struct{}
+
+func (noName) Name(context.Context, ids.ID) (string, error) { return "", nil }
+
 type rig struct {
 	t       *testing.T
 	uow     *database.UnitOfWork
@@ -54,7 +64,7 @@ func newRig(t *testing.T) *rig {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	r := &rig{t: t, uow: uow, clock: clk, bot: bot, repo: repo}
 	r.deliver = app.DeliverReplies{Repo: repo, Channel: client, UoW: uow, Clock: clk, Log: log}
-	handle := app.HandleUpdate{Repo: repo, UoW: uow, Clock: clk, NewID: ids.New}
+	handle := app.HandleUpdate{Repo: repo, Links: postgres.NewLinks(uow), Households: noHousehold{}, Users: noName{}, UoW: uow, Clock: clk, NewID: ids.New}
 	r.poller = func() *telegram.Poller {
 		return &telegram.Poller{Bot: client, Lock: uow, Handle: handle.Execute, Last: repo.LastUpdateID, Deliver: r.deliver.Execute,
 			Log: log, Timeout: 200 * time.Millisecond, Sleep: func(ctx context.Context, d time.Duration) {
@@ -177,7 +187,7 @@ func TestPoller_OneInstance(t *testing.T) {
 func TestOutbox_Retry(t *testing.T) {
 	r := newRig(t)
 	ctx := context.Background()
-	handle := app.HandleUpdate{Repo: r.repo, UoW: r.uow, Clock: r.clock, NewID: ids.New}
+	handle := app.HandleUpdate{Repo: r.repo, Links: postgres.NewLinks(r.uow), Households: noHousehold{}, Users: noName{}, UoW: r.uow, Clock: r.clock, NewID: ids.New}
 	in := func(id, chatID int64) app.Incoming {
 		return app.Incoming{UpdateID: id, ChatID: chatID, Private: true, FromID: chatID}
 	}

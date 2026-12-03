@@ -6,3 +6,4 @@ export { IssueNote } from './ui/issue-note';
 export { TextEntryPanel } from './ui/text-entry-panel';
 export { ImportPage } from './ui/import-page';
 export { stashImportText } from './model/import';
+export { TelegramCard } from './ui/telegram-card';

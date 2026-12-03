@@ -101,6 +101,7 @@ func (a *App) buildModules() error {
 	// through the ledger TransactionWriter.
 	capt := capture.New(capture.Deps{
 		UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Members: house.Resolver(), History: led.History(), Writer: led.Writer(),
+		Households: house.Primary(), Users: ident.Directory(), WebBaseURL: a.Cfg.WebBaseURL,
 		Log: a.Log, Chat: capture.ChatConfig{Token: a.Cfg.TelegramBotToken, APIBase: a.Cfg.TelegramAPIBase, Fake: a.Cfg.TelegramFake, SelfURL: selfURL(a.Cfg.HTTPAddr)},
 	})
 	a.modules = []module{ident, house, led, budget, report, notif, capt}

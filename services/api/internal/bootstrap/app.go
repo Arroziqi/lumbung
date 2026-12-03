@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"time"
@@ -92,6 +93,21 @@ func appClock(cfg config.Config, log *slog.Logger) clock.Clock {
 // cancelled, then shuts down gracefully: the HTTP server first, then the jobs (a run in
 // progress finishes its transaction) and workers, then the database pool.
 func (a *App) Run(ctx context.Context) error {
+	// Listen before the workers start: the Telegram poller may call this very server
+	// (the fake Bot API, ADR-0029) and must not begin in backoff.
+	ln, err := net.Listen("tcp", a.Cfg.HTTPAddr)
+	if err != nil {
+		a.Pool.Close()
+		return fmt.Errorf("http server: %w", err)
+	}
+	errCh := make(chan error, 1)
+	go func() {
+		a.Log.Info("listening", "addr", ln.Addr().String())
+		if err := a.server.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+		}
+		close(errCh)
+	}()
 	jobsCtx, stopJobs := context.WithCancel(ctx)
 	defer stopJobs()
 	a.Jobs.Start(jobsCtx)
@@ -108,14 +124,6 @@ func (a *App) Run(ctx context.Context) error {
 			w()
 		}
 	}
-	errCh := make(chan error, 1)
-	go func() {
-		a.Log.Info("listening", "addr", a.Cfg.HTTPAddr)
-		if err := a.server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			errCh <- err
-		}
-		close(errCh)
-	}()
 	select {
 	case err := <-errCh:
 		stopAll()
@@ -126,7 +134,7 @@ func (a *App) Run(ctx context.Context) error {
 	a.Log.Info("shutting down")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), a.Cfg.ShutdownTimeout)
 	defer cancel()
-	err := a.server.Shutdown(shutdownCtx)
+	err = a.server.Shutdown(shutdownCtx)
 	stopAll()
 	a.Pool.Close()
 	return err

@@ -43,6 +43,7 @@ ADRs (process: ADR-0001, template: `0000-template.md`, skill: `architecture-deci
 | [0027](0027-in-process-job-runner.md) | In-process background job runner with PostgreSQL leases | Accepted |
 | [0028](0028-xlsx-reading.md) | Read XLSX imports with a minimal standard-library reader (values only) | Accepted |
 | [0029](0029-fake-telegram-bot-api-in-test-mode.md) | Amend ADR-0020 — fake Telegram Bot API inside the API in test mode | Accepted |
+| [0030](0030-qr-codes-with-qrcode.md) | QR code of the Telegram link drawn in the browser with the qrcode package | Accepted |
 
-ADR-0001..0013 were accepted by the Product Owner on 2026-11-25; ADR-0014 on the same day (choice of design approach); ADR-0017, ADR-0018 and ADR-0019 on 2026-11-29; ADR-0020 and ADR-0021 on 2026-11-30; ADR-0022, ADR-0023 and ADR-0024 on 2026-12-01; ADR-0025..ADR-0028 on 2026-12-02; ADR-0029 on 2026-12-03 (decided with the M9 plan). New ADRs start as `Proposed`. An Accepted ADR can be superseded
+ADR-0001..0013 were accepted by the Product Owner on 2026-11-25; ADR-0014 on the same day (choice of design approach); ADR-0017, ADR-0018 and ADR-0019 on 2026-11-29; ADR-0020 and ADR-0021 on 2026-11-30; ADR-0022, ADR-0023 and ADR-0024 on 2026-12-01; ADR-0025..ADR-0028 on 2026-12-02; ADR-0029 and ADR-0030 on 2026-12-03 (decided with the M9 plan). New ADRs start as `Proposed`. An Accepted ADR can be superseded
 by a new ADR, never edited in meaning.

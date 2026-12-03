@@ -219,12 +219,12 @@ func Incoming(u Update) app.Incoming {
 		in.ChatID, in.Private, in.MessageID, in.Text = m.Chat.ID, m.Chat.Type == "private", m.MessageID, m.Text
 		in.SentAt = time.Unix(m.Date, 0).UTC()
 		if m.From != nil {
-			in.FromID = m.From.ID
+			in.FromID, in.FromName, in.FromHandle = m.From.ID, m.From.FirstName, m.From.Username
 		}
 		in.Media = len(m.Photo) > 0 || len(m.Document) > 0 || len(m.Voice) > 0 || len(m.Audio) > 0 || len(m.Video) > 0 || len(m.Sticker) > 0
 	case u.CallbackQuery != nil:
 		q := u.CallbackQuery
-		in.CallbackID, in.CallbackRef, in.FromID = q.ID, q.Data, q.From.ID
+		in.CallbackID, in.CallbackRef, in.FromID, in.FromName, in.FromHandle = q.ID, q.Data, q.From.ID, q.From.FirstName, q.From.Username
 		if q.Message != nil {
 			in.ChatID, in.Private, in.MessageID = q.Message.Chat.ID, q.Message.Chat.Type == "private", q.Message.MessageID
 		}

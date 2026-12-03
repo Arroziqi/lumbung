@@ -6,12 +6,12 @@
 | Item | Value |
 | ---- | ----- |
 | Purpose | Turn chat messages, free text, pasted tables and spreadsheet files into expenses recorded by the ledger (MVP 2, ADR-0025). |
-| Owned schema / tables | `capture.imports` (imports in progress, 24 h, creator only), `capture.import_records` (summaries of confirmed imports), `capture.telegram_updates` (update log) and `capture.outbox` (chat replies); database schema §6a. Links and chat drafts arrive in M9.3–M9.4. |
+| Owned schema / tables | `capture.imports` (imports in progress, 24 h, creator only), `capture.import_records` (summaries of confirmed imports), `capture.telegram_updates` (update log), `capture.outbox` (chat replies), `capture.link_codes` and `capture.channel_links` (Telegram links); database schema §6a. Chat drafts arrive in M9.4. |
 | Public contract (`contract.go`) | None (nothing depends on capture, ADR-0025). |
 | Published events (`events.go`) | None. |
-| Consumed contracts / events | `ledger.HistoryReader` (snapshot, SRS-PRS-009); `household.Resolver` (membership). `ledger.TransactionWriter.RecordMany` (import confirm, SRS-TRX-017). Later: `Record`/`Update`/`Delete` (M9), identity, reporting. |
+| Consumed contracts / events | `ledger.HistoryReader` (snapshot, SRS-PRS-009); `household.Resolver` (membership). `ledger.TransactionWriter.RecordMany` (import confirm, SRS-TRX-017); `household.Primary` (a chat user's household, D2-10); `identity.UserDirectory` (names in bot replies). Later: `Record`/`Update`/`Delete` (M9), identity, reporting. |
 | Invariants | The parser is pure and deterministic (SRS-PRS-002); it follows BR-014..BR-022, BR-029, BR-030 and computes BR-031 price changes from the history snapshot; amounts use kernel `money` (BR-002). Import readers treat files as untrusted: standard library only, values only, ADR-0028 limits (enforced by `internal/archtest`). Ledger stays the only writer of transactions (SRS-DRF-001). |
-| HTTP | `POST /households/{householdId}/entry-drafts/parse` (`parseEntry`, any member, nothing stored, SRS-PRS-008); `POST …/imports` (`startImport`, any member; the body is the file or pasted text), `GET …/imports/{importId}` (`getImport`), `POST …/imports/{importId}/preview` (`previewImport`), `POST …/imports/{importId}/confirm` (`confirmImport`, `Idempotency-Key` required); the import's creator only |
+| HTTP | `POST /households/{householdId}/entry-drafts/parse` (`parseEntry`, any member, nothing stored, SRS-PRS-008); `POST …/imports` (`startImport`, any member; the body is the file or pasted text), `GET …/imports/{importId}` (`getImport`), `POST …/imports/{importId}/preview` (`previewImport`), `POST …/imports/{importId}/confirm` (`confirmImport`, `Idempotency-Key` required); the import's creator only. `GET`/`DELETE /me/telegram`, `POST /me/telegram/link-code` (the caller's own link, M9.3) |
 | Requirements | SRS-PRS-001..010, SRS-PRC-001; SRS-IMP-001..011; PV-001..PV-039 (`internal/domain/parser/vectors_test.go`); corpus accuracy ≥ 90% (`corpus_test.go`, `contracts/fixtures/entry-corpus.jsonl`). |
 
 ## Parser package
@@ -74,3 +74,13 @@ Notes and issues are codes; the Indonesian texts come from the message catalogue
   `capture.reply-retry`). Bot copy: `internal/domain/chat` (SRS-CHT-013).
 - `module.go`: `Jobs()` and `Background()` (the poller) when a token or the fake is set;
   otherwise chat is disabled with one warning (SRS-CHN-011).
+
+## Telegram links (M9.3)
+
+- `internal/app/links.go`: `GetTelegramStatus`, `CreateLinkCode` (128-bit URL-safe code,
+  hash only, 10 min, newest only, 5 per hour), `Unlink`. `HandleUpdate` (chat.go) adds
+  `/start <code>` (BR-028: 10 attempts per hour; a code for a user other than the one
+  this Telegram account is linked to is refused and stays usable), `/start`, `/putus`,
+  and the household check per message (D2-10, SRS-CHN-009). A repeated update rolls its
+  transaction back, so a link or unlink never happens twice.
+- `internal/adapters/postgres/links.go`; bot copy in `internal/domain/chat`.

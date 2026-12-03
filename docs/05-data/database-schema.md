@@ -2,7 +2,7 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.13.0
+version: 1.14.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
@@ -407,8 +407,8 @@ target, status or revision moved. A concurrent first `PUT` hits
 ## 6a. capture
 
 MVP 2 (ADR-0025). Imports in progress and summaries of confirmed imports
-(SRS-IMP-001..011); the Telegram update log and the chat reply outbox (M9.2); links and
-chat drafts arrive with M9.3 and M9.4.
+(SRS-IMP-001..011); the Telegram update log and the chat reply outbox (M9.2); link codes and
+channel links (M9.3); chat drafts arrive with M9.4.
 
 ```sql
 CREATE TABLE capture.imports (
@@ -510,6 +510,42 @@ retries back off 5 s × 2ⁿ up to 10 min, or Telegram's `retry_after`; 400/403 
 older than 24 h are marked failed. Text of unlinked senders is never stored
 (SRS-CHN-008).
 
+### Channel links (M9.3)
+
+```sql
+CREATE TABLE capture.link_codes (
+    code_sha256 BYTEA       NOT NULL,   -- the code is never stored (SRS-CHN-002)
+    user_id     UUID        NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL,
+    expires_at  TIMESTAMPTZ NOT NULL,   -- created_at + 10 min
+    used_at     TIMESTAMPTZ,
+    revoked_at  TIMESTAMPTZ,            -- replaced by a newer code (SRS-CHN-001)
+    CONSTRAINT pk_link_codes PRIMARY KEY (code_sha256),
+    CONSTRAINT ck_link_codes_sha256 CHECK (octet_length(code_sha256) = 32),
+    CONSTRAINT ck_link_codes_expiry CHECK (expires_at > created_at)
+);
+CREATE INDEX ix_link_codes_user_created ON capture.link_codes (user_id, created_at);
+
+CREATE TABLE capture.channel_links (
+    user_id           UUID        NOT NULL,
+    telegram_user_id  BIGINT      NOT NULL,
+    telegram_name     TEXT        NOT NULL,
+    telegram_username TEXT,
+    linked_at         TIMESTAMPTZ NOT NULL,
+    CONSTRAINT pk_channel_links PRIMARY KEY (user_id),
+    CONSTRAINT uq_channel_links_telegram UNIQUE (telegram_user_id)
+);
+```
+
+Migration `0005_create_channel_links.sql` (also widens `ck_telegram_updates_outcome`
+with `linked`, `link_invalid`, `link_conflict`, `link_limited`, `unlinked_by_user`,
+`no_household`, `received`). A link belongs to a person, not a household: the household
+is resolved per message through `household.Primary` (D2-10, SRS-CHN-009). Codes are kept
+after use or revocation so BR-028's 5-per-hour limit counts them; the /start limit (10
+per Telegram user per hour) counts the update log. A code that names someone else's
+linked Telegram account is refused without being used. Old codes are removed by the
+cleanup job (M9.4b).
+
 ## 7. Query catalog (main reads)
 
 | Query | Module | Index used |
@@ -543,11 +579,16 @@ older than 24 h are marked failed. Text of unlinked senders is never stored
 | Latest confirmed import of the same content (SRS-IMP-008) | capture | `ix_import_records_sha256` |
 | Last processed Telegram update (poller offset) | capture | `pk_telegram_updates` (max) |
 | Due outbox replies (SKIP LOCKED) | capture | `ix_outbox_due` |
+| Codes of a user in the last hour; revoke unused (BR-028, SRS-CHN-001) | capture | `ix_link_codes_user_created` |
+| Code by hash (peek, use) | capture | `pk_link_codes` |
+| Link by user / by Telegram user | capture | `pk_channel_links` / `uq_channel_links_telegram` |
+| /start attempts of a Telegram user in the last hour (BR-028) | capture | `telegram_updates` filtered on `from_id` (small; an index is added if it grows) |
 
 ## 8. Change log
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.14.0 | 2026-12-03 | capture migration 0005: `link_codes`, `channel_links`, wider update outcomes (M9.3, SRS-CHN-001..006, BR-028); query catalog rows. |
 | 1.13.0 | 2026-12-03 | capture migration 0004: `telegram_updates`, `outbox` (M9.2, ADR-0025 rule 5, SRS-CHT-009/010); query catalog rows. |
 | 1.12.0 | 2026-12-03 | capture migration 0003: `import_records` (M8.2b, SRS-IMP-007, 008, BR-024); confirmation locking note; query catalog rows. |
 | 1.11.0 | 2026-12-03 | capture migration 0002: `imports` (M8.2a, SRS-IMP-001..011); §6a; query catalog rows. |
