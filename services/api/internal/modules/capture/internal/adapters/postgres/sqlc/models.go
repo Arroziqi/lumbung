@@ -19,3 +19,19 @@ type CaptureImport struct {
 	CreatedAt     pgtype.Timestamptz
 	ExpiresAt     pgtype.Timestamptz
 }
+
+type CaptureImportRecord struct {
+	ID               uuid.UUID
+	HouseholdID      uuid.UUID
+	CreatedBy        uuid.UUID
+	ImportID         uuid.UUID
+	ContentSha256    []byte
+	IdempotencyKey   uuid.UUID
+	RowCount         int32
+	SkippedCount     int32
+	TransactionCount int32
+	TotalAmount      int64
+	DateFrom         pgtype.Date
+	DateTo           pgtype.Date
+	ConfirmedAt      pgtype.Timestamptz
+}

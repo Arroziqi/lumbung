@@ -620,8 +620,47 @@ export interface paths {
          *     value; otherwise one transaction per row; at most 100 items each), newest date
          *     first; a WhatsApp export gives one group per message. Cell values are read as
          *     written (D2-16). Amounts are computed by the server (BR-002). Nothing is stored.
+         *
+         *     The user's edits (SRS-IMP-006) travel with every request and are applied in this
+         *     order: `fixes` replace a cell of a row (a column the source lacks, such as
+         *     `category`, may be set; a WhatsApp message is fixed with column `text`), `skip`
+         *     leaves rows out, `splits` turn the transaction of a row into one per row, `joins`
+         *     put the transactions of the listed rows into one (same date only). 422 on field
+         *     `edits` `unknown_row`/`not_supported` (joins or splits of a WhatsApp export), on
+         *     `fixes` `invalid_format`, on `joins` `dates_differ`.
          */
         post: operations["previewImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/households/{householdId}/imports/{importId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record every transaction of the preview (SRS-IMP-007)
+         * @description The import's creator only (404 otherwise, when expired or already confirmed). The
+         *     body is the same as `previewImport`; the server rebuilds the preview and records all
+         *     its transactions through the ledger in one database transaction with
+         *     `source = web`, or none (SRS-IMP-007, SRS-TRX-017). Any blocking issue left in a
+         *     transaction is 422 `has_issues` on field `groups` (SRS-DRF-002); nothing left after
+         *     skipping is 422 `no_rows` on `edits`. The summary is kept with the content hash for
+         *     the duplicate warning (SRS-IMP-008) and the upload is deleted (SRS-IMP-011).
+         *     `Idempotency-Key` (a client-generated UUID) is required: a repeat with the same key
+         *     returns the first summary and records nothing (BR-024).
+         */
+        post: operations["confirmImport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1198,6 +1237,8 @@ export interface components {
             data_rows: number;
             /** @description The mapping step (UX spec S-19 step 2); empty for kind `whatsapp`. */
             columns: components["schemas"]["ImportColumn"][];
+            /** @description The latest confirmed import of the same content in this household (SRS-IMP-008): shown as a warning; the user may continue. */
+            duplicate: components["schemas"]["ImportResult"] | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -1214,7 +1255,9 @@ export interface components {
         };
         ImportPreview: {
             import: components["schemas"]["Import"];
+            /** @description Data rows read, skipped ones included. */
             row_count: number;
+            skipped_row_count: number;
             transaction_count: number;
             total_amount: components["schemas"]["Money"];
             /** @description Rows with a blocking issue (an item issue, or any issue of their group). */
@@ -1228,6 +1271,38 @@ export interface components {
             /** @description Per item of `draft`, its source row number. */
             item_rows: number[];
             draft: components["schemas"]["EntryDraft"];
+        };
+        /** @description The mapping step and the check step's edits (SRS-IMP-004, 006). Not stored. */
+        ImportRequest: {
+            /** @default 0 */
+            sheet: number;
+            mapping?: ("name" | "quantity" | "unit" | "unit_price" | "line_total" | "category" | "date" | "description" | "store" | "receipt" | "skip" | null)[] | null;
+            /** Format: date */
+            default_date?: string | null;
+            fixes?: {
+                /** @description Source row number (message number for kind `whatsapp`). */
+                row: number;
+                /** @enum {string} */
+                column: "name" | "quantity" | "unit" | "unit_price" | "line_total" | "category" | "date" | "description" | "store" | "receipt" | "text";
+                value: string;
+            }[];
+            skip?: number[];
+            joins?: number[][];
+            splits?: number[];
+        };
+        /** @description The summary of a confirmed import (SRS-IMP-008). */
+        ImportResult: {
+            /** @description Rows recorded. */
+            row_count: number;
+            skipped_row_count: number;
+            transaction_count: number;
+            total_amount: components["schemas"]["Money"];
+            /** Format: date */
+            date_from: string;
+            /** Format: date */
+            date_to: string;
+            /** Format: date-time */
+            confirmed_at: string;
         };
         PutBudgetRequest: {
             amount: number;
@@ -2555,16 +2630,32 @@ export interface operations {
                  *         "line_total",
                  *         "store"
                  *       ],
-                 *       "default_date": "2026-12-02"
+                 *       "default_date": "2026-12-02",
+                 *       "fixes": [
+                 *         {
+                 *           "row": 7,
+                 *           "column": "line_total",
+                 *           "value": "42000"
+                 *         },
+                 *         {
+                 *           "row": 7,
+                 *           "column": "category",
+                 *           "value": "Belanja Dapur"
+                 *         }
+                 *       ],
+                 *       "skip": [
+                 *         12
+                 *       ],
+                 *       "joins": [
+                 *         [
+                 *           4,
+                 *           9
+                 *         ]
+                 *       ],
+                 *       "splits": []
                  *     }
                  */
-                "application/json": {
-                    /** @default 0 */
-                    sheet?: number;
-                    mapping?: ("name" | "quantity" | "unit" | "unit_price" | "line_total" | "category" | "date" | "description" | "store" | "receipt" | "skip" | null)[] | null;
-                    /** Format: date */
-                    default_date?: string | null;
-                };
+                "application/json": components["schemas"]["ImportRequest"];
             };
         };
         responses: {
@@ -2579,6 +2670,39 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    confirmImport: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded (or the first result of this key). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
         };
     };

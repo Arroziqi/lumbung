@@ -58,7 +58,7 @@ func newEnv(t *testing.T) *env {
 	ident := identity.New(identity.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Limiter: ratelimit.New(clock.System{})})
 	house := household.New(household.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Users: ident.Directory(), Limiter: ratelimit.New(clock.System{}), WebBaseURL: "http://web.test"})
 	led := ledger.New(ledger.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), Users: ident.Directory()})
-	capt := capture.New(capture.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), History: led.History()})
+	capt := capture.New(capture.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), History: led.History(), Writer: led.Writer()})
 	bus.Subscribe(household.HouseholdCreated{}.EventName(), "ledger.SeedDefaultCategories", events.SyncInTx, led.SeedDefaultCategories())
 	logOut := io.Discard
 	if os.Getenv("TEST_LOG") != "" {
@@ -300,7 +300,9 @@ func TestCapture_ContractCoverage(t *testing.T) {
 	t.Run("import csv", TestImport_CSVPreview)
 	t.Run("import xlsx", TestImport_XLSXAndPaste)
 	t.Run("import validation", TestImport_Validation)
-	for _, op := range []string{"parseEntry", "startImport", "getImport", "previewImport"} {
+	t.Run("confirm", TestImport_Confirm)
+	t.Run("confirm matrix", TestImport_ConfirmAuthorization)
+	for _, op := range []string{"parseEntry", "startImport", "getImport", "previewImport", "confirmImport"} {
 		if !contracttest.Covered(op) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}

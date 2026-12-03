@@ -62,8 +62,9 @@ func (a *App) buildModules() error {
 	report := reporting.New(reporting.Deps{
 		Clock: a.Clock, Tokens: a.Tokens, Members: house.Resolver(), Spending: led.Spending(), Transactions: led.Transactions(), Budgets: budget.Budgets(),
 	})
-	// capture (MVP 2, ADR-0025) reads the ledger history snapshot for parseEntry.
-	capt := capture.New(capture.Deps{UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Members: house.Resolver(), History: led.History()})
+	// capture (MVP 2, ADR-0025) reads the ledger history snapshot and records imports
+	// through the ledger TransactionWriter.
+	capt := capture.New(capture.Deps{UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Members: house.Resolver(), History: led.History(), Writer: led.Writer()})
 	a.modules = []module{ident, house, led, budget, report, notif, capt}
 	for _, m := range a.modules {
 		m.Subscribe(a.Bus)

@@ -2,7 +2,7 @@
 id: SRS-MVP2
 title: Software Requirements Specification — MVP 2
 status: Accepted
-version: 1.3.0
+version: 1.3.1
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [PRD-MVP2, SRS-MVP1, GOV-OPEN-QUESTIONS]
@@ -562,8 +562,8 @@ Tables and owning module: decided with the ADRs, then written in the
 ## 6. Interface requirements
 
 - New REST operations (contract-first): create/delete link code and read link status,
-  `parseEntry`, import `startImport`/`getImport`/`previewImport` (contract 1.13.0) and
-  confirm, recap setting. Names and shapes are
+  `parseEntry`, import `startImport`/`getImport`/`previewImport`/`confirmImport`
+  (contracts 1.13.0, 1.14.0), recap setting. Names and shapes are
   decided in the contract.
 - Telegram Bot API over HTTPS: `getUpdates`, `sendMessage`, `editMessageText`,
   `answerCallbackQuery`, `setMyCommands`.
@@ -665,6 +665,7 @@ fixed here first, then the code.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.3.1 | 2026-12-03 | §6 `confirmImport` named (contract 1.14.0, M8.2b). |
 | 1.3.0 | 2026-12-03 | M8.2a: BR-022 rule 6 numbers in table cells read as written (D2-16) and XLSX number and error cells; SRS-IMP-011 interim deletion; §4 an import is its creator's; §6 import operations named (contract 1.13.0). |
 | 1.2.1 | 2026-12-03 | SRS-PRS-008 names the operation (contract 1.12.0). |
 | 1.2.0 | 2026-12-03 | From the Go parser (M7.1): receipt mode is not triggered by a plain TOTAL/JUMLAH/BAYAR line; bare numbers are raw in receipt mode; `=amount` and `bayar 79k` are stated totals. |

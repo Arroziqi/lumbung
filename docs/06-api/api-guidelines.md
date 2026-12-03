@@ -2,7 +2,7 @@
 id: API-GUIDELINES
 title: API Design Guidelines
 status: Accepted
-version: 1.3.0
+version: 1.4.0
 owner: Tech Lead
 last_updated: 2026-11-29
 related: [ADR-0008, API-CONTRACT]
@@ -113,7 +113,10 @@ Import codes (MVP 2, `startImport`/`getImport` on field `source` or `sheet`,
 SRS-IMP-002/003): `too_large`, `too_many_rows`, `too_many_columns`, `unreadable` (not a
 readable CSV or XLSX: "Simpan ulang sebagai XLSX atau CSV"), `not_utf8`, `no_rows`,
 `out_of_range` (no such sheet). `previewImport` on field `mapping` (SRS-IMP-004):
-`invalid_format`, `duplicate_column`, `name_required`, `price_required`.
+`invalid_format`, `duplicate_column`, `name_required`, `price_required`. Edits
+(SRS-IMP-006): `unknown_row` and `not_supported` on `edits`, `invalid_format` on `fixes`,
+`dates_differ` on `joins`. `confirmImport`: `has_issues` on `groups` (blocking issues left,
+SRS-DRF-002), `no_rows` on `edits` (everything skipped).
 
 ## 5. Data formats
 
@@ -141,8 +144,10 @@ readable CSV or XLSX: "Simpan ulang sebagai XLSX atau CSV"), `not_utf8`, `no_row
 ## 7. Concurrency and idempotency
 
 - Mutable aggregates expose `version`; updates send it; mismatch → 409 `version_conflict`.
-- PUT is idempotent by definition. `Idempotency-Key` header for POST is reserved
-  (planned for MVP 2 chat ingestion; not required in MVP 1).
+- PUT is idempotent by definition. `Idempotency-Key` (a client-generated UUID) on POST:
+  required by `confirmImport` (BR-024): a repeat with the same key returns the first
+  response and records nothing; keys are kept with the import summary (at least 24 h).
+  Missing or malformed → 422 on field `Idempotency-Key` (`required`, `invalid_format`).
 
 ## 8. Security headers and auth
 

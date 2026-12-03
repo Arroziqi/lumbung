@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"lumbung/services/api/internal/kernel/actor"
 	"lumbung/services/api/internal/kernel/calendar"
 	"lumbung/services/api/internal/kernel/ids"
 	"lumbung/services/api/internal/modules/capture/internal/adapters/delimited"
@@ -38,6 +39,7 @@ type Deps struct {
 	Tokens  *auth.Tokens
 	Members household.Resolver
 	History ledger.HistoryReader
+	Writer  ledger.TransactionWriter
 }
 
 // Module wires the module's use cases and adapters.
@@ -46,13 +48,17 @@ type Module struct{ http *http.Handlers }
 // New constructs the module.
 func New(d Deps) *Module {
 	hist := histories{d.History}
-	imports := postgres.NewImports(d.UoW)
+	imports, records := postgres.NewImports(d.UoW), postgres.NewRecords(d.UoW)
 	return &Module{http: &http.Handlers{
 		Parse:         app.ParseEntry{History: hist, Clock: d.Clock},
-		StartImport:   app.StartImport{Repo: imports, Readers: readers{}, UoW: d.UoW, Clock: d.Clock, NewID: ids.New},
-		GetImport:     app.GetImport{Repo: imports, Readers: readers{}, Clock: d.Clock},
-		PreviewImport: app.PreviewImport{Repo: imports, Readers: readers{}, History: hist, Clock: d.Clock},
-		RequireAuth:   auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
+		StartImport:   app.StartImport{Repo: imports, Records: records, Readers: readers{}, UoW: d.UoW, Clock: d.Clock, NewID: ids.New},
+		GetImport:     app.GetImport{Repo: imports, Records: records, Readers: readers{}, Clock: d.Clock},
+		PreviewImport: app.PreviewImport{Repo: imports, Records: records, Readers: readers{}, History: hist, Clock: d.Clock},
+		ConfirmImport: app.ConfirmImport{
+			Repo: imports, Records: records, Readers: readers{}, History: hist, Writer: writer{d.Writer},
+			UoW: d.UoW, Clock: d.Clock, NewID: ids.New,
+		},
+		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
 	}}
 }
 
@@ -123,4 +129,19 @@ func (readers) Read(kind string, content []byte, sheetIndex int) (app.Source, er
 		return app.Source{Table: t}, err
 	}
 	return app.Source{}, sheet.Unreadable("kind %q has no table", kind)
+}
+
+// writer adapts ledger.TransactionWriter to app.Writer (SRS-TRX-017).
+type writer struct{ w ledger.TransactionWriter }
+
+func (w writer) RecordMany(ctx context.Context, a actor.Actor, txs []app.NewTransaction) ([]ids.ID, error) {
+	in := make([]ledger.NewTransaction, len(txs))
+	for i, t := range txs {
+		x := ledger.NewTransaction{CategoryID: t.CategoryID, Date: t.Date, Description: t.Description}
+		for _, it := range t.Items {
+			x.Items = append(x.Items, ledger.NewItem{Name: it.Name, Quantity: it.Quantity.String(), Unit: it.Unit, UnitPrice: it.UnitPrice, LineTotal: it.LineTotal})
+		}
+		in[i] = x
+	}
+	return w.w.RecordMany(ctx, a, in)
 }

@@ -37,6 +37,7 @@ type importDTO struct {
 	MappingGuessed bool        `json:"mapping_guessed"`
 	DataRows       int         `json:"data_rows"`
 	Columns        []columnDTO `json:"columns"`
+	Duplicate      *recordDTO  `json:"duplicate"`
 	CreatedAt      string      `json:"created_at"`
 	ExpiresAt      string      `json:"expires_at"`
 }
@@ -54,6 +55,10 @@ func toImport(v app.ImportView) importDTO {
 		DataRows:  v.Messages,
 		CreatedAt: v.Import.CreatedAt.UTC().Format(time.RFC3339), ExpiresAt: v.Import.ExpiresAt.UTC().Format(time.RFC3339),
 	}
+	if v.Duplicate != nil {
+		d := toRecord(*v.Duplicate)
+		out.Duplicate = &d
+	}
 	if l := v.Layout; l != nil {
 		out.MappingGuessed, out.DataRows = l.Guessed, l.DataRows
 		if l.HeaderRow > 0 {
@@ -69,6 +74,24 @@ func toImport(v app.ImportView) importDTO {
 	return out
 }
 
+// recordDTO is a confirmed import's summary (contract ImportResult).
+type recordDTO struct {
+	RowCount         int    `json:"row_count"`
+	SkippedRowCount  int    `json:"skipped_row_count"`
+	TransactionCount int    `json:"transaction_count"`
+	TotalAmount      int64  `json:"total_amount"`
+	DateFrom         string `json:"date_from"`
+	DateTo           string `json:"date_to"`
+	ConfirmedAt      string `json:"confirmed_at"`
+}
+
+func toRecord(r app.ImportRecord) recordDTO {
+	return recordDTO{
+		RowCount: r.RowCount, SkippedRowCount: r.SkippedCount, TransactionCount: r.TransactionCount, TotalAmount: r.Total.Int64(),
+		DateFrom: r.DateFrom.String(), DateTo: r.DateTo.String(), ConfirmedAt: r.ConfirmedAt.UTC().Format(time.RFC3339),
+	}
+}
+
 type groupDTO struct {
 	Rows     []int    `json:"rows"`
 	ItemRows []int    `json:"item_rows"`
@@ -78,6 +101,7 @@ type groupDTO struct {
 type previewDTO struct {
 	Import           importDTO  `json:"import"`
 	RowCount         int        `json:"row_count"`
+	SkippedRowCount  int        `json:"skipped_row_count"`
 	TransactionCount int        `json:"transaction_count"`
 	TotalAmount      int64      `json:"total_amount"`
 	IssueRowCount    int        `json:"issue_row_count"`
@@ -86,7 +110,7 @@ type previewDTO struct {
 
 func toPreview(v app.ImportView, p importing.Preview) previewDTO {
 	out := previewDTO{
-		Import: toImport(v), RowCount: p.RowCount, TransactionCount: len(p.Groups), TotalAmount: p.Total.Int64(),
+		Import: toImport(v), RowCount: p.RowCount, SkippedRowCount: p.Skipped, TransactionCount: len(p.Groups), TotalAmount: p.Total.Int64(),
 		IssueRowCount: p.IssueRows, Groups: make([]groupDTO, 0, len(p.Groups)),
 	}
 	for _, g := range p.Groups {
@@ -159,31 +183,30 @@ func (h *Handlers) getImport(w http.ResponseWriter, r *http.Request) {
 	httpserver.WriteJSON(w, http.StatusOK, toImport(v))
 }
 
-// previewImport is previewImport (SRS-IMP-005): nothing is stored.
-func (h *Handlers) previewImport(w http.ResponseWriter, r *http.Request) {
-	a, ok := auth.ActorFrom(r.Context())
-	if !ok {
-		httpserver.WriteError(w, r, apperr.NotFound())
-		return
-	}
-	id, ok := importID(w, r)
-	if !ok {
-		return
-	}
-	var in struct {
-		Sheet       int       `json:"sheet"`
-		Mapping     []*string `json:"mapping"`
-		DefaultDate *string   `json:"default_date"`
-	}
+// previewRequest is the body of previewImport and confirmImport (contract ImportRequest).
+type previewRequest struct {
+	Sheet       int       `json:"sheet"`
+	Mapping     []*string `json:"mapping"`
+	DefaultDate *string   `json:"default_date"`
+	Fixes       []struct {
+		Row    int    `json:"row"`
+		Column string `json:"column"`
+		Value  string `json:"value"`
+	} `json:"fixes"`
+	Skip   []int   `json:"skip"`
+	Joins  [][]int `json:"joins"`
+	Splits []int   `json:"splits"`
+}
+
+func decodePreview(r *http.Request) (app.PreviewCmd, error) {
+	var in previewRequest
 	if err := httpserver.DecodeJSON(r, &in); err != nil {
-		httpserver.WriteError(w, r, err)
-		return
+		return app.PreviewCmd{}, err
+	}
+	if in.Sheet < 0 {
+		return app.PreviewCmd{}, apperr.Validation(apperr.FieldError{Field: "sheet", Code: "invalid_format"})
 	}
 	cmd := app.PreviewCmd{Sheet: in.Sheet}
-	if in.Sheet < 0 {
-		httpserver.WriteError(w, r, apperr.Validation(apperr.FieldError{Field: "sheet", Code: "invalid_format"}))
-		return
-	}
 	if in.Mapping != nil {
 		cmd.Mapping = make([]string, len(in.Mapping))
 		for i, m := range in.Mapping {
@@ -195,10 +218,38 @@ func (h *Handlers) previewImport(w http.ResponseWriter, r *http.Request) {
 	if in.DefaultDate != nil {
 		d, err := calendar.ParseDate(*in.DefaultDate)
 		if err != nil {
-			httpserver.WriteError(w, r, apperr.Validation(apperr.FieldError{Field: "default_date", Code: "invalid_format"}))
-			return
+			return app.PreviewCmd{}, apperr.Validation(apperr.FieldError{Field: "default_date", Code: "invalid_format"})
 		}
 		cmd.DefaultDate = &d
+	}
+	if len(in.Fixes) > maxEdits || len(in.Skip) > maxEdits || len(in.Joins) > maxEdits || len(in.Splits) > maxEdits {
+		return app.PreviewCmd{}, apperr.Validation(apperr.FieldError{Field: "edits", Code: "too_long"})
+	}
+	for _, f := range in.Fixes {
+		cmd.Edits.Fixes = append(cmd.Edits.Fixes, importing.Fix{Row: f.Row, Column: f.Column, Value: f.Value})
+	}
+	cmd.Edits.Skip, cmd.Edits.Joins, cmd.Edits.Splits = in.Skip, in.Joins, in.Splits
+	return cmd, nil
+}
+
+// maxEdits bounds each edit list; an import has at most 1 000 rows (SRS-IMP-002).
+const maxEdits = 5000
+
+// previewImport is previewImport (SRS-IMP-005, 006): nothing is stored.
+func (h *Handlers) previewImport(w http.ResponseWriter, r *http.Request) {
+	a, ok := auth.ActorFrom(r.Context())
+	if !ok {
+		httpserver.WriteError(w, r, apperr.NotFound())
+		return
+	}
+	id, ok := importID(w, r)
+	if !ok {
+		return
+	}
+	cmd, err := decodePreview(r)
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
 	}
 	v, p, err := h.PreviewImport.Execute(r.Context(), a, id, cmd)
 	if err != nil {
@@ -206,4 +257,40 @@ func (h *Handlers) previewImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpserver.WriteJSON(w, http.StatusOK, toPreview(v, p))
+}
+
+// confirmImport is confirmImport (SRS-IMP-007): every group in one database transaction.
+// The Idempotency-Key header (a UUID) is required; a repeat returns the first result
+// (BR-024).
+func (h *Handlers) confirmImport(w http.ResponseWriter, r *http.Request) {
+	a, ok := auth.ActorFrom(r.Context())
+	if !ok {
+		httpserver.WriteError(w, r, apperr.NotFound())
+		return
+	}
+	id, ok := importID(w, r)
+	if !ok {
+		return
+	}
+	raw := r.Header.Get("Idempotency-Key")
+	key, err := ids.Parse(raw)
+	if err != nil {
+		code := "invalid_format"
+		if raw == "" {
+			code = "required"
+		}
+		httpserver.WriteError(w, r, apperr.Validation(apperr.FieldError{Field: "Idempotency-Key", Code: code}))
+		return
+	}
+	cmd, err := decodePreview(r)
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	rec, _, err := h.ConfirmImport.Execute(r.Context(), a, id, key, cmd)
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusCreated, toRecord(rec))
 }

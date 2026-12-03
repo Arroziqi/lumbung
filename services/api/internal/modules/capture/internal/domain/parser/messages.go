@@ -58,3 +58,26 @@ func splitMessages(text string, ref calendar.Date) []message {
 // MessageCount returns how many WhatsApp messages the text holds (BR-030 rule 1); text
 // without a message prefix counts as one.
 func MessageCount(text string) int { return len(splitMessages(text, calendar.Date{})) }
+
+// Message is one message of a pasted WhatsApp export: its reference date (the prefix
+// date, BR-030 rule 1) and its text without the prefix.
+type Message struct {
+	Ref  calendar.Date
+	Text string
+}
+
+// Messages splits text into its WhatsApp messages (BR-030); text without a prefix is
+// one message on ref.
+func Messages(text string, ref calendar.Date) []Message {
+	ms := splitMessages(text, ref)
+	out := make([]Message, len(ms))
+	for i, m := range ms {
+		out[i] = Message{Ref: m.ref, Text: strings.Join(m.lines, "\n")}
+	}
+	return out
+}
+
+// ParseMessage parses the text of one message into one draft against ref (BR-030 rule 2).
+func ParseMessage(text string, ref calendar.Date, h History) Draft {
+	return parseOne(strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n"), ref, h)
+}

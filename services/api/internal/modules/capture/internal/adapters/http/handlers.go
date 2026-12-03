@@ -20,6 +20,7 @@ type Handlers struct {
 	StartImport   app.StartImport
 	GetImport     app.GetImport
 	PreviewImport app.PreviewImport
+	ConfirmImport app.ConfirmImport
 	RequireAuth   func(http.Handler) http.Handler
 	RequireMember func(http.Handler) http.Handler
 }
@@ -31,6 +32,7 @@ func (h *Handlers) Routes(r chi.Router) {
 	m.Post("/households/{householdId}/imports", h.startImport)
 	m.Get("/households/{householdId}/imports/{importId}", h.getImport)
 	m.Post("/households/{householdId}/imports/{importId}/preview", h.previewImport)
+	m.Post("/households/{householdId}/imports/{importId}/confirm", h.confirmImport)
 }
 
 type noteDTO struct {
