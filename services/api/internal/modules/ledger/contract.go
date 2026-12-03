@@ -132,3 +132,59 @@ func (s spending) ActualByDay(ctx context.Context, householdID ids.ID, from, to 
 	}
 	return out, nil
 }
+
+// PricePoint is the unit price of an item's last purchase in one unit (BR-031).
+type PricePoint struct {
+	Unit      string
+	UnitPrice money.IDR
+	Date      calendar.Date
+}
+
+// HistoryItem is what past purchases say about one item name (SRS-PRS-009).
+type HistoryItem struct {
+	Name       string // the most recent spelling
+	CategoryID ids.ID // the most frequent category; may be archived (see Categories)
+	Unit       string // the most frequent unit
+	LastPrices []PricePoint
+}
+
+// HistoryCategory is a category of the household; archived ones are marked.
+type HistoryCategory struct {
+	ID       ids.ID
+	Name     string
+	Archived bool
+}
+
+// HistorySnapshot is the household history the entry parser reads (SRS-PRS-009).
+type HistorySnapshot struct {
+	Items        []HistoryItem
+	Categories   []HistoryCategory
+	LastCategory *ids.ID // the member's last used category
+}
+
+// HistoryReader gives capture the history snapshot (ADR-0025). Read-only.
+type HistoryReader interface {
+	// Snapshot covers live transactions dated on or after since (180 days, SRS-PRS-009).
+	Snapshot(ctx context.Context, householdID, userID ids.ID, since calendar.Date) (HistorySnapshot, error)
+}
+
+type history struct{ uc app.HistorySnapshot }
+
+func (h history) Snapshot(ctx context.Context, householdID, userID ids.ID, since calendar.Date) (HistorySnapshot, error) {
+	s, err := h.uc.Execute(ctx, householdID, userID, since)
+	if err != nil {
+		return HistorySnapshot{}, err
+	}
+	out := HistorySnapshot{LastCategory: s.LastCategory}
+	for _, it := range s.Items {
+		hi := HistoryItem{Name: it.Name, CategoryID: it.CategoryID, Unit: it.Unit}
+		for _, p := range it.LastPrices {
+			hi.LastPrices = append(hi.LastPrices, PricePoint{Unit: p.Unit, UnitPrice: p.UnitPrice, Date: p.Date})
+		}
+		out.Items = append(out.Items, hi)
+	}
+	for _, c := range s.Categories {
+		out.Categories = append(out.Categories, HistoryCategory{ID: c.ID, Name: c.Name, Archived: c.Archived()})
+	}
+	return out, nil
+}

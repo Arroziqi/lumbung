@@ -148,7 +148,7 @@ func (r *Categories) Transactions() *Transactions { return &Transactions{r} }
 func (r *Transactions) Insert(ctx context.Context, t domain.Transaction) error {
 	q := r.q(ctx)
 	if err := q.InsertTransaction(ctx, sqlc.InsertTransactionParams{
-		ID: t.ID, HouseholdID: t.HouseholdID, CategoryID: t.CategoryID, Description: text(t.Description),
+		ID: t.ID, HouseholdID: t.HouseholdID, CategoryID: t.CategoryID, Source: sourceOf(t.Source), Description: text(t.Description),
 		TransactionDate: pgtype.Date{Time: t.Date.Time(), Valid: true}, Notes: text(t.Notes), TotalAmount: t.Total.Int64(),
 		ItemCount: int16(len(t.Items)), CreatedBy: t.CreatedBy, CreatedAt: ts(t.CreatedAt), //nolint:gosec // 1–100 items, validated
 	}); err != nil {
@@ -200,6 +200,14 @@ type header struct {
 	UpdatedBy       ids.ID
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
+	Source          string
+}
+
+func sourceOf(s string) string {
+	if s == "" {
+		return "web"
+	}
+	return s
 }
 
 func (h header) transaction() domain.Transaction {
@@ -207,6 +215,7 @@ func (h header) transaction() domain.Transaction {
 		ID: h.ID, HouseholdID: h.HouseholdID, CategoryID: h.CategoryID, Date: dateOf(h.TransactionDate),
 		Description: textPtr(h.Description), Notes: textPtr(h.Notes), Total: money.IDR(h.TotalAmount), Version: int(h.Version),
 		CreatedBy: h.CreatedBy, UpdatedBy: h.UpdatedBy, CreatedAt: h.CreatedAt.Time.UTC(), UpdatedAt: h.UpdatedAt.Time.UTC(),
+		Source: h.Source,
 	}
 }
 
@@ -432,6 +441,47 @@ func (r *Transactions) TopItems(ctx context.Context, householdID ids.ID, from, t
 	out := make([]app.ItemSpending, 0, len(rows))
 	for _, x := range rows {
 		out = append(out, app.ItemSpending{Name: x.Name, Amount: money.IDR(x.Total), Times: int(x.Times)})
+	}
+	return out, nil
+}
+
+// History returns the item rows of live transactions since since, newest first
+// (SRS-PRS-009; uses ix_transactions_household_date).
+func (r *Transactions) History(ctx context.Context, householdID ids.ID, since calendar.Date) ([]domain.HistoryRow, error) {
+	rows, err := r.q(ctx).HistoryRows(ctx, sqlc.HistoryRowsParams{HouseholdID: householdID, Since: date(since)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.HistoryRow, 0, len(rows))
+	for _, x := range rows {
+		out = append(out, domain.HistoryRow{Name: x.Name, Unit: x.Unit, UnitPrice: money.IDR(x.UnitPrice), CategoryID: x.CategoryID, Date: dateOf(x.TransactionDate)})
+	}
+	return out, nil
+}
+
+// LastCategory returns the category of the user's most recent live transaction, or nil.
+func (r *Transactions) LastCategory(ctx context.Context, householdID, userID ids.ID) (*ids.ID, error) {
+	rows, err := r.q(ctx).LastCategoryOf(ctx, sqlc.LastCategoryOfParams{HouseholdID: householdID, UserID: userID})
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	id := rows[0]
+	return &id, nil
+}
+
+// PreviousPrices returns, per item ID, the previous purchase of the same name and unit
+// (BR-031 rule 1). Items without one are absent.
+func (r *Transactions) PreviousPrices(ctx context.Context, householdID ids.ID, itemIDs []ids.ID) (map[ids.ID]domain.PricePoint, error) {
+	out := map[ids.ID]domain.PricePoint{}
+	if len(itemIDs) == 0 {
+		return out, nil
+	}
+	rows, err := r.q(ctx).PreviousPrices(ctx, sqlc.PreviousPricesParams{HouseholdID: householdID, ItemIds: itemIDs})
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range rows {
+		out[x.ItemID] = domain.PricePoint{UnitPrice: money.IDR(x.UnitPrice), Date: dateOf(x.TransactionDate)}
 	}
 	return out, nil
 }

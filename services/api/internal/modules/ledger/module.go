@@ -43,6 +43,7 @@ type Module struct {
 	seed     app.SeedDefaults
 	spending SpendingReader
 	recent   TransactionReader
+	history  HistoryReader
 }
 
 // New constructs the module.
@@ -61,8 +62,14 @@ func New(d Deps) *Module {
 		Suggest:     app.ListSuggestions{Deps: core},
 		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
 	}
-	return &Module{http: h, seed: app.SeedDefaults{Deps: core}, spending: spending{app.Spending{Deps: core}}, recent: transactions{app.RecentTransactions{Deps: core}}}
+	return &Module{
+		http: h, seed: app.SeedDefaults{Deps: core}, spending: spending{app.Spending{Deps: core}},
+		recent: transactions{app.RecentTransactions{Deps: core}}, history: history{app.HistorySnapshot{Deps: core}},
+	}
 }
+
+// History returns the HistoryReader contract for capture (SRS-PRS-009).
+func (m *Module) History() HistoryReader { return m.history }
 
 // Spending returns the SpendingReader contract for budgeting and reporting.
 func (m *Module) Spending() SpendingReader { return m.spending }

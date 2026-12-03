@@ -62,6 +62,19 @@ type TransactionRepo interface {
 	Recent(ctx context.Context, householdID ids.ID, upTo calendar.Date, limit int) ([]Summary, error)
 	// TopItems returns up to limit item names (grouped ignoring case) by spend in from..to.
 	TopItems(ctx context.Context, householdID ids.ID, from, to calendar.Date, limit int) ([]ItemSpending, error)
+	// History returns the item rows of live transactions since since, newest first (SRS-PRS-009).
+	History(ctx context.Context, householdID ids.ID, since calendar.Date) ([]domain.HistoryRow, error)
+	// LastCategory returns the category of the user's most recent live transaction, or nil.
+	LastCategory(ctx context.Context, householdID, userID ids.ID) (*ids.ID, error)
+	// PreviousPrices returns the previous purchase per item ID (BR-031 rule 1).
+	PreviousPrices(ctx context.Context, householdID ids.ID, itemIDs []ids.ID) (map[ids.ID]domain.PricePoint, error)
+}
+
+// PriceChange is an item's change against its previous purchase (BR-031).
+type PriceChange struct {
+	Previous     money.IDR
+	PreviousDate calendar.Date
+	Change       money.IDR
 }
 
 // ItemSpending is the spend on one item name in a range (SRS-RPT-003).
