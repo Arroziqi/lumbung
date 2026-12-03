@@ -12,12 +12,29 @@ import (
 	"lumbung/services/api/internal/modules/reporting"
 	"lumbung/services/api/internal/platform/database"
 	"lumbung/services/api/internal/platform/events"
+	"lumbung/services/api/internal/platform/jobs"
 )
 
 // module is what every bounded context exposes to the composition root.
 type module interface {
 	Routes(r chi.Router)
 	Subscribe(b *events.Bus)
+}
+
+// jobModule is a module with periodic jobs (ADR-0027); the runner registers them.
+type jobModule interface {
+	Jobs() []jobs.Job
+}
+
+// registerJobs adds every module's jobs to the runner, in module order.
+func (a *App) registerJobs() {
+	for _, m := range a.modules {
+		if jm, ok := m.(jobModule); ok {
+			for _, j := range jm.Jobs() {
+				a.Jobs.Add(j)
+			}
+		}
+	}
 }
 
 // MigrationSets lists schemas in dependency order: platform first, then modules

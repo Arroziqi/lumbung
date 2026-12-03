@@ -19,6 +19,7 @@ import (
 	"lumbung/services/api/internal/platform/database"
 	"lumbung/services/api/internal/platform/events"
 	"lumbung/services/api/internal/platform/httpserver"
+	"lumbung/services/api/internal/platform/jobs"
 	"lumbung/services/api/internal/platform/logging"
 	"lumbung/services/api/internal/platform/ratelimit"
 )
@@ -33,6 +34,8 @@ type App struct {
 	Clock   clock.Clock
 	Tokens  *auth.Tokens
 	Limiter *ratelimit.Limiter
+	// Jobs runs the modules' periodic jobs in this process (ADR-0027).
+	Jobs    *jobs.Runner
 	modules []module
 	server  *http.Server
 }
@@ -51,6 +54,7 @@ func New(ctx context.Context, cfg config.Config) (*App, error) {
 		return nil, err
 	}
 	a := &App{Cfg: cfg, Log: log, Pool: pool, UoW: database.NewUnitOfWork(pool), Bus: events.NewBus(), Clock: appClock(cfg, log)}
+	a.Jobs = jobs.New(a.UoW, log)
 	key := cfg.JWTKeyCurrent
 	if key == "" { // dev/test only (config enforces prod)
 		log.Warn("JWT_SIGNING_KEY_CURRENT not set: using an ephemeral key; access tokens die with the process")
@@ -67,6 +71,7 @@ func New(ctx context.Context, cfg config.Config) (*App, error) {
 		pool.Close()
 		return nil, err
 	}
+	a.registerJobs()
 	handler := httpserver.NewRouter(log, cfg.RequestTimeout, pool, a.mountModules)
 	a.server = &http.Server{Addr: cfg.HTTPAddr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	return a, nil
@@ -83,8 +88,13 @@ func appClock(cfg config.Config, log *slog.Logger) clock.Clock {
 	return clock.StartingAt(cfg.TestClock)
 }
 
-// Run serves until ctx is cancelled, then shuts down gracefully.
+// Run serves and runs the jobs until ctx is cancelled, then shuts down gracefully: the
+// HTTP server first, then the jobs (a run in progress finishes its transaction), then
+// the database pool.
 func (a *App) Run(ctx context.Context) error {
+	jobsCtx, stopJobs := context.WithCancel(ctx)
+	defer stopJobs()
+	a.Jobs.Start(jobsCtx)
 	errCh := make(chan error, 1)
 	go func() {
 		a.Log.Info("listening", "addr", a.Cfg.HTTPAddr)
@@ -95,6 +105,9 @@ func (a *App) Run(ctx context.Context) error {
 	}()
 	select {
 	case err := <-errCh:
+		stopJobs()
+		a.Jobs.Wait()
+		a.Pool.Close()
 		return fmt.Errorf("http server: %w", err)
 	case <-ctx.Done():
 	}
@@ -102,6 +115,8 @@ func (a *App) Run(ctx context.Context) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), a.Cfg.ShutdownTimeout)
 	defer cancel()
 	err := a.server.Shutdown(shutdownCtx)
+	stopJobs()
+	a.Jobs.Wait()
 	a.Pool.Close()
 	return err
 }
