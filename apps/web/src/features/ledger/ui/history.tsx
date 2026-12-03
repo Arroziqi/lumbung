@@ -40,6 +40,17 @@ export function HistoryPage({ householdId, timeZone }: { householdId: string; ti
       url.searchParams.delete('deleted');
       window.history.replaceState(null, '', url.pathname + url.search);
     }
+    // S-19 comes back with the imported count and date range (UX spec MVP 2 §3.3).
+    const imported = url.searchParams.get('imported');
+    const from = url.searchParams.get('from');
+    const to = url.searchParams.get('to');
+    if (imported && from && to) {
+      setToast(t('imported', { count: Number(imported) }));
+      setRange('custom');
+      setCustom({ from, to });
+      for (const k of ['imported', 'from', 'to']) url.searchParams.delete(k);
+      window.history.replaceState(null, '', url.pathname + url.search);
+    }
   }, [t]);
   const badRange = range === 'custom' && custom.from && custom.to && custom.from > custom.to;
   const query = useDeferredValue(q);
@@ -132,9 +143,15 @@ export function HistoryPage({ householdId, timeZone }: { householdId: string; ti
 
   return (
     <>
-      <div className="grid gap-1">
-        <h1 className="text-title text-text">{t('title')}</h1>
-        <p className="text-body-sm text-text-muted">{t('lead')}</p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="grid gap-1">
+          <h1 className="text-title text-text">{t('title')}</h1>
+          <p className="text-body-sm text-text-muted">{t('lead')}</p>
+        </div>
+        <Link href={`/h/${householdId}/transactions/import`}
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-sm border border-border-strong bg-surface px-4 text-body-sm font-semibold text-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
+          {t('import')}
+        </Link>
       </div>
       <section className="grid gap-3 rounded-md border border-border bg-surface p-4 shadow-1" aria-label={t('filtersLabel')}>
         <Input type="search" aria-label={t('search')} placeholder={t('searchPlaceholder')} value={q} onChange={(e) => setQ(e.target.value)} />
