@@ -68,6 +68,10 @@ func Violations(pkgs []Pkg) []string {
 				if !allowed {
 					bad(p, imp, "domain may import only the standard library and kernel")
 				}
+			case m == "capture" && (strings.HasPrefix(sub, "internal/adapters/xlsx") || strings.HasPrefix(sub, "internal/adapters/delimited")):
+				if !isStd(imp) && !strings.HasPrefix(imp, root+"modules/capture/internal/domain/sheet") {
+					bad(p, imp, "the import readers may use only the standard library and the sheet package (ADR-0028)")
+				}
 			case strings.HasPrefix(sub, "internal/app"):
 				if strings.Contains(imp, "/internal/adapters") || imp == "net/http" ||
 					strings.HasPrefix(imp, "github.com/jackc/pgx") || strings.HasPrefix(imp, "github.com/go-chi") {

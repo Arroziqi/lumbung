@@ -46,6 +46,8 @@ func TestRulesCatchViolations(t *testing.T) {
 		{r + "modules/ledger/internal/app", []string{"net/http"}},
 		{r + "modules/budgeting/internal/app", []string{r + "modules/ledger/internal/domain"}},
 		{r + "modules/ledger", []string{r + "bootstrap"}},
+		{r + "modules/capture/internal/adapters/xlsx", []string{"github.com/xuri/excelize/v2"}},
+		{r + "modules/capture/internal/adapters/delimited", []string{r + "kernel/money"}},
 	}
 	for _, c := range cases {
 		if v := Violations([]Pkg{c}); len(v) != 1 {
@@ -56,6 +58,7 @@ func TestRulesCatchViolations(t *testing.T) {
 		{r + "modules/budgeting/internal/app", []string{r + "modules/ledger", r + "kernel/money", r + "platform/database"}},
 		{r + "modules/ledger/internal/domain", []string{"errors", r + "kernel/quantity"}},
 		{"lumbung/services/api/cmd/api", []string{r + "bootstrap"}},
+		{r + "modules/capture/internal/adapters/xlsx", []string{"archive/zip", "encoding/xml", r + "modules/capture/internal/domain/sheet"}},
 	}
 	if v := Violations(ok); len(v) != 0 {
 		t.Errorf("false positives: %v", v)
