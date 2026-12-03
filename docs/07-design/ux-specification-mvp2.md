@@ -2,9 +2,9 @@
 id: UX-SPEC-MVP2
 title: UX Specification — MVP 2 additions
 status: Accepted
-version: 1.0.0
+version: 1.1.0
 owner: Product Designer
-last_updated: 2026-12-02
+last_updated: 2026-12-03
 related: [UX-SPEC, PRD-MVP2, SRS-MVP2, US-MVP2, DESIGN-SYSTEM]
 ---
 
@@ -42,6 +42,7 @@ Prototype: `design/prototype` (`node design/serve.mjs`), screens S-06 (text mode
 | S-16 Profil | New card **Telegram**: link, status, unlink, weekly recap on/off. |
 | S-19 Impor | New page `/h/{id}/transactions/import`, three steps. |
 | S-20 Bot | Not an app screen: the catalogue of bot messages, reviewed in the prototype as a chat preview. |
+| S-06, S-08, S-09, S-12 | Price change badge on items (FR-23, §3.5). |
 
 The bottom bar and header navigation are unchanged (five destinations).
 
@@ -81,7 +82,6 @@ The bottom bar and header navigation are unchanged (five destinations).
 
   | Issue | Shown as |
   | ----- | -------- |
-  | `ambiguous_amount` (bare number) | the price field marked, pills **Rp10** · **Rp10.000** |
   | `ambiguous_amount` (several amounts) | pills with each amount as the line total |
   | `missing_amount` | the price field empty and marked "Harga belum ada" |
   | `missing_name` | the name field empty and marked |
@@ -157,13 +157,15 @@ Telegram inline buttons.
 | --------- | ----------------- | ------- |
 | Recorded | "✅ Tercatat · 2 item · **Rp80.000**⏎ayam 0,5 kg Rp24.000⏎telur 2 kg × Rp28.000 = Rp56.000⏎Belanja Dapur · 2 Des 2026" | Batalkan |
 | Recorded with notes | as above plus "ℹ️ kategori terakhir dipakai — balas `kategori …` untuk mengubah" | Batalkan |
+| Recorded with price changes | as above plus "📈 Le Mineral naik Rp1.000 (Rp25.000 → Rp26.000)⏎📉 telur turun Rp2.000 (Rp28.000 → Rp26.000)" | Batalkan |
+| Read as thousands | as above plus "ℹ️ kangkung dibaca Rp10.000" | Batalkan |
 | Needs a fix | "Hampir selesai, ada yang perlu dicek:⏎• teh: Rp10 atau Rp10.000?⏎Balas dengan perbaikannya." | Rp10 · Rp10.000 · Buang |
 | Fixed, saved | edits the question message into the Recorded message | Batalkan |
 | Cancelled | edits the message: "↩️ Dibatalkan: teh Rp10.000" | — |
 | Corrected | "✏️ Diubah · teh Rp12.000 · total Rp27.000" | Batalkan |
 | Answer | "Minggu ini (30 Nov – 6 Des)⏎Target Rp583.333 · terpakai Rp65.000⏎**Sisa Rp518.333** · Sesuai rencana" | — |
 | Not understood | "Belum bisa jawab itu. Coba: `sisa minggu ini`, `hari ini habis berapa`, `teh 10k`." | — |
-| Weekly recap | "📊 Rekap 30 Nov – 6 Des⏎Terpakai Rp512.000 dari target Rp583.333 (sisa Rp71.333)⏎Terbanyak: Belanja Dapur Rp240.000, Makan & Minum Rp150.000, Transportasi Rp60.000⏎Target minggu ini: Rp470.000" | — |
+| Weekly recap | "📊 Rekap 30 Nov – 6 Des⏎Terpakai Rp512.000 dari target Rp583.333 (sisa Rp71.333)⏎Terbanyak: Belanja Dapur Rp240.000, Makan & Minum Rp150.000, Transportasi Rp60.000⏎Harga naik: Le Mineral +Rp1.000, Telur +Rp2.000⏎Target minggu ini: Rp470.000" | — |
 | Not linked | "Hubungkan dulu akun Telegram kamu: buka Lumbung → Profil → Hubungkan Telegram." | — |
 | Linked | "Terhubung ke **Keluarga Ani** sebagai Budi. Coba kirim `teh 10k`." | — |
 | Photo / file | "Aku baru bisa baca teks. Untuk struk, ubah foto jadi tabel (lihat Format tabel Lumbung di aplikasi) lalu kirim teksnya." | — |
@@ -172,6 +174,22 @@ Telegram inline buttons.
 
 Emoji are decorative and never the only carrier of meaning; each message starts with
 words that state the outcome.
+
+### 3.5 Price change badge (FR-23, BR-031)
+
+```
+Teh Pucuk            ↑1k   Rp7.000      ← S-08 row: badge next to the amount
+Belanja Pasar     ↓2k +1   Rp80.000     ← several changed items: largest first, "+N"
+```
+
+| Element | Rule |
+| ------- | ---- |
+| Form | Small badge (`badge` size, `t-caption`): arrow + compact amount (`↑1k`, `↓500`, `↑1,5k`, `↑1,2jt`). |
+| Tone | Rise: warning tone (`badge-warn`). Drop: positive tone (`badge-ok`). The arrow and the words in the tooltip carry the meaning, never color alone. |
+| Details | Tooltip on hover and keyboard focus (the badge is focusable, `aria-describedby`): "Naik Rp1.000 dari Rp25.000 (12 Nov)". Touch: tap shows the same text. |
+| Accessible name | "Harga naik Rp1.000" / "Harga turun Rp2.000". |
+| Where | S-06 draft (under the price field, with the note), S-08 rows, S-09 items, S-12 section "Harga berubah bulan ini" (three columns so it fits 390 px: Barang with "per unit", Harga "Rp25.000 → Rp26.000", Selisih with the badge), chat reply and weekly recap (text, §3.4). |
+| None | No badge when there is no previous purchase in the same unit, or no change. |
 
 ## 4. States
 
@@ -196,6 +214,7 @@ MVP 1 §5 applies. Additions:
 | ImportGroupCard | organism | One group of rows: header (date, store, category), item rows with issues, merge/split. |
 | Stepper | molecule | Three numbered steps with text labels; current step marked by text and weight, not color only. |
 | TelegramCard | organism | The S-16 card states of §3.2, including the QR code. |
+| PriceChangeBadge | atom | §3.5: arrow + compact amount in a `badge`, warning (rise) or positive (drop) tone, focusable with a tooltip. |
 
 The QR code is drawn in the browser from the deep link. The library is chosen in the
 frontend implementation (tech radar: Assess) and gets a tech-radar row then.
@@ -213,5 +232,6 @@ frontend implementation (tech radar: Assess) and gets a tech-radar row then.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.1.0 | 2026-12-03 | Price change badge (§3.5, FR-23); bot copy for price changes and numbers read as thousands; bare numbers no longer an issue (D2-13). |
 | 1.0.0 | 2026-12-02 | Accepted by the Product Owner. |
 | 0.1.0 | 2026-12-02 | First draft: S-06 text mode, S-16 Telegram card, S-19 Impor, S-20 bot catalogue, new components. |

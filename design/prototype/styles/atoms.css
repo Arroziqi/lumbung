@@ -119,3 +119,11 @@
 
 /* ── MVP 2 ── */
 .textarea-entry { min-height: 144px; font-size: var(--type-body-sm-size); }
+/* PriceChangeBadge (UX spec MVP 2 §3.5): tooltip on hover and keyboard focus */
+.price-badge { position: relative; cursor: default; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.price-badge:focus-visible { outline: var(--border-width-2) solid var(--color-focus-ring); outline-offset: 2px; }
+.price-badge[data-tip]:hover::after, .price-badge[data-tip]:focus-visible::after {
+  content: attr(data-tip); position: absolute; right: 0; bottom: calc(100% + var(--space-1)); z-index: 5; white-space: nowrap;
+  padding: var(--space-1) var(--space-2); border-radius: var(--radius-xs); background: var(--color-text); color: var(--color-text-inverse);
+  font-size: var(--type-caption-size); font-weight: var(--font-weight-medium); box-shadow: var(--shadow-2);
+}

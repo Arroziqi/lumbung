@@ -2,9 +2,9 @@
 id: US-MVP2
 title: User Stories and Acceptance Criteria — MVP 2
 status: Accepted
-version: 1.0.0
+version: 1.1.0
 owner: Product Owner
-last_updated: 2026-12-02
+last_updated: 2026-12-03
 related: [PRD-MVP2, SRS-MVP2, US-MVP1]
 ---
 
@@ -27,6 +27,7 @@ shown in short form; the exact wording comes from the message catalogue (SRS-CHT
 | E8 Recording by chat | capture, telegram adapter, ledger | US-028 … US-031 |
 | E9 Import | capture, ledger | US-032 … US-034 |
 | E10 Assistant | capture, reporting | US-035, US-036 |
+| E11 Price changes | ledger, capture, reporting | US-037 |
 
 ---
 
@@ -69,14 +70,14 @@ Satisfies: SRS-CHN-007..009, 011, SRS-CHT-008, 011, 014 · Priority: Must
 
 ### US-026 — Type or paste instead of filling the form
 **As a** member **I want** to type my expenses as text **so that** I can record several items without filling fields one by one.
-Satisfies: SRS-PRS-001..010, SRS-WEB-001..003, SRS-DRF-001..004, BR-014..BR-019, BR-021 · Priority: Must
+Satisfies: SRS-PRS-001..010, SRS-WEB-001..003, SRS-DRF-001..004, BR-014..BR-019, BR-021, BR-029, BR-030 · Priority: Must
 
 | AC | Given | When | Then |
 | -- | ----- | ---- | ---- |
 | AC-026-1 | the entry sheet open | I switch to **Tulis atau tempel** | a text area replaces the form; switching back keeps the form as it was |
 | AC-026-2 | — | I type `ayam setengah kilo 24k`⏎`telur 2kg @28k` and press **Baca** | the item list shows ayam 0,5 kg Rp24.000 and telur 2 kg × Rp28.000 = Rp56.000, total Rp80.000, date today |
 | AC-026-3 | AC-026-2 draft | I press **Simpan** | one transaction with 2 items, total 80000, `source = web`; the toast offers Batalkan as in MVP 1 |
-| AC-026-4 | — | I type `teh 10` | teh is marked "Rp10 atau Rp10.000?" and **Simpan** is disabled until I pick one (OQ-20 pending) |
+| AC-026-4 | — | I type `kangkung 10` | kangkung reads Rp10.000 with the note "dibaca Rp10.000"; I can change it (D2-13) |
 | AC-026-5 | — | I type `martabak 35k besok` | the date is marked "Tanggal tidak boleh di masa depan" and **Simpan** is disabled |
 | AC-026-6 | — | I type `beras 5 kg 72.500` | the category is Belanja Dapur, taken from history, and I can change it |
 | AC-026-7 | a draft with a mistake | I edit a price in the item list | the preview total updates; after **Simpan** the server total is the BR-002 total of what I saved |
@@ -236,9 +237,32 @@ Satisfies: SRS-RCP-001..005, BR-027 · Priority: Must
 
 ---
 
+## E11 — Price changes
+
+### US-037 — See when a price went up or down
+**As a** member **I want** to see at a glance which items got more expensive or cheaper than last time **so that** I notice price rises without comparing receipts by hand.
+Satisfies: SRS-PRC-001..005, SRS-TRX-018, 019, BR-031 · Priority: Must
+
+Given: Le Mineral bought on 12 Nov 2026 at Rp25.000 (1 pcs), Telur 1 kg at Rp28.000 on
+20 Nov 2026, Minyak 2 l at Rp41.500 on 5 Nov 2026.
+
+| AC | Given | When | Then |
+| -- | ----- | ---- | ---- |
+| AC-037-1 | — | I record `Le Mineral 26k` on the web | the draft and the saved item show a badge `↑1k`; hovering or focusing it shows "Naik Rp1.000 dari Rp25.000 (12 Nov)" |
+| AC-037-2 | — | I send `telur 1kg 26k` to the bot | the reply lists "telur turun Rp2.000 (Rp28.000 → Rp26.000)" |
+| AC-037-3 | Minyak bought before as 2 l | I record `minyak 1 btl 20k` | no badge (different unit) |
+| AC-037-4 | a new item never bought before | I record it | no badge |
+| AC-037-5 | a transaction with Le Mineral `↑1k` and Telur `↓2k` | I open Transaksi | the row shows `↓2k +1` (largest change first, plus one more); the detail shows a badge on each item |
+| AC-037-6 | December has Le Mineral at Rp26.000 and Telur at Rp26.000 | I open the December report | "Harga berubah bulan ini" lists Le Mineral Rp25.000 → Rp26.000 (+Rp1.000) first, then Telur Rp28.000 → Rp26.000 (−Rp2.000) |
+| AC-037-7 | prices rose in the ended week | the weekly recap is sent | it includes "Harga naik: Le Mineral +Rp1.000" |
+| AC-037-8 | an item shows `↑1k` | I record it | it is saved exactly the same as without the badge (never blocked) |
+
+---
+
 ## Change log
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.1.0 | 2026-12-03 | E11 price changes (US-037, FR-23); AC-026-4 follows D2-13 (numbers without `k` read as thousands). |
 | 1.0.0 | 2026-12-02 | Accepted by the Product Owner. |
 | 0.1.0 | 2026-12-02 | First draft from SRS MVP 2 0.1.0: epics E6..E10, stories US-024..US-036. |

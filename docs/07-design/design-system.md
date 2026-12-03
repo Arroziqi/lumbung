@@ -2,9 +2,9 @@
 id: DESIGN-SYSTEM
 title: Lumbung Design System
 status: Accepted
-version: 1.3.0
+version: 1.4.0
 owner: Product Designer
-last_updated: 2026-12-02
+last_updated: 2026-12-03
 related: [UX-SPEC, ADR-0014]
 ---
 
@@ -181,6 +181,7 @@ CSS file per layer: `base.css` → `atoms.css` → `molecules.css` → `organism
 | Progress | `.progress` | `.warn` | `progress-height`, `chart-actual` |
 | Skeleton | `.skel` | `-line`, `-block` | `surface-muted`, `border` |
 | Logo | `.logo-mark` | 32 / 36 / 40 / 48 | `design/brand/` |
+| Price change badge (MVP 2) | `.badge.price-badge` + `badge-warn` (rise) / `badge-ok` (drop) | Arrow + compact amount; focusable; tooltip from `data-tip` on hover and focus-visible (UX spec MVP 2 §3.5) | `badge-*`, `text`/`text-inverse` tooltip |
 
 ### 5.2 Molecules
 
@@ -257,6 +258,7 @@ CSS file per layer: `base.css` → `atoms.css` → `molecules.css` → `organism
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.4.0 | 2026-12-03 | Price change badge atom (FR-23). |
 | 1.3.0 | 2026-12-02 | MVP 2 draft components: mode switch, issue note, stepper, code, Telegram card, import group card, chat preview; core token `font.family.mono` (tokens 2.2.0). |
 | 1.2.1 | 2026-12-02 | App shell breakpoint moved from 768 to 1024 px: tablets get the bottom nav and floating "+ Catat". |
 | 1.2.0 | 2026-12-01 | MVP 1.1 (M6): Select molecule replaces the native select; Icon atom in the web app; bottom nav + floating "+ Catat" below 768 px; settings list with a separate danger logout; avatar as the photo control on S-16. |

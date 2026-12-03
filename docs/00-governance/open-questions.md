@@ -2,9 +2,9 @@
 id: GOV-OPEN-QUESTIONS
 title: Open Questions
 status: Accepted
-version: 1.8.0
+version: 1.9.0
 owner: Product Owner
-last_updated: 2026-12-02
+last_updated: 2026-12-03
 ---
 
 # Open Questions
@@ -36,7 +36,7 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-17 | Household used by chat for a user with several | Resolved 2026-12-02 | (a) the household the web opens first |
 | OQ-18 | Weekly recap while the API is not running | Resolved 2026-12-02 | (a) Monday 07:00; if missed, once at the next start in that week |
 | OQ-19 | Save chat entries without confirmation | Resolved 2026-12-02 | (a) save at once when nothing is uncertain, with Batalkan; ask otherwise |
-| OQ-20 | Bare numbers below 1 000 in entry text (`teh 10`) | Open | — (MVP 2, blocks parser build) |
+| OQ-20 | Bare numbers below 1 000 in entry text (`teh 10`) | Resolved 2026-12-03 | (b) read as thousands with a note; decided from the corpus (11 of 26 cases drop the `k`) |
 | OQ-21 | Where the real-message corpus is kept | Resolved 2026-12-02 | (b) a cleaned copy in the private repository: store, place and personal names replaced; item names, quantities and prices kept |
 
 ---
@@ -308,6 +308,9 @@ resolved before the named phase. Resolved questions stay here as a record.
 - Recommendation: (b) if the real-message corpus shows the household drops `k` often,
   else (a). Decide once the corpus is collected (first step of MVP 2 delivery); until
   then the SRS keeps (a).
+- **Resolution (2026-12-03, Product Owner): (b).** In the first corpus (M7.0) every
+  number below 1 000 written without `k` meant thousands (11 of 26 cases, e.g. `Kangkung
+  10`, `Toge 4`, `Bensin 200`). SRS MVP 2 BR-014, PV-013, PRD MVP 2 D2-13.
 
 ### OQ-21 — Where the real-message corpus is kept
 - Raised: 2026-12-02 (delivery plan MVP 2, M7.0) · Blocking: M7.0 · Affects: parser

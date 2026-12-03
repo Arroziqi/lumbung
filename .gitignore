@@ -34,3 +34,7 @@ tmp/
 
 # Next.js generated
 next-env.d.ts
+
+# Raw household notes and receipts for the entry corpus (OQ-21): never committed.
+# Only the cleaned copy contracts/fixtures/entry-corpus.jsonl is tracked.
+training/

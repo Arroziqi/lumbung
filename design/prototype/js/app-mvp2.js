@@ -22,10 +22,12 @@
   }
   /** Draft → S-06 item blocks; issue item indexes stay aligned (one block per draft item). */
   function draftToSheet(sh, d) {
-    sh.items = d.items.length ? d.items.map((it) => ({
-      name: it.name, qty: P.formatQty(it.qtyMilli), unit: it.unit, basis: it.basis,
-      price: it.price == null ? '' : String(it.price), open: it.qtyMilli !== 1000 || it.basis === 'unit' || it.unit !== 'pcs', notes: it.notes,
-    })) : [{ name: '', price: '', qty: '1', unit: 'pcs', basis: 'total', open: false }];
+    sh.items = d.items.length ? d.items.map((it) => {
+      const pc = it.unitPrice != null ? P.priceChange(it, d.date, new Date().toISOString()) : null;
+      return { name: it.name, qty: P.formatQty(it.qtyMilli), unit: it.unit, basis: it.basis,
+        price: it.price == null ? '' : String(it.price), open: it.qtyMilli !== 1000 || it.basis === 'unit' || it.unit !== 'pcs',
+        notes: it.notes.concat(pc ? [P.mvp2.changeText(pc)] : []), priceChange: pc };
+    }) : [{ name: '', price: '', qty: '1', unit: 'pcs', basis: 'total', open: false }];
     sh.date = d.date; if (d.categoryId) sh.category = d.categoryId;
     sh.categoryNote = d.categoryNote; sh.description = d.description || ''; sh.showMore = !!d.description;
     sh.issues = d.issues.slice(); sh.warnings = d.warnings.slice();
@@ -156,6 +158,7 @@
     let html = recorded(t, 'Tercatat');
     if (d.categoryNote === 'kategori terakhir dipakai') html += '<br><span class="xs">Kategori terakhir dipakai — balas <code>kategori …</code> untuk mengubah.</span>';
     d.items.forEach((it) => it.notes.forEach((n) => (html += `<br><span class="xs">${esc(it.name)}: ${esc(n)}</span>`)));
+    P.txChanges(t).forEach((c) => (html += `<br><span class="xs">${c.amount > 0 ? '📈' : '📉'} ${esc(c.name)} ${c.amount > 0 ? 'naik' : 'turun'} ${rp(Math.abs(c.amount))} (${rp(c.prev)} → ${rp(c.prev + c.amount)})</span>`));
     said(html, [{ id: 'cancel', label: 'Batalkan' }], { tx: t.id });
   }
   function botButton(k, b) {

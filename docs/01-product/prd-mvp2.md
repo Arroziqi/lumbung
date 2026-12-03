@@ -2,9 +2,9 @@
 id: PRD-MVP2
 title: Product Requirements — MVP 2 Flexible Entry and Conversational Assistant
 status: Accepted
-version: 1.0.0
+version: 1.1.0
 owner: Product Owner
-last_updated: 2026-12-02
+last_updated: 2026-12-03
 related: [PRODUCT-VISION, PRD-MVP1, SRS-MVP1, GOV-OPEN-QUESTIONS]
 ---
 
@@ -67,6 +67,9 @@ as MVP 1. Nothing about budgets or reports changes.
 | D2-10 | Household in chat | The household the web opens first (OQ-17, consistent with OQ-11). |
 | D2-11 | Weekly recap timing | Monday 07:00 household time; if missed, sent once at the next start within that week (OQ-18). |
 | D2-12 | Chat confirmation | Saved at once when nothing is uncertain, reply with **Batalkan**; uncertain drafts are confirmed first (OQ-19). |
+| D2-13 | Numbers without `k` | A plain number below 1 000 is read as thousands (`kangkung 10` = Rp10.000), with a visible note (OQ-20, decided from the corpus 2026-12-03). |
+| D2-14 | Pasted WhatsApp export | The `[date, time] name:` prefix is removed and gives the date; each message is one transaction (Product Owner, 2026-12-03). |
+| D2-15 | Price changes | Each item bought before is compared with its last purchase (same name and unit); rises and drops are shown as a compact badge (↑2k / ↓1k) with details on hover, in chat replies, drafts, the transaction list and detail, the monthly report and the weekly recap (FR-23). |
 
 ### 1.4 Principles
 
@@ -109,11 +112,13 @@ account acts as the household member it is linked to, with that member's role:
 9. Weekly recap message by chat.
 10. Learning from the household's own history: category and unit guessed from past items
     (extends MVP 1 entry suggestions, SRS-TRX-014).
+11. Price change badges: an item's price compared with its last purchase (FR-23).
 
 ### 3.2 Out of scope (MVP 2)
 
 WhatsApp (§3.3), in-app OCR or photo reading, voice notes, AI/LLM parsing, income,
-recurring expenses, Google Sheets live sync, export, budget changes by chat, household
+recurring expenses, Google Sheets live sync, export, budget changes by chat, monthly
+shopping plans with per-item allocations and purchase counts (MVP 4, vision §5), household
 management by chat, choosing another household in chat (D2-10), paid services.
 
 ### 3.3 Later in MVP 2.x
@@ -219,6 +224,19 @@ actual vs target, status, top categories, and this week's target. A member can t
 off with `/rekap mati` or in Profil. If 07:00 passes while the API is not running, the
 recap is sent once at the next start within the same week, and skipped after that (D2-11).
 
+### FR-23 Price changes
+- When an item is recorded, its unit price is compared with the **last purchase** of the
+  same item in the household: same name (ignoring case) and same unit, on an earlier date
+  (or earlier the same day).
+- A rise or a drop is shown as a **badge**: an arrow and a compact amount (`↑2k`,
+  `↓500`), warning tone for rises and positive tone for drops, never color alone. Hover
+  or focus shows the details: "Naik Rp2.000 dari Rp26.000 (12 Nov)".
+- Shown in: the draft (web) and the chat reply right after recording; the transaction
+  list (S-08) and detail (S-09); the monthly report ("Harga berubah bulan ini": item,
+  old → new, difference); the weekly recap (the biggest rises).
+- Items without an earlier purchase, or bought in a different unit, have no badge.
+- The comparison is informational only (P3): it never blocks or changes a transaction.
+
 ### FR-22 Learning from history
 The parser uses the household's own past items to guess category, unit and typical
 price-basis for known item names (same data as SRS-TRX-014 suggestions). It never sends
@@ -239,8 +257,11 @@ The rule-based parser MUST handle at least:
 | Several items | one per line; `teh 10k, gula 15k`; `teh 10k; gula 15k` |
 | Date | `kemarin`, `tadi`, `senin`, `tgl 30`, `30/11`, `2026-11-30`; default today (household timezone); never in the future (D-11) |
 | Category | `#makan` or `kategori makan` (unique prefix of an active category); otherwise from history (FR-22), else the household's last used category |
-| Notes | text after `--` or in brackets becomes the description |
-| Receipt header and footer | store name, `TOTAL`, `TUNAI`, `KEMBALI`, `PPN` lines are recognized and not taken as items |
+| Notes | text after `--`, in brackets at the end, or after an unclosed `(` becomes the description |
+| Notes-app habits | checklist marks (`- [x]`, `- [ ]`, bullets) and emoji are ignored; `(4)` / `(3buah)` after a name is a quantity; `telur 6 10k` = 6 for Rp10.000; the verb `beli` is not part of the name; `79k dibayar` is the amount paid (stated total) |
+| WhatsApp export | `[29/11/26, 21.14.15] Nama:` prefix removed; its date used; one message = one transaction (D2-14) |
+| Receipt header and footer | store name, `TOTAL`, `TUNAI`, `KEMBALI`, `PPN` lines are recognized and not taken as items; `Total Belanja` beats `Total Item`; date-time stamps give the date |
+| Receipt lines | a quantity line `x3 2.900` before an item; sizes such as `85gr`, `2L`, `200ML` stay in the product name; amounts in brackets `(1,300)` are negative; a line with quantity `-1` cancels the same line above |
 
 Anything not understood is reported as an uncertain field, never guessed silently.
 
@@ -317,6 +338,7 @@ OQ-15..OQ-19 were raised by version 0.1.0 and resolved by the Product Owner on
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.1.0 | 2026-12-03 | From the real-message corpus (M7.0): D2-13 numbers without `k` (OQ-20), D2-14 WhatsApp export, D2-15 + FR-23 price change badges; notes-app and receipt coverage in §4.2; monthly shopping plans moved to MVP 4. |
 | 1.0.0 | 2026-12-02 | Accepted by the Product Owner. |
 | 0.2.1 | 2026-12-02 | §4.2/§4.3 link to SRS MVP 2; category hint wording aligned with BR-019. |
 | 0.2.0 | 2026-12-02 | OQ-15..OQ-19 resolved (recommendations accepted): D2-08..D2-12 added; FR-12, FR-15, FR-16, FR-19, FR-21 and §3 updated. |

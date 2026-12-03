@@ -165,5 +165,53 @@
     return P.shell('settings', 'Bot Telegram', body, { back: '#/settings/profile' });
   };
 
-  P.mvp2 = { issuesFor, sheetIssues, draftBanner, textPanel, modeSwitch, telegramCard, PROMPT, COL_LABEL };
+  // ── Price change (BR-031) ──────────────────────────────────────────
+  const key = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  /** Previous purchase of the same item name + unit before (date, createdAt). */
+  function previousPurchase(name, unit, date, createdAt) {
+    let best = null;
+    P.txs().forEach((t) => {
+      if (t.date > date || (t.date === date && !(createdAt && t.createdAt < createdAt))) return;
+      t.items.forEach((x) => {
+        if (key(x.name) !== key(name) || key(x.unit) !== key(unit)) return;
+        if (!best || t.date > best.date || (t.date === best.date && t.createdAt > best.createdAt)) best = { date: t.date, createdAt: t.createdAt, unitPrice: x.unitPrice };
+      });
+    });
+    return best;
+  }
+  function priceChange(item, date, createdAt) {
+    const prev = previousPurchase(item.name, item.unit, date, createdAt);
+    if (!prev || item.unitPrice == null || item.unitPrice === prev.unitPrice) return null;
+    return { amount: item.unitPrice - prev.unitPrice, prev: prev.unitPrice, prevDate: prev.date, name: item.name };
+  }
+  /** Compact amount: 500, 2k, 1,5k, 1,2jt (integer math, display only). */
+  function compact(n) {
+    if (n < 1000) return String(n);
+    if (n < 1000000) { const t = Math.round(n / 100); return Math.floor(t / 10) + (t % 10 ? ',' + (t % 10) : '') + 'k'; }
+    const t = Math.round(n / 100000); return Math.floor(t / 10) + (t % 10 ? ',' + (t % 10) : '') + 'jt';
+  }
+  const changeText = (c) => `${c.amount > 0 ? 'Naik' : 'Turun'} ${rp(Math.abs(c.amount))} dari ${rp(c.prev)} (${P.fmtDate(c.prevDate).replace(/ \d{4}$/, '')})`;
+  /** PriceChangeBadge atom (UX spec MVP 2 §3.5). extra = number of other changed items. */
+  function priceBadge(c, extra, tip) {
+    if (!c) return '';
+    const up = c.amount > 0;
+    return `<span class="badge ${up ? 'badge-warn' : 'badge-ok'} price-badge" tabindex="0" data-tip="${esc(tip || changeText(c))}" aria-label="Harga ${up ? 'naik' : 'turun'} ${rp(Math.abs(c.amount))}: ${esc(tip || changeText(c))}">${up ? '↑' : '↓'}${compact(Math.abs(c.amount))}${extra ? ` <span class="muted">+${extra}</span>` : ''}</span>`;
+  }
+  function txChanges(t) { return t.items.map((it) => priceChange(it, t.date, t.createdAt)).filter(Boolean).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)); }
+  function txBadge(t) { const cs = txChanges(t); return cs.length ? priceBadge(cs[0], cs.length - 1, cs.map((c) => c.name + ': ' + changeText(c)).join(' · ')) : ''; }
+  /** Month view (BR-031 rule 5): last price in month vs last price before it. */
+  function monthChanges(period) {
+    const first = P.periodFirst(period), last = P.periodLast(period), by = {};
+    [...P.txs()].filter((t) => t.date >= first && t.date <= last).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
+      .forEach((t) => t.items.forEach((x) => { const k = key(x.name) + '|' + key(x.unit); by[k] = Object.assign(by[k] || { first: x.unitPrice, firstDate: t.date }, { name: x.name, unit: x.unit, unitPrice: x.unitPrice }); }));
+    return Object.values(by).map((x) => {
+      const before = previousPurchase(x.name, x.unit, P.addDays(first, -1), null);
+      const ref = before ? { price: before.unitPrice, date: before.date } : { price: x.first, date: x.firstDate };
+      return ref.price !== x.unitPrice ? { name: x.name, unit: x.unit, prev: ref.price, now: x.unitPrice, amount: x.unitPrice - ref.price, prevDate: ref.date } : null;
+    })
+      .filter(Boolean).sort((a, b) => (b.amount > 0) - (a.amount > 0) || Math.abs(b.amount) - Math.abs(a.amount));
+  }
+  P.priceChange = priceChange; P.txChanges = txChanges;
+
+  P.mvp2 = { priceBadge, txBadge, monthChanges, compact, changeText, issuesFor, sheetIssues, draftBanner, textPanel, modeSwitch, telegramCard, PROMPT, COL_LABEL };
 })(window);
