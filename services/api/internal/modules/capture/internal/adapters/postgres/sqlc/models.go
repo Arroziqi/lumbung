@@ -35,3 +35,27 @@ type CaptureImportRecord struct {
 	DateTo           pgtype.Date
 	ConfirmedAt      pgtype.Timestamptz
 }
+
+type CaptureOutbox struct {
+	ID            uuid.UUID
+	UpdateID      pgtype.Int8
+	Method        string
+	ChatID        int64
+	Payload       []byte
+	CreatedAt     pgtype.Timestamptz
+	Attempts      int32
+	NextAttemptAt pgtype.Timestamptz
+	SentAt        pgtype.Timestamptz
+	FailedAt      pgtype.Timestamptz
+	LastError     pgtype.Text
+}
+
+type CaptureTelegramUpdate struct {
+	UpdateID   int64
+	ChatID     int64
+	MessageID  pgtype.Int8
+	FromID     pgtype.Int8
+	ReceivedAt pgtype.Timestamptz
+	Text       pgtype.Text
+	Outcome    string
+}

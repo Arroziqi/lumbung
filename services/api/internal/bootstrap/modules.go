@@ -1,6 +1,9 @@
 package bootstrap
 
 import (
+	"context"
+	"strings"
+
 	"github.com/go-chi/chi/v5"
 
 	"lumbung/services/api/internal/modules/budgeting"
@@ -24,6 +27,21 @@ type module interface {
 // jobModule is a module with periodic jobs (ADR-0027); the runner registers them.
 type jobModule interface {
 	Jobs() []jobs.Job
+}
+
+// backgroundModule is a module with a long-running worker (the Telegram poller,
+// ADR-0026); wait returns once it stopped after ctx is cancelled.
+type backgroundModule interface {
+	Background(ctx context.Context) (wait func())
+}
+
+// selfURL is this API's own origin for in-process test fakes ("127.0.0.1:8082" or
+// ":8080" → http://127.0.0.1:port).
+func selfURL(addr string) string {
+	if strings.HasPrefix(addr, ":") {
+		addr = "127.0.0.1" + addr
+	}
+	return "http://" + addr
 }
 
 // registerJobs adds every module's jobs to the runner, in module order.
@@ -81,7 +99,10 @@ func (a *App) buildModules() error {
 	})
 	// capture (MVP 2, ADR-0025) reads the ledger history snapshot and records imports
 	// through the ledger TransactionWriter.
-	capt := capture.New(capture.Deps{UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Members: house.Resolver(), History: led.History(), Writer: led.Writer()})
+	capt := capture.New(capture.Deps{
+		UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Members: house.Resolver(), History: led.History(), Writer: led.Writer(),
+		Log: a.Log, Chat: capture.ChatConfig{Token: a.Cfg.TelegramBotToken, APIBase: a.Cfg.TelegramAPIBase, Fake: a.Cfg.TelegramFake, SelfURL: selfURL(a.Cfg.HTTPAddr)},
+	})
 	a.modules = []module{ident, house, led, budget, report, notif, capt}
 	for _, m := range a.modules {
 		m.Subscribe(a.Bus)

@@ -63,6 +63,8 @@ export default defineConfig({
         COOKIE_SECURE: 'true',
         TRUSTED_PROXY_HOPS: '1', // per-test client IP, ADR-0020 §6 (E2E only)
         TEST_CLOCK, // the E2E date, ADR-0022 (APP_ENV=test only)
+        TELEGRAM_FAKE: 'true', // fake Bot API inside the API, ADR-0029 (APP_ENV=test only)
+        TELEGRAM_BOT_TOKEN: '',
       },
     },
     {

@@ -104,3 +104,25 @@ func AfterCommit(ctx context.Context, fn func(context.Context)) {
 	}
 	fn(ctx)
 }
+
+// TrySessionLock takes a PostgreSQL session advisory lock named name on a connection
+// held until release is called (ADR-0026: one Telegram poller per database). ok is
+// false when another session holds it; release is then a no-op.
+func (u *UnitOfWork) TrySessionLock(ctx context.Context, name string) (release func(), ok bool, err error) {
+	conn, err := u.pool.Acquire(ctx)
+	if err != nil {
+		return func() {}, false, fmt.Errorf("acquire: %w", err)
+	}
+	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtextextended($1, 0))`, name).Scan(&ok); err != nil {
+		conn.Release()
+		return func() {}, false, fmt.Errorf("advisory lock: %w", err)
+	}
+	if !ok {
+		conn.Release()
+		return func() {}, false, nil
+	}
+	return func() {
+		_, _ = conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock(hashtextextended($1, 0))`, name)
+		conn.Release()
+	}, true, nil
+}

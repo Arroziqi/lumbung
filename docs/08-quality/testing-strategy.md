@@ -2,7 +2,7 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.10.0
+version: 1.11.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
@@ -122,6 +122,11 @@ no duplicate rollovers); the lock itself is guarded by the changes test.
 | E2E-10 | MVP 2 text entry: `Le Mineral 26k` (price badge ↑1k), `kangkung 10` (read as Rp10.000), `kopi 18k #b` (issue) → Simpan blocked → fix → saved; the S-08 row shows the badge (US-026, US-037) |
 | E2E-11 | MVP 2 pasted receipt: discount folded into ROTI, TOTAL mismatch warning, Lumbung table help; new household picks a category (US-027) |
 | E2E-12 | MVP 2 import: CSV → proposed columns → fix a price, skip a row, join two transactions → Simpan semua → Transaksi filtered to the imported dates → same file again shows the duplicate warning; a WhatsApp export from S-06 opens in Impor (one transaction per message, category picked); a pasted spreadsheet range (US-032..US-034, BR-030) |
+
+Telegram (M9.2, ADR-0029): no test calls Telegram. Go tests start the fake Bot API
+(`capture/internal/adapters/telegram/fakebot`) with `httptest`; the E2E API runs with
+`TELEGRAM_FAKE=true`, so specs send the bot messages and read its replies through
+`/api/v1/_test/telegram` (`POST /updates`, `GET /sent`).
 
 Viewports: 390×844 and 1440×900. Clock control: API started with a fixed-clock flag
 in test mode only (`APP_ENV=test`): Playwright passes `TEST_CLOCK` (default

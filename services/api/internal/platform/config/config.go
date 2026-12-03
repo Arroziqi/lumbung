@@ -42,7 +42,18 @@ type Config struct {
 	// TestClock, when not zero, is the instant the app clock starts at; it then advances
 	// in real time. Allowed only with APP_ENV=test (E2E date control, ADR-0022).
 	TestClock time.Time
+	// TelegramBotToken enables the Telegram bot (ADR-0026); empty = chat disabled
+	// (SRS-CHN-011). Never logged.
+	TelegramBotToken string
+	// TelegramAPIBase is the Bot API origin (tests point it at a fake).
+	TelegramAPIBase string
+	// TelegramFake serves a fake Bot API inside the API and points the bot at it
+	// (APP_ENV=test only; E2E, ADR-0020).
+	TelegramFake bool
 }
+
+// ChatEnabled reports whether the Telegram bot runs.
+func (c Config) ChatEnabled() bool { return c.TelegramBotToken != "" || c.TelegramFake }
 
 // Load reads configuration from the environment.
 func Load() (Config, error) { return load(os.Getenv) }
@@ -59,6 +70,9 @@ func load(get func(string) string) (Config, error) {
 		JWTKeyPrevious: strings.TrimSpace(get("JWT_SIGNING_KEY_PREVIOUS")),
 		SMTPURL:        strings.TrimSpace(get("SMTP_URL")),
 		MailFrom:       strings.TrimSpace(get("MAIL_FROM")),
+
+		TelegramBotToken: strings.TrimSpace(get("TELEGRAM_BOT_TOKEN")),
+		TelegramAPIBase:  strings.TrimRight(or(get("TELEGRAM_API_BASE"), "https://api.telegram.org"), "/"),
 	}
 	switch c.Env {
 	case EnvDev, EnvTest, EnvProd:
@@ -95,6 +109,14 @@ func load(get func(string) string) (Config, error) {
 		} else if c.TestClock, err = parseInstant(v); err != nil {
 			errs = append(errs, err)
 		}
+	}
+	if c.TelegramFake, err = strconv.ParseBool(or(get("TELEGRAM_FAKE"), "false")); err != nil {
+		errs = append(errs, errors.New("TELEGRAM_FAKE must be true or false"))
+	} else if c.TelegramFake && c.Env != EnvTest {
+		errs = append(errs, fmt.Errorf("TELEGRAM_FAKE is allowed only with APP_ENV=test, got APP_ENV=%q", c.Env))
+	}
+	if !strings.HasPrefix(c.TelegramAPIBase, "https://") && !strings.HasPrefix(c.TelegramAPIBase, "http://") {
+		errs = append(errs, errors.New("TELEGRAM_API_BASE must be an http(s) URL"))
 	}
 	if c.Env == EnvProd {
 		if c.JWTKeyCurrent == "" {

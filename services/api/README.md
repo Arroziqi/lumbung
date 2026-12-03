@@ -41,6 +41,15 @@ in real time, for every module. The E2E run sets it so all journeys share one da
 (ADR-0022). Any other `APP_ENV` with `TEST_CLOCK` set fails at startup. Configuration
 reference: cross-cutting concerns §7.
 
+## Telegram bot (MVP 2)
+
+With `TELEGRAM_BOT_TOKEN` set, the API long-polls Telegram (one poller per database,
+ADR-0026) and delivers replies from `capture.outbox`, retried every 5 s by the job
+`capture.reply-retry` (ADR-0027). Without a token chat is disabled. `TELEGRAM_FAKE=true`
+(`APP_ENV=test` only) serves a fake Bot API at `/api/v1/_test/telegram` and points the
+bot at it (ADR-0029): `POST /updates` sends the bot a message (`{"from_id": 501, "text":
+"teh 10k"}`), `GET /sent?chat_id=501` lists its replies.
+
 ## Layout
 
 ```

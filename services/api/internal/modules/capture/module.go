@@ -7,6 +7,9 @@ import (
 	"context"
 	"embed"
 	"io/fs"
+	"log/slog"
+	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -16,6 +19,8 @@ import (
 	"lumbung/services/api/internal/modules/capture/internal/adapters/delimited"
 	"lumbung/services/api/internal/modules/capture/internal/adapters/http"
 	"lumbung/services/api/internal/modules/capture/internal/adapters/postgres"
+	"lumbung/services/api/internal/modules/capture/internal/adapters/telegram"
+	"lumbung/services/api/internal/modules/capture/internal/adapters/telegram/fakebot"
 	"lumbung/services/api/internal/modules/capture/internal/adapters/xlsx"
 	"lumbung/services/api/internal/modules/capture/internal/app"
 	"lumbung/services/api/internal/modules/capture/internal/domain/parser"
@@ -26,6 +31,7 @@ import (
 	"lumbung/services/api/internal/platform/clock"
 	"lumbung/services/api/internal/platform/database"
 	"lumbung/services/api/internal/platform/events"
+	"lumbung/services/api/internal/platform/jobs"
 )
 
 //go:embed migrations/*.sql
@@ -40,16 +46,40 @@ type Deps struct {
 	Members household.Resolver
 	History ledger.HistoryReader
 	Writer  ledger.TransactionWriter
+	Chat    ChatConfig
+	Log     *slog.Logger
 }
 
+// ChatConfig configures the Telegram channel (ADR-0026).
+type ChatConfig struct {
+	Token   string // TELEGRAM_BOT_TOKEN; empty and not Fake = chat disabled (SRS-CHN-011)
+	APIBase string // TELEGRAM_API_BASE
+	// Fake serves a fake Bot API at /api/v1/_test/telegram and points the bot at it
+	// (APP_ENV=test only, enforced by config). SelfURL is this API's own origin.
+	Fake    bool
+	SelfURL string
+}
+
+// FakePath is where the fake Bot API is served under /api/v1 (APP_ENV=test only).
+const FakePath = "/_test/telegram"
+
 // Module wires the module's use cases and adapters.
-type Module struct{ http *http.Handlers }
+type Module struct {
+	http    *http.Handlers
+	poller  *telegram.Poller
+	deliver app.DeliverReplies
+	fake    *fakebot.Server
+}
 
 // New constructs the module.
 func New(d Deps) *Module {
+	m := &Module{}
+	if d.Log == nil {
+		d.Log = slog.Default()
+	}
 	hist := histories{d.History}
 	imports, records := postgres.NewImports(d.UoW), postgres.NewRecords(d.UoW)
-	return &Module{http: &http.Handlers{
+	m.http = &http.Handlers{
 		Parse:         app.ParseEntry{History: hist, Clock: d.Clock},
 		StartImport:   app.StartImport{Repo: imports, Records: records, Readers: readers{}, UoW: d.UoW, Clock: d.Clock, NewID: ids.New},
 		GetImport:     app.GetImport{Repo: imports, Records: records, Readers: readers{}, Clock: d.Clock},
@@ -59,11 +89,67 @@ func New(d Deps) *Module {
 			UoW: d.UoW, Clock: d.Clock, NewID: ids.New,
 		},
 		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
-	}}
+	}
+	m.chat(d)
+	return m
+}
+
+// chat builds the Telegram channel when it is configured (ADR-0026 rule 6).
+func (m *Module) chat(d Deps) {
+	c := d.Chat
+	if c.Fake {
+		m.fake = fakebot.New(d.Clock.Now)
+		c.Token, c.APIBase = "fake", strings.TrimRight(c.SelfURL, "/")+"/api/v1"+FakePath
+	}
+	if c.Token == "" {
+		d.Log.Warn("TELEGRAM_BOT_TOKEN not set: chat disabled")
+		return
+	}
+	repo := postgres.NewChat(d.UoW)
+	bot := telegram.NewClient(c.APIBase, c.Token)
+	m.deliver = app.DeliverReplies{Repo: repo, Channel: bot, UoW: d.UoW, Clock: d.Clock, Log: d.Log}
+	handle := app.HandleUpdate{Repo: repo, UoW: d.UoW, Clock: d.Clock, NewID: ids.New}
+	m.poller = &telegram.Poller{Bot: bot, Lock: d.UoW, Handle: handle.Execute, Last: repo.LastUpdateID, Deliver: m.deliver.Execute, Log: d.Log}
+	if c.Fake {
+		m.poller.Timeout = fakebot.MaxWait
+	}
+}
+
+// ReplyRetryEvery is the outbox retry interval (ADR-0027 rule 2).
+const ReplyRetryEvery = 5 * time.Second
+
+// Jobs are capture's periodic jobs (ADR-0027): the reply retry when chat runs.
+func (m *Module) Jobs() []jobs.Job {
+	if m.poller == nil {
+		return nil
+	}
+	return []jobs.Job{{Name: "capture.reply-retry", Every: ReplyRetryEvery, Run: func(ctx context.Context) error {
+		_, err := m.deliver.Execute(ctx)
+		return err
+	}}}
+}
+
+// Background starts the Telegram poller (one per database, ADR-0026 rule 3); wait
+// returns once it stopped after ctx is cancelled.
+func (m *Module) Background(ctx context.Context) (wait func()) {
+	if m.poller == nil {
+		return func() {}
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		m.poller.Run(ctx)
+	}()
+	return func() { <-done }
 }
 
 // Routes mounts the module's HTTP endpoints under /api/v1.
-func (m *Module) Routes(r chi.Router) { m.http.Routes(r) }
+func (m *Module) Routes(r chi.Router) {
+	m.http.Routes(r)
+	if m.fake != nil {
+		r.Mount(FakePath, m.fake.Handler())
+	}
+}
 
 // Subscribe registers handlers for other modules' events.
 func (m *Module) Subscribe(*events.Bus) {}

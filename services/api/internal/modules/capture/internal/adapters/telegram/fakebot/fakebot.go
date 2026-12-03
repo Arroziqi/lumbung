@@ -1,0 +1,303 @@
+// Package fakebot is a fake Telegram Bot API for tests and E2E (ADR-0020 amendment,
+// ADR-0026): it is served inside the API only with APP_ENV=test and TELEGRAM_FAKE=true,
+// and the bot is pointed at it. Tests and Playwright inject updates and read what the
+// bot sent through its control endpoints. No test ever calls Telegram.
+//
+// Bot API (as Telegram): POST /bot<token>/<method> for getMe, getUpdates, sendMessage,
+// editMessageText, answerCallbackQuery, setMyCommands.
+// Control: POST /updates (a message or button press, returns its update_id), GET /sent
+// (?chat_id=), POST /fail (make the next calls of a method fail), POST /reset.
+package fakebot
+
+import (
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+)
+
+// Username is the fake bot's username (t.me links in E2E).
+const Username = "lumbung_test_bot"
+
+// MaxWait caps a getUpdates long poll, so tests and shutdown stay quick.
+const MaxWait = time.Second
+
+// Sent is one call the bot made.
+type Sent struct {
+	Method      string          `json:"method"`
+	ChatID      int64           `json:"chat_id"`
+	MessageID   int64           `json:"message_id"`
+	Text        string          `json:"text"`
+	ReplyMarkup json.RawMessage `json:"reply_markup,omitempty"`
+	CallbackID  string          `json:"callback_query_id,omitempty"`
+}
+
+type failure struct {
+	Status     int
+	RetryAfter int
+}
+
+// Server holds the fake's state.
+type Server struct {
+	mu       sync.Mutex
+	updates  []json.RawMessage // with their ids, in order
+	ids      []int64
+	nextID   int64
+	nextMsg  int64
+	sent     []Sent
+	failures map[string][]failure
+	signal   chan struct{}
+	now      func() time.Time
+}
+
+// New returns an empty fake; now stamps injected messages.
+func New(now func() time.Time) *Server {
+	return &Server{nextID: 1000, nextMsg: 1, failures: map[string][]failure{}, signal: make(chan struct{}), now: now}
+}
+
+// Handler serves the Bot API and the control endpoints.
+func (s *Server) Handler() http.Handler {
+	r := chi.NewRouter()
+	r.Post("/{bot}/{method}", s.bot)
+	r.Post("/updates", s.inject)
+	r.Get("/sent", s.listSent)
+	r.Post("/fail", s.fail)
+	r.Post("/reset", s.reset)
+	return r
+}
+
+func writeOK(w http.ResponseWriter, result any) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": result})
+}
+
+func writeErr(w http.ResponseWriter, status int, desc string, retryAfter int) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	body := map[string]any{"ok": false, "error_code": status, "description": desc}
+	if retryAfter > 0 {
+		body["parameters"] = map[string]int{"retry_after": retryAfter}
+	}
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+func (s *Server) bot(w http.ResponseWriter, r *http.Request) {
+	if !strings.HasPrefix(chi.URLParam(r, "bot"), "bot") {
+		writeErr(w, http.StatusNotFound, "Not Found", 0)
+		return
+	}
+	method := chi.URLParam(r, "method")
+	var body map[string]json.RawMessage
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "Bad Request: invalid JSON", 0)
+		return
+	}
+	s.mu.Lock()
+	if f := s.failures[method]; len(f) > 0 {
+		s.failures[method] = f[1:]
+		s.mu.Unlock()
+		writeErr(w, f[0].Status, http.StatusText(f[0].Status), f[0].RetryAfter)
+		return
+	}
+	s.mu.Unlock()
+	switch method {
+	case "getMe":
+		writeOK(w, map[string]any{"id": 1, "is_bot": true, "first_name": "Lumbung", "username": Username})
+	case "getUpdates":
+		s.getUpdates(w, r, body)
+	case "sendMessage", "editMessageText", "answerCallbackQuery":
+		s.record(w, method, body)
+	case "setMyCommands":
+		writeOK(w, true)
+	default:
+		writeErr(w, http.StatusNotFound, "Not Found: method not found", 0)
+	}
+}
+
+func num(raw json.RawMessage) int64 {
+	n, _ := strconv.ParseInt(strings.Trim(string(raw), `"`), 10, 64)
+	return n
+}
+
+func (s *Server) getUpdates(w http.ResponseWriter, r *http.Request, body map[string]json.RawMessage) {
+	offset := num(body["offset"])
+	wait := min(time.Duration(num(body["timeout"]))*time.Second, MaxWait)
+	deadline := time.Now().Add(wait)
+	for {
+		s.mu.Lock()
+		// Telegram forgets updates below the offset: they are confirmed.
+		var out []json.RawMessage
+		keepU, keepI := s.updates[:0], s.ids[:0]
+		for i, id := range s.ids {
+			if id < offset {
+				continue
+			}
+			keepU, keepI = append(keepU, s.updates[i]), append(keepI, id)
+			out = append(out, s.updates[i])
+		}
+		s.updates, s.ids = keepU, keepI
+		signal := s.signal
+		s.mu.Unlock()
+		left := time.Until(deadline)
+		if len(out) > 0 || left <= 0 {
+			if out == nil {
+				out = []json.RawMessage{}
+			}
+			writeOK(w, out)
+			return
+		}
+		select {
+		case <-signal:
+		case <-time.After(left):
+		case <-r.Context().Done():
+			return
+		}
+	}
+}
+
+func (s *Server) record(w http.ResponseWriter, method string, body map[string]json.RawMessage) {
+	var text string
+	_ = json.Unmarshal(body["text"], &text)
+	var cb string
+	_ = json.Unmarshal(body["callback_query_id"], &cb)
+	x := Sent{Method: method, ChatID: num(body["chat_id"]), MessageID: num(body["message_id"]), Text: text, ReplyMarkup: body["reply_markup"], CallbackID: cb}
+	s.mu.Lock()
+	if method == "sendMessage" {
+		s.nextMsg++
+		x.MessageID = s.nextMsg
+	}
+	s.sent = append(s.sent, x)
+	s.mu.Unlock()
+	if method == "answerCallbackQuery" {
+		writeOK(w, true)
+		return
+	}
+	writeOK(w, map[string]any{"message_id": x.MessageID, "chat": map[string]any{"id": x.ChatID, "type": "private"}, "date": s.now().Unix(), "text": text})
+}
+
+// Inject is the body of POST /updates: a text message (chat_type defaults to private,
+// chat_id to from_id) or, with callback_data, a press of a button on message_id.
+type Inject struct {
+	FromID       int64  `json:"from_id"`
+	ChatID       int64  `json:"chat_id"`
+	ChatType     string `json:"chat_type"`
+	Text         string `json:"text"`
+	Photo        bool   `json:"photo"`
+	CallbackData string `json:"callback_data"`
+	MessageID    int64  `json:"message_id"`
+	FirstName    string `json:"first_name"`
+	Username     string `json:"username"`
+}
+
+// Push queues an update and returns its update_id.
+func (s *Server) Push(in Inject) int64 {
+	if in.ChatID == 0 {
+		in.ChatID = in.FromID
+	}
+	if in.ChatType == "" {
+		in.ChatType = "private"
+	}
+	if in.FirstName == "" {
+		in.FirstName = "Tester"
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.nextID++
+	s.nextMsg++
+	from := map[string]any{"id": in.FromID, "is_bot": false, "first_name": in.FirstName, "username": in.Username}
+	msg := map[string]any{"message_id": s.nextMsg, "from": from, "chat": map[string]any{"id": in.ChatID, "type": in.ChatType}, "date": s.now().Unix()}
+	u := map[string]any{"update_id": s.nextID}
+	switch {
+	case in.CallbackData != "":
+		msg["message_id"] = in.MessageID
+		u["callback_query"] = map[string]any{"id": "cb" + strconv.FormatInt(s.nextID, 10), "from": from, "message": msg, "data": in.CallbackData}
+	case in.Photo:
+		msg["photo"] = []map[string]any{{"file_id": "f", "width": 1, "height": 1}}
+		u["message"] = msg
+	default:
+		msg["text"] = in.Text
+		u["message"] = msg
+	}
+	raw, _ := json.Marshal(u)
+	s.updates = append(s.updates, raw)
+	s.ids = append(s.ids, s.nextID)
+	close(s.signal)
+	s.signal = make(chan struct{})
+	return s.nextID
+}
+
+// Redeliver queues an update again with the same update_id (a lost acknowledgement).
+func (s *Server) Redeliver(raw json.RawMessage, id int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.updates = append(s.updates, raw)
+	s.ids = append(s.ids, id)
+	close(s.signal)
+	s.signal = make(chan struct{})
+}
+
+// SentTo lists the calls the bot made to chatID (0 = all), in order.
+func (s *Server) SentTo(chatID int64) []Sent {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []Sent
+	for _, x := range s.sent {
+		if chatID == 0 || x.ChatID == chatID {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// Fail makes the next `times` calls of method fail with status (and retry_after).
+func (s *Server) Fail(method string, status, retryAfter, times int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for range times {
+		s.failures[method] = append(s.failures[method], failure{Status: status, RetryAfter: retryAfter})
+	}
+}
+
+func (s *Server) inject(w http.ResponseWriter, r *http.Request) {
+	var in Inject
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in); err != nil || (in.FromID == 0 && in.ChatID == 0) {
+		writeErr(w, http.StatusBadRequest, "from_id or chat_id required", 0)
+		return
+	}
+	writeOK(w, map[string]int64{"update_id": s.Push(in)})
+}
+
+func (s *Server) listSent(w http.ResponseWriter, r *http.Request) {
+	chatID, _ := strconv.ParseInt(r.URL.Query().Get("chat_id"), 10, 64)
+	out := s.SentTo(chatID)
+	if out == nil {
+		out = []Sent{}
+	}
+	writeOK(w, out)
+}
+
+func (s *Server) fail(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Method     string `json:"method"`
+		Status     int    `json:"status"`
+		RetryAfter int    `json:"retry_after"`
+		Times      int    `json:"times"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Method == "" || in.Status < 400 {
+		writeErr(w, http.StatusBadRequest, "method and status ≥ 400 required", 0)
+		return
+	}
+	s.Fail(in.Method, in.Status, in.RetryAfter, max(in.Times, 1))
+	writeOK(w, true)
+}
+
+func (s *Server) reset(w http.ResponseWriter, _ *http.Request) {
+	s.mu.Lock()
+	s.updates, s.ids, s.sent, s.failures = nil, nil, nil, map[string][]failure{}
+	s.mu.Unlock()
+	writeOK(w, true)
+}

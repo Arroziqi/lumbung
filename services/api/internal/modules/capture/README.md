@@ -6,7 +6,7 @@
 | Item | Value |
 | ---- | ----- |
 | Purpose | Turn chat messages, free text, pasted tables and spreadsheet files into expenses recorded by the ledger (MVP 2, ADR-0025). |
-| Owned schema / tables | `capture.imports` (imports in progress, 24 h, creator only) and `capture.import_records` (summaries of confirmed imports: content hash, idempotency key, counts; database schema §6a). Links, update log, outbox and chat drafts arrive in M9. |
+| Owned schema / tables | `capture.imports` (imports in progress, 24 h, creator only), `capture.import_records` (summaries of confirmed imports), `capture.telegram_updates` (update log) and `capture.outbox` (chat replies); database schema §6a. Links and chat drafts arrive in M9.3–M9.4. |
 | Public contract (`contract.go`) | None (nothing depends on capture, ADR-0025). |
 | Published events (`events.go`) | None. |
 | Consumed contracts / events | `ledger.HistoryReader` (snapshot, SRS-PRS-009); `household.Resolver` (membership). `ledger.TransactionWriter.RecordMany` (import confirm, SRS-TRX-017). Later: `Record`/`Update`/`Delete` (M9), identity, reporting. |
@@ -61,3 +61,16 @@ Notes and issues are codes; the Indonesian texts come from the message catalogue
   blocking issues (`has_issues`); in one unit of work lock the import, `RecordMany`,
   insert the summary, delete the import (SRS-IMP-007, 011). The duplicate warning is the
   latest summary with the same content hash in the household (SRS-IMP-008).
+
+## Telegram channel (M9.2)
+
+- `internal/adapters/telegram`: `Client` (Bot API on `net/http`, the token never in logs
+  or errors), `Poller` (session advisory lock `capture.telegram_poller`, offset = last
+  logged update + 1, backoff 1–30 s, stops on 401), `Incoming` (update → app input).
+- `internal/adapters/telegram/fakebot`: the fake Bot API (ADR-0029).
+- `internal/app/chat.go`: `HandleUpdate` (log + replies in one transaction; until M9.3
+  every private sender gets the linking instructions, groups get "chat pribadi" only),
+  `DeliverReplies` (outbox, after each polled batch and every 5 s via the job
+  `capture.reply-retry`). Bot copy: `internal/domain/chat` (SRS-CHT-013).
+- `module.go`: `Jobs()` and `Background()` (the poller) when a token or the fake is set;
+  otherwise chat is disabled with one warning (SRS-CHN-011).
