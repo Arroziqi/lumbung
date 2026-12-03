@@ -2,7 +2,7 @@
 id: DELIVERY-PLAN-MVP2
 title: Delivery Plan — MVP 2
 status: Accepted
-version: 1.2.0
+version: 1.3.0
 owner: Product Owner
 last_updated: 2026-12-03
 related: [PRD-MVP2, SRS-MVP2, US-MVP2, DELIVERY-PLAN, TEST-STRATEGY]
@@ -124,3 +124,4 @@ Starts when the Product Owner lifts the hold:
 | 2026-12-03 | M7.0: first corpus from the Product Owner's notes, chats and receipts (26 cases, `contracts/fixtures/entry-corpus.jsonl`). Prototype accuracy 15,4% → 50% after OQ-20 (b). Gaps became rules: BR-020 receipt mode, BR-029 notes-app habits, BR-030 WhatsApp export (PV-032..PV-038). New: FR-23 price change badges (BR-031, US-037). Monthly shopping plans moved to MVP 4. The corpus is below the 200 lines planned; more lines are added as the household records. |
 | 2026-12-03 | M7.1 (branch `feat/capture-parser`): `capture` module scaffolded and registered (empty `capture` schema); pure Go parser `capture/internal/domain/parser` (BR-014..BR-022, BR-029, BR-030, BR-031 price change from the history snapshot). Tests: PV-001..PV-039 all pass, corpus 26/26 (100%, gate ≥ 90%; the rules were written from this same corpus, so new real lines are the real test), rule tests, 50 lines ≈ 1 ms (SRS-PRS-007 ≤ 50 ms); parser coverage 93,2%, domain+kernel 95,9%. SRS 1.2.0 refinements from the implementation. Not done: HTTP `parseEntry`, ledger write contract (M7.2), web (M7.3). |
 | 2026-12-03 | M7.2 (branch `feat/ledger-write-contract-parse-entry`): contract 1.12.0 (`parseEntry`, `Item.price_change`, `source` web/telegram); ledger migration 0005, `HistoryReader.Snapshot`, previous-purchase query (BR-031) on detail and list; capture `ParseEntry` use case and HTTP handler; `capture` in the authorization gate. Integration tests with contract checks and the matrix; database schema 1.10.0. Scope change: write contract to M8/M9, `PriceChanges` to M10 (A6). |
+| 2026-12-03 | M7.3 (branch `feat/web-text-entry-price-badges`): web feature `capture` (parseEntry hook, Tulis atau tempel panel, IssueNote); S-06 mode switch (remembered), draft in the normal form with issues on their fields, fixes, notes, warnings, Simpan blocked while issues remain; `PriceChangeBadge` (shared) on the draft, S-08 rows (largest + "+N") and S-09 items; `Notice` warning tone; `alert` icon. Tests: units and components, E2E-10 and E2E-11 on both viewports, a11y scan of the text mode, a draft with issues and a badge; full E2E regression 42/42. **M7 done.** Interim: a multi-message WhatsApp export loads its first message until S-19 (M8). |

@@ -10,6 +10,7 @@ import { Avatar } from '@/shared/ui/avatar';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Notice } from '@/shared/ui/notice';
+import { PriceChangeBadge, usePriceChangeText } from '@/shared/ui/price-change-badge';
 import { Toast } from '@/shared/ui/toast';
 import { useCategories } from '../api/categories';
 import { useDeleteTransaction, useTransaction, useUpdateTransaction } from '../api/transactions';
@@ -24,6 +25,7 @@ import { EntrySheet } from './record-expense';
  */
 export function TransactionDetail({ householdId, timeZone, transactionId }: { householdId: string; timeZone: string; transactionId: string }) {
   const t = useTranslations('ledger.detail');
+  const changeText = usePriceChangeText();
   const te = useTranslations('errors');
   const router = useRouter();
   const tx = useTransaction(householdId, transactionId);
@@ -105,7 +107,10 @@ export function TransactionDetail({ householdId, timeZone, transactionId }: { ho
             {d.items.map((it) => (
               <tr key={it.id}>
                 <td className="py-2">
-                  <span className="text-text">{it.name}</span>
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    <span className="text-text">{it.name}</span>
+                    {it.price_change ? <PriceChangeBadge change={it.price_change.change} detail={changeText(it.price_change)} align="start" /> : null}
+                  </span>
                   <span className="block text-caption text-text-muted">
                     {t('itemMeta', { qty: formatQuantity(it.quantity), unit: it.unit, price: formatIDR(it.unit_price) })}
                     {it.price_basis === 'total' ? ` ${t('fromTotal')}` : ''}

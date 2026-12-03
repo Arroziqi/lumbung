@@ -608,5 +608,86 @@
       "scrollItems": "Isi tabel barang, bisa digeser ke samping",
       "scrollWeeks": "Isi tabel minggu, bisa digeser ke samping"
     }
+  },
+  "priceChange": {
+    "up": "Naik {amount} dari {previous} ({date})",
+    "down": "Turun {amount} dari {previous} ({date})",
+    "named": "{name}: {text}"
+  },
+  "capture": {
+    "mode": {
+      "label": "Cara mencatat",
+      "form": "Formulir",
+      "text": "Tulis atau tempel"
+    },
+    "text": {
+      "label": "Tulis atau tempel pengeluaran",
+      "placeholder": "ayam setengah kilo 24k\ntelur 2kg @28k",
+      "examples": "Contoh: teh 10k, gula 15k · bakso 25k kemarin · kopi 18k #makan. Satu baris satu barang.",
+      "read": "Baca",
+      "reading": "Membaca…",
+      "nothingSaved": "Dibaca di server; belum ada yang disimpan.",
+      "empty": "Tulis atau tempel dulu pengeluarannya.",
+      "tooLong": "Terlalu panjang (maks. 8.000 karakter). Pakai Impor untuk data besar.",
+      "messages": "Ini ekspor chat dengan {count} pesan. Pesan pertama dimuat di formulir; tempel pesan lain satu per satu (Impor untuk banyak pesan menyusul).",
+      "help": {
+        "summary": "Format tabel Lumbung (untuk struk)",
+        "columns": "Kolom: nama | jumlah | satuan | harga | total (boleh tambah kategori | tanggal). Minta AI kamu mengubah foto struk ke format ini, lalu tempel di atas.",
+        "example": "| nama | jumlah | satuan | harga | total |\n| Telur | 2 | kg | 28000 | 56000 |\n| DISKON | | | | -2000 |\n| TOTAL | | | | 54000 |",
+        "copy": "Salin prompt untuk AI",
+        "copied": "Prompt disalin.",
+        "prompt": "Ubah foto struk ini menjadi tabel Markdown dengan kolom: nama | jumlah | satuan | harga | total. Satu baris per barang. Angka ditulis tanpa \"Rp\". Diskon ditulis sebagai baris sendiri \"DISKON\" dengan angka negatif di kolom total, tepat di bawah barangnya. Tambahkan baris \"TOTAL\" berisi total struk di akhir. Jangan tambahkan teks lain."
+      }
+    },
+    "draft": {
+      "clean": "Terbaca {count} item. Periksa lalu simpan.",
+      "issues": "{count} hal perlu dicek sebelum disimpan.",
+      "showText": "Lihat teks asli",
+      "blocked": "Masih ada {count} hal yang perlu dicek."
+    },
+    "issues": {
+      "missing_amount": "Harga belum ada.",
+      "missing_name": "Nama barang belum ada.",
+      "ambiguous_amount": "Ada beberapa harga. Pakai yang mana?",
+      "ambiguous_unit": "Satuannya apa?",
+      "ambiguous_discount": "Diskon {amount} lebih besar dari harga barang di atasnya.",
+      "ambiguous_discount_pick": "Diskon {amount} untuk barang yang mana?",
+      "unknown_category": "Kategori “{text}” tidak ditemukan. Pilih:",
+      "missing_category": "Pilih kategori.",
+      "future_date": "Tanggal tidak boleh di masa depan.",
+      "ambiguous_date": "Ada dua tanggal. Pakai yang mana?",
+      "out_of_range": "Di luar batas yang diizinkan.",
+      "unparsed_line": "Baris tidak terbaca: “{text}”",
+      "columns_guessed": "Kolom ditebak: {columns}. Sudah benar?",
+      "too_many_items": "Lebih dari 100 item. Pakai Impor."
+    },
+    "choices": {
+      "use": "Pakai {value}",
+      "ignore": "Abaikan",
+      "ok": "Benar"
+    },
+    "notes": {
+      "read_as_thousands": "dibaca {amount}",
+      "discount": "diskon {amount}",
+      "voided": "baris yang dibatalkan di struk dilewati",
+      "category_history": "kategori dari riwayat",
+      "category_last_used": "kategori terakhir dipakai"
+    },
+    "warnings": {
+      "total_mismatch": "Struk {stated} · tercatat {total} · selisih {diff}"
+    },
+    "columns": {
+      "name": "Nama barang",
+      "quantity": "Jumlah",
+      "unit": "Satuan",
+      "unit_price": "Harga satuan",
+      "line_total": "Total",
+      "category": "Kategori",
+      "date": "Tanggal",
+      "description": "Keterangan",
+      "store": "Toko",
+      "receipt": "No. nota",
+      "skip": "Abaikan"
+    }
   }
 }

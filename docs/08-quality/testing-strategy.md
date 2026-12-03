@@ -2,9 +2,9 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.5.1
+version: 1.6.0
 owner: Tech Lead
-last_updated: 2026-12-01
+last_updated: 2026-12-03
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
 ---
 
@@ -116,6 +116,8 @@ no duplicate rollovers); the lock itself is guarded by the changes test.
 | E2E-07 | Invite by email (Mailpit) → accept → joins |
 | E2E-08 | Member cannot see owner-only actions; direct API call returns 403 |
 | E2E-09 | Forgot password → reset link from Mailpit → new password works, old session signed out |
+| E2E-10 | MVP 2 text entry: `Le Mineral 26k` (price badge ↑1k), `kangkung 10` (read as Rp10.000), `kopi 18k #b` (issue) → Simpan blocked → fix → saved; the S-08 row shows the badge (US-026, US-037) |
+| E2E-11 | MVP 2 pasted receipt: discount folded into ROTI, TOTAL mismatch warning, Lumbung table help; new household picks a category (US-027) |
 
 Viewports: 390×844 and 1440×900. Clock control: API started with a fixed-clock flag
 in test mode only (`APP_ENV=test`): Playwright passes `TEST_CLOCK` (default
@@ -138,6 +140,7 @@ A journey runs once the milestone that builds it lands (ADR-0020 §5). Status
 | E2E-04 | runs in full (edit a price → total recalculated, the overview and the monthly report show it; stale edit refused; delete → gone from the list, the overview and the monthly report; undo after save) | — |
 | E2E-05 | runs in full (owner sets next month → all weeks planned, Σ targets = budget; change with reason → revision 2 listed; same amount → no revision; following month suggests the last amount; this month → one current week) | — |
 | E2E-09 | runs in full | — |
+| E2E-10, E2E-11 | run in full (`capture.spec.ts`, M7.3); the a11y scan adds S-06 text mode and a draft with issues and a price badge, and S-08 with a badge | — |
 
 Feature tests outside the E2E IDs follow the same rule. The AC-011-4 test (`budgeting.spec.ts`)
 needs an earlier and a later week in the current month; the fixed E2E date provides both

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatIDR, parseIDR } from './money';
+import { compactIDR, formatIDR, parseIDR } from './money';
 import { computeItem, parseQty, qtyToApi } from './quantity';
 
 describe('parseIDR', () => {
@@ -34,5 +34,14 @@ describe('BR-002 preview (srs-mvp1 §3 examples)', () => {
     expect(qtyToApi(parseQty('0,5')!)).toBe('0.5');
     expect(qtyToApi(parseQty('0.125')!)).toBe('0.125');
     expect(parseQty('0.1234')).toBeNull();
+  });
+});
+
+describe('compactIDR (BR-031 rule 3)', () => {
+  it.each([
+    [0, '0'], [500, '500'], [999, '999'], [1000, '1k'], [1500, '1,5k'], [2000, '2k'], [-2000, '2k'],
+    [12_340, '12,3k'], [999_949, '999,9k'], [1_000_000, '1jt'], [1_250_000, '1,3jt'],
+  ])('%i → %s', (n, s) => {
+    expect(compactIDR(n)).toBe(s);
   });
 });
