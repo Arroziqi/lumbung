@@ -2,7 +2,7 @@
 id: SRS-MVP2
 title: Software Requirements Specification — MVP 2
 status: Accepted
-version: 1.3.1
+version: 1.4.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [PRD-MVP2, SRS-MVP1, GOV-OPEN-QUESTIONS]
@@ -109,7 +109,7 @@ stays the only source of report figures (P4).
 | SRS-CHT-001 | The bot MUST receive updates by long polling (`getUpdates`) in one poller per running API; after deployment a webhook MAY replace it (ADR). Only one consumer MUST process updates at a time. | Must | §3.4 |
 | SRS-CHT-002 | Each text message from a linked user MUST be classified, in order: command (`/start`, `/putus`, `/bantuan`, `/rekap`), cancel or correction (BR-025), question (BR-026), otherwise entry text. | Must | FR-16, FR-17, FR-20 |
 | SRS-CHT-003 | Entry text MUST be parsed into one transaction (D2-09). A draft with no blocking issue MUST be recorded at once with `source = telegram`, and the reply MUST list the items, total, category and date, any warnings, and an inline **Batalkan** button (D2-12). | Must | FR-16, D2-12 |
-| SRS-CHT-004 | A draft with blocking issues MUST be answered with the draft, the issues in plain Indonesian, and how to fix them (reply with a correction, or **Simpan** once fixed, or **Buang**). | Must | FR-15 |
+| SRS-CHT-004 | A draft with blocking issues MUST be answered with the draft, the issues in plain Indonesian, and how to fix them (reply with a correction or tap a quick-fix button; **Buang** discards it). As soon as no blocking issue is left the draft MUST be recorded per SRS-CHT-003 and the question message edited into the recorded reply. | Must | FR-15 |
 | SRS-CHT-005 | **Batalkan** and `batal` MUST delete the target transaction with MVP 1 delete rules (SRS-TRX-009, SRS-TRX-010) and reply with what was deleted. Pressing it twice MUST reply that it is already deleted. | Must | FR-17 |
 | SRS-CHT-006 | Corrections MUST follow BR-025 and MUST be applied through the ledger's update use case with the transaction's current `version` (SRS-TRX-007); a conflict MUST be retried once with the fresh version, then reported. | Must | FR-17 |
 | SRS-CHT-007 | Questions MUST be answered from reporting's public contract only (BR-026, SRS-RPT-007). | Must | FR-20 |
@@ -429,7 +429,7 @@ Blocking issues stop recording (SRS-DRF-002); warnings are shown and do not stop
 | Path | Key | Effect of a repeat |
 | ---- | --- | ------------------ |
 | Telegram update | Telegram `update_id` per bot | ignored after the first processing (SRS-CHT-009) |
-| Chat button (Batalkan, Simpan, Buang) | callback query ID + target | first result repeated |
+| Chat button (Batalkan, Buang, quick fixes) | callback query ID + target | first result repeated |
 | Web draft record, import confirm | client-generated idempotency key (UUID) per household, kept 24 h | first response returned, nothing recorded again |
 | Same import content | SHA-256 of the content per household | warning only (SRS-IMP-008) |
 
@@ -665,6 +665,7 @@ fixed here first, then the code.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.4.0 | 2026-12-03 | SRS-CHT-004 and BR-024: a fixed chat draft is recorded at once and the question edited into the recorded reply; no **Simpan** button, quick-fix buttons instead (Product Owner, M9.4a). |
 | 1.3.1 | 2026-12-03 | §6 `confirmImport` named (contract 1.14.0, M8.2b). |
 | 1.3.0 | 2026-12-03 | M8.2a: BR-022 rule 6 numbers in table cells read as written (D2-16) and XLSX number and error cells; SRS-IMP-011 interim deletion; §4 an import is its creator's; §6 import operations named (contract 1.13.0). |
 | 1.2.1 | 2026-12-03 | SRS-PRS-008 names the operation (contract 1.12.0). |
