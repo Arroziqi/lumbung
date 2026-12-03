@@ -1,0 +1,56 @@
+package parser
+
+import (
+	"regexp"
+	"strings"
+
+	"lumbung/services/api/internal/kernel/calendar"
+)
+
+// WhatsApp export prefixes (BR-030): "[29/11/26, 21.14.15] Nama: …" and
+// "29/11/26 21.14 - Nama: …".
+var (
+	reWABracket = regexp.MustCompile(`^\[(\d{1,2})/(\d{1,2})/(\d{2,4}),?\s+\d{1,2}[.:]\d{2}(?:[.:]\d{2})?\]\s*[^:]{1,40}:\s?`)
+	reWADash    = regexp.MustCompile(`^(\d{1,2})/(\d{1,2})/(\d{2,4}),?\s+\d{1,2}[.:]\d{2}\s+-\s+[^:]{1,40}:\s?`)
+)
+
+type message struct {
+	ref   calendar.Date
+	lines []string
+}
+
+// splitMessages splits a pasted WhatsApp export into messages, each with its own
+// reference date (BR-030). Text without a prefix is one message with ref.
+func splitMessages(text string, ref calendar.Date) []message {
+	raw := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	var out []message
+	cur := -1
+	for _, line := range raw {
+		t := strings.TrimSpace(line)
+		var m []string
+		var rest string
+		if m = reWABracket.FindStringSubmatch(t); m != nil {
+			rest = t[len(m[0]):]
+		} else if m = reWADash.FindStringSubmatch(t); m != nil {
+			rest = t[len(m[0]):]
+		}
+		if m != nil {
+			d, ok := mkDate(atoi(m[3]), atoi(m[2]), atoi(m[1]))
+			if !ok {
+				d = ref
+			}
+			out = append(out, message{ref: d, lines: []string{rest}})
+			cur = len(out) - 1
+			continue
+		}
+		if cur < 0 {
+			out = append(out, message{ref: ref})
+			cur = 0
+		}
+		out[cur].lines = append(out[cur].lines, line)
+	}
+	if len(out) == 0 {
+		out = append(out, message{ref: ref})
+	}
+	return out
+}

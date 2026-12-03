@@ -2,7 +2,7 @@
 id: SRS-MVP2
 title: Software Requirements Specification — MVP 2
 status: Accepted
-version: 1.1.0
+version: 1.2.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [PRD-MVP2, SRS-MVP1, GOV-OPEN-QUESTIONS]
@@ -319,9 +319,14 @@ remaining lines and to free text.
   order of preference, `TOTAL BELANJA`, `GRAND TOTAL`, `TOTAL` (alone, followed by `:` or
   the amount), `JUMLAH` (alone or with `:`); `SUBTOTAL` only when none of these exists.
   `TOTAL ITEM`, `TOTAL DISC` and `JUMLAH BARANG` are never the stated total. A line that is
-  only an amount plus `dibayar` or `bayar` (`79k dibayar`) is also the stated total.
-- **Receipt mode:** the text is a receipt when it has at least one header/footer line from
-  this rule. In receipt mode:
+  only an amount plus `dibayar` or `bayar` (`79k dibayar`, `bayar 79k`), or `=` followed by
+  an amount (`=184`), is also the stated total; outside receipt mode a bare number there is
+  read as thousands (D2-13).
+- **Receipt mode:** the text is a receipt when it has a header/footer line from this
+  rule other than a plain `TOTAL`, `JUMLAH` or `BAYAR` (households write those under their
+  own lists), or a date-time stamp. In receipt mode:
+  - bare numbers are taken as written, not as thousands (receipts print full amounts:
+    `PLASTIK SDG 1 1 1`, `DISKON : (1)`);
   - a number joined to a unit (`85gr`, `2L`, `72G`, `200ML`) and a bare number between
     words of the name (`BERRY 225`) stay part of the **product name**; the quantity comes
     from the receipt layout (BR-016 rule 2) or a quantity line;
@@ -653,6 +658,7 @@ fixed here first, then the code.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.2.0 | 2026-12-03 | From the Go parser (M7.1): receipt mode is not triggered by a plain TOTAL/JUMLAH/BAYAR line; bare numbers are raw in receipt mode; `=amount` and `bayar 79k` are stated totals. |
 | 1.1.0 | 2026-12-03 | From the real-message corpus (M7.0): BR-014 bare numbers read as thousands (OQ-20); BR-020 receipt mode (sizes in names, quantity lines, bracket negatives, void lines, stated-total preference, date-time stamps, receipt-level discounts); BR-029 notes-app habits; BR-030 WhatsApp export; price changes (BR-031, SRS-PRC-001..005, SRS-TRX-018, 019); PV-013 changed, PV-032..PV-039 added. |
 | 1.0.0 | 2026-12-02 | Accepted by the Product Owner. |
 | 0.3.0 | 2026-12-02 | Found while prototyping the parser: `a/b` + unit is a quantity, not a date (BR-018); store-name line only when a later line is an item (BR-020); PV-031 added. |
