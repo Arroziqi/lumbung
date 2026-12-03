@@ -2,9 +2,9 @@
 id: ARCH-BACKEND
 title: Backend Architecture (Go)
 status: Accepted
-version: 1.1.0
+version: 1.1.1
 owner: Tech Lead
-last_updated: 2026-12-02
+last_updated: 2026-12-03
 related: [ADR-0002, ADR-0005, ADR-0006, ADR-0007, ARCH-OVERVIEW, ENG-STANDARDS]
 ---
 
@@ -229,7 +229,7 @@ implementation becomes an HTTP/gRPC client with the same interface.
 | `events` | Bus with sync and after-commit dispatch | Bus is per-process; no global state. |
 | `clock` | `Now()`; fake clock for tests | Every "today" goes through `calendar.Today(now, tz)`. |
 | `logging` | `log/slog` JSON, request-scoped fields (`request_id`, `user_id`, `household_id`) | Never log tokens, passwords, emails in full. |
-| `jobs` | Periodic jobs started with the API: catch-up run at start, fixed interval, one runner per job through `pg_try_advisory_xact_lock` (ADR-0027) | Modules own job functions; `bootstrap` registers them; time from `clock`. |
+| `jobs` | Periodic jobs started with the API: catch-up run at start, fixed interval, one runner per job through `pg_try_advisory_xact_lock` (ADR-0027) | Modules own job functions and expose them as `Jobs() []jobs.Job`; `bootstrap` registers them; time from `clock`. Each run is one transaction (the function's writes and the lock commit or roll back together, a panic rolls back); shutdown stops the schedule but not a run in progress, which is bounded by the job's timeout (default 1 min). |
 
 ## 6. Routing and middleware chain
 

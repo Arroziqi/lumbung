@@ -2,7 +2,7 @@
 id: DELIVERY-PLAN-MVP2
 title: Delivery Plan — MVP 2
 status: Accepted
-version: 1.7.0
+version: 1.8.0
 owner: Product Owner
 last_updated: 2026-12-03
 related: [PRD-MVP2, SRS-MVP2, US-MVP2, DELIVERY-PLAN, TEST-STRATEGY]
@@ -70,12 +70,16 @@ and the recap only read existing reports and come last.
 
 ### M9 — Telegram: link and chat recording
 
+Order changed with the Product Owner on 2026-12-03: the adapter comes before linking,
+because `/start <code>` needs a bot that receives and replies; M9.4 is split in two.
+
 | PR | Work | Done when |
 | -- | ---- | --------- |
 | M9.1 | Job runner `platform/jobs` (ADR-0027) with test-clock tests | runner tests green |
-| M9.2 | Channel links: link codes, `/start` handling, unlink, link status API; S-16 Telegram card (QR library chosen here: tech-radar row) | Playwright **E2E-13** (US-024: create code, link through the fake Bot API, unlink) |
-| M9.3 | Telegram adapter (ADR-0026): Bot API client, long poller with advisory lock, update log, offset after commit; fake Bot API server for tests and E2E (a test-only process or in-API fake behind `APP_ENV=test`; decided here, ADR-0020 amended if the E2E workflow changes) | adapter tests against the fake; restart and redelivery tests (SRS-CHT-009) |
-| M9.4 | Chat recording through a new ledger `TransactionWriter` (`Record`, `Update`, `Delete`; SRS-TRX-016): classification, record at once / confirm drafts, Batalkan, `batal`, corrections (BR-025), outbox delivery and retry, rate limit, message text cleanup | integration tests for US-028..US-031; Playwright **E2E-14** (message → recorded → visible on the web dashboard → Batalkan) |
+| M9.2 | Telegram adapter (ADR-0026): Bot API client, long poller with advisory lock, update log, offset after commit, reply outbox delivered and retried by the job runner (`retry_after` respected), disabled mode without a token; fake Bot API inside the API behind `APP_ENV=test` (it points `TELEGRAM_API_BASE` at itself; E2E sends messages and reads replies through test-only endpoints; ADR-0020 amended) | adapter tests against the fake; restart and redelivery tests (SRS-CHT-009) |
+| M9.3 | Channel links: link codes, `/start` and `/putus`, link status API, group and unlinked replies; S-16 Telegram card with the QR from the `qrcode` npm package (tech-radar row and ADR note) | Playwright **E2E-13** (US-024: create code, link through the fake Bot API, unlink) |
+| M9.4a | Chat recording through a new ledger `TransactionWriter` (`Record`, `Update`, `Delete`; SRS-TRX-016): classification, record at once / confirm drafts (**Simpan**, **Buang**, 24 h expiry), **Batalkan**, `batal`, bot message catalogue | integration tests for US-028, US-029, US-031; Playwright **E2E-14** (message → recorded → visible on the web dashboard → Batalkan) |
+| M9.4b | Corrections (BR-025, one retry on a version conflict), rate limit, photo/file replies, `/bantuan`, message text cleanup job (30 days) | integration tests for US-030; full E2E regression |
 
 ### M10 — Assistant
 
@@ -130,3 +134,4 @@ Starts when the Product Owner lifts the hold:
 | 2026-12-03 | M8.2a (branch `feat/capture-import-preview`): contract 1.13.0 `startImport` (the body is the file or pasted text, so it fits the 1 MiB body limit), `getImport` (sheet choice), `previewImport`; capture migration 0002 `imports` (creator only, 24 h, content hash; database schema 1.11.0); domain `importing` (mapping proposal and checks, per-row dates incl. serial dates, BR-023 grouping, newest first, ≤ 100 items, WhatsApp export one group per message) reusing the parser's table rules (`ProposeMapping`, `ParseRows`, `DateOf`). Decision D2-16 (Product Owner): numbers in table cells are read as written, as S-06 tables already did; XLSX number cells used as stored (PRD 1.2.0, SRS 1.3.0). Tests: domain 100%, app with fakes, HTTP integration with contract checks and the authorization matrix (an import is its creator's), validation codes, expiry; 1 000-row preview ≈ 30 ms locally (SRS-IMP-010 ≤ 2 s, `make perf`). Not done: fixes, skip, merge/split, confirm, duplicate warning (M8.2b); web (M8.3). |
 | 2026-12-03 | M8.2b (branch `feat/capture-import-confirm`): ledger `TransactionWriter.RecordMany` (SRS-TRX-016 first call, SRS-TRX-017; validation of every input first, one unit of work, one event per transaction); contract 1.14.0 `confirmImport` (`Idempotency-Key`), edits in the preview and confirm body (`fixes`, `skip`, `joins`, `splits`), `Import.duplicate`; capture migration 0003 `import_records` (database schema 1.12.0). Tests: ledger unit, domain edits, HTTP integration with contract checks and the authorization matrix: fix/skip/join/confirm, repeat key, duplicate warning, blocking issues, all-or-nothing with an injected failure after the ledger wrote, concurrent confirmations. Not done: web S-19 and E2E-12 (M8.3). |
 | 2026-12-03 | M8.3 (branch `feat/web-import-s19`): web S-19 Impor in feature `capture` (`/h/{id}/transactions/import`): 1 Sumber (file or paste, default date), 2 Kolom (proposed mapping, sheet choice), 3 Periksa (summary, duplicate warning, groups newest first, fix in place, Lewati/Pakai, Gabung dengan atas, Pisahkan, sticky Simpan semua with an idempotency key per attempt); **Impor** on Transaksi, which then opens filtered to the imported dates with the toast; S-06 hands a multi-message WhatsApp export or more than 100 items to S-19 (the interim first-message load is gone). API: an unreadable-cell issue names its column, and a WhatsApp group takes a category fix (contract 1.14.1). Tests: units, Playwright **E2E-12** (two tests, both viewports) with an a11y scan of S-19; full E2E regression 46/46. UX spec MVP 2 1.2.0. **M8 done.** |
+| 2026-12-03 | M9 started. Agreed with the Product Owner: PR order above (adapter before linking, M9.4 split), fake Bot API inside the API behind `APP_ENV=test`, the `qrcode` npm package for the S-16 QR, and a real bot token only for manual tries (in `.env`, never shared). M9.1 (branch `feat/platform-jobs`): `platform/jobs` runner (catch-up run after a start delay, fixed interval, `pg_try_advisory_xact_lock` per job name, each run one transaction, panics rolled back, shutdown waits for a run in progress, per-run timeout); bootstrap registers modules' `Jobs()` and starts and stops the runner with the server. Tests: scheduling with a fake timer, outcomes and logs, two instances on PostgreSQL (one skipped while the other runs, the lock released at commit), rollback, the test clock. No job is registered yet: the first ones (reply retry) come with M9.2. |

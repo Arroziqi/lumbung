@@ -5,13 +5,46 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 
 	"lumbung/services/api/internal/platform/clock"
 	"lumbung/services/api/internal/platform/config"
 	"lumbung/services/api/internal/platform/database/dbtest"
+	"lumbung/services/api/internal/platform/events"
+	"lumbung/services/api/internal/platform/jobs"
 )
+
+// withJobs is a module with periodic jobs.
+type withJobs struct{ names []string }
+
+func (withJobs) Routes(chi.Router)     {}
+func (withJobs) Subscribe(*events.Bus) {}
+func (m withJobs) Jobs() []jobs.Job {
+	out := make([]jobs.Job, len(m.names))
+	for i, n := range m.names {
+		out[i] = jobs.Job{Name: n, Every: time.Minute, Run: func(context.Context) error { return nil }}
+	}
+	return out
+}
+
+type withoutJobs struct{}
+
+func (withoutJobs) Routes(chi.Router)     {}
+func (withoutJobs) Subscribe(*events.Bus) {}
+
+// ADR-0027 rule 1: modules own their jobs; the composition root registers them.
+func TestRegisterJobs(t *testing.T) {
+	a := &App{Jobs: jobs.New(nil, slog.Default())}
+	a.modules = []module{withJobs{names: []string{"capture.reply-retry"}}, withoutJobs{}, withJobs{names: []string{"capture.cleanup", "capture.recap"}}}
+	a.registerJobs()
+	if got := strings.Join(a.Jobs.Names(), ","); got != "capture.reply-retry,capture.cleanup,capture.recap" {
+		t.Fatalf("jobs %s", got)
+	}
+}
 
 // The composition root migrates, connects, serves health endpoints and shuts down
 // cleanly (integration; ADR-0017).
@@ -40,6 +73,8 @@ func TestApp_StartServeShutdown(t *testing.T) {
 		}
 	}
 
+	// the jobs runner starts and stops with the server (ADR-0027 rule 6)
+	app.Jobs.Add(jobs.Job{Name: "noop", Every: time.Hour, Run: func(context.Context) error { return nil }})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- app.Run(ctx) }()
