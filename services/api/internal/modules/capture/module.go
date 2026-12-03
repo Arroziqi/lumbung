@@ -12,9 +12,13 @@ import (
 
 	"lumbung/services/api/internal/kernel/calendar"
 	"lumbung/services/api/internal/kernel/ids"
+	"lumbung/services/api/internal/modules/capture/internal/adapters/delimited"
 	"lumbung/services/api/internal/modules/capture/internal/adapters/http"
+	"lumbung/services/api/internal/modules/capture/internal/adapters/postgres"
+	"lumbung/services/api/internal/modules/capture/internal/adapters/xlsx"
 	"lumbung/services/api/internal/modules/capture/internal/app"
 	"lumbung/services/api/internal/modules/capture/internal/domain/parser"
+	"lumbung/services/api/internal/modules/capture/internal/domain/sheet"
 	"lumbung/services/api/internal/modules/household"
 	"lumbung/services/api/internal/modules/ledger"
 	"lumbung/services/api/internal/platform/auth"
@@ -41,9 +45,14 @@ type Module struct{ http *http.Handlers }
 
 // New constructs the module.
 func New(d Deps) *Module {
+	hist := histories{d.History}
+	imports := postgres.NewImports(d.UoW)
 	return &Module{http: &http.Handlers{
-		Parse:       app.ParseEntry{History: histories{d.History}, Clock: d.Clock},
-		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
+		Parse:         app.ParseEntry{History: hist, Clock: d.Clock},
+		StartImport:   app.StartImport{Repo: imports, Readers: readers{}, UoW: d.UoW, Clock: d.Clock, NewID: ids.New},
+		GetImport:     app.GetImport{Repo: imports, Readers: readers{}, Clock: d.Clock},
+		PreviewImport: app.PreviewImport{Repo: imports, Readers: readers{}, History: hist, Clock: d.Clock},
+		RequireAuth:   auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
 	}}
 }
 
@@ -88,4 +97,30 @@ func (h histories) Snapshot(ctx context.Context, householdID, userID ids.ID, sin
 		out.Items[parser.NameKey(it.Name)] = hi
 	}
 	return out, nil
+}
+
+// readers adapts the import readers to app.Readers (ADR-0028, SRS-IMP-003).
+type readers struct{}
+
+func (readers) Read(kind string, content []byte, sheetIndex int) (app.Source, error) {
+	switch kind {
+	case app.KindXLSX:
+		wb, err := xlsx.Open(content)
+		if err != nil {
+			return app.Source{}, err
+		}
+		src := app.Source{Sheets: wb.Sheets, Date1904: wb.Date1904}
+		if sheetIndex >= len(wb.Sheets) {
+			return src, app.ErrNoSheet
+		}
+		src.Table, err = wb.Read(sheetIndex)
+		return src, err
+	case app.KindCSV:
+		t, err := delimited.ReadCSV(content)
+		return app.Source{Table: t}, err
+	case app.KindPaste:
+		t, err := delimited.ReadPasted(string(content))
+		return app.Source{Table: t}, err
+	}
+	return app.Source{}, sheet.Unreadable("kind %q has no table", kind)
 }

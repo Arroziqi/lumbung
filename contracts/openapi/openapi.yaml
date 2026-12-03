@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.12.0
+  version: 1.13.0
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1); flexible entry (MVP 2).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -799,6 +799,118 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
+  /households/{householdId}/imports:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+    post:
+      tags: [capture]
+      operationId: startImport
+      summary: Start an import from a CSV or XLSX file or pasted text (SRS-IMP-001..004)
+      description: |
+        Any member. The request body **is** the source, at most 1 MB (SRS-IMP-002):
+        `text/plain` is text pasted from a spreadsheet (tab-separated range; a WhatsApp
+        export with several messages becomes kind `whatsapp`, BR-030); any other media type
+        is read as XLSX when it is a ZIP archive and as CSV otherwise (UTF-8, delimiter
+        detected, SRS-IMP-003). The first sheet with data is read and a column mapping is
+        proposed (BR-022). The upload is held for the creator only, for 24 hours
+        (SRS-IMP-011); nothing is recorded. 422 on field `source`: `required`, `too_large`,
+        `too_many_rows`, `too_many_columns`, `unreadable` (save again as XLSX or CSV),
+        `not_utf8`, `no_rows`.
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema: { type: string }
+            example: "Nama\tJumlah\tHarga\nTelur\t1,5\t28000\n"
+          text/csv:
+            schema: { type: string, format: binary }
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema: { type: string, format: binary }
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '201':
+          description: Import started.
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Import' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /households/{householdId}/imports/{importId}:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+      - $ref: '#/components/parameters/ImportId'
+    get:
+      tags: [capture]
+      operationId: getImport
+      summary: The mapping step of one sheet of an import
+      description: |
+        The import's creator only; anyone else, and an expired import, get 404
+        (SRS-IMP-011). `sheet` picks another XLSX sheet (422 `out_of_range` on field
+        `sheet` when the file has no such sheet; the sheet's limits as in `startImport`).
+      parameters:
+        - name: sheet
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200':
+          description: Import.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Import' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /households/{householdId}/imports/{importId}/preview:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+      - $ref: '#/components/parameters/ImportId'
+    post:
+      tags: [capture]
+      operationId: previewImport
+      summary: Preview the transactions an import would create (SRS-IMP-005)
+      description: |
+        The import's creator only (404 otherwise or when expired). Rows are read with
+        `mapping`, which is required except for kind `whatsapp`: one entry per column, each
+        column name at most once (`skip` and null any number of times), at least `name` and
+        one of `unit_price`/`line_total` (422 on field `mapping`: `invalid_format`,
+        `duplicate_column`, `name_required`, `price_required`; SRS-IMP-004). Each row's date
+        comes from the date column (BR-018 explicit formats or an Excel serial date), else
+        `default_date` (today when omitted; 422 `date_in_future`/`date_too_old`)
+        (SRS-IMP-009). Rows are grouped per BR-023 (same date and same store or receipt
+        value; otherwise one transaction per row; at most 100 items each), newest date
+        first; a WhatsApp export gives one group per message. Cell values are read as
+        written (D2-16). Amounts are computed by the server (BR-002). Nothing is stored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sheet: { type: integer, minimum: 0, default: 0 }
+                mapping:
+                  type: [array, 'null']
+                  maxItems: 30
+                  items: { type: [string, 'null'], enum: [name, quantity, unit, unit_price, line_total, category, date, description, store, receipt, skip, null] }
+                default_date: { type: [string, 'null'], format: date }
+            example: { sheet: 0, mapping: [date, name, quantity, unit, unit_price, line_total, store], default_date: '2026-12-02' }
+      responses:
+        '200':
+          description: Preview.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportPreview' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
   # ───────────────────────────── budgeting ─────────────────────────────
   /households/{householdId}/budgets:
     parameters:
@@ -1040,6 +1152,8 @@ components:
       { name: categoryId, in: path, required: true, schema: { type: string, format: uuid } }
     TransactionId:
       { name: transactionId, in: path, required: true, schema: { type: string, format: uuid } }
+    ImportId:
+      { name: importId, in: path, required: true, schema: { type: string, format: uuid } }
     Period:
       name: period
       in: path
@@ -1549,6 +1663,55 @@ components:
           oneOf:
             - $ref: '#/components/schemas/Money'
             - type: 'null'
+
+    Import:
+      type: object
+      description: An import in progress, held for its creator for 24 hours (SRS-IMP-011).
+      required: [id, kind, sheets, sheet, header_row, mapping_guessed, data_rows, columns, created_at, expires_at]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [csv, xlsx, paste, whatsapp] }
+        sheets: { type: array, items: { type: string }, description: 'XLSX sheet names in order; empty for other kinds.' }
+        sheet: { type: integer, minimum: 0, description: 'The sheet read.' }
+        header_row: { type: [integer, 'null'], minimum: 1, description: 'Source row number of the recognized header (BR-022).' }
+        mapping_guessed: { type: boolean, description: 'Headerless table guessed by content (BR-022 rule 4): the user must confirm the mapping.' }
+        data_rows: { type: integer, minimum: 0, maximum: 1000, description: 'Data rows (messages for kind `whatsapp`).' }
+        columns:
+          type: array
+          maxItems: 30
+          description: 'The mapping step (UX spec S-19 step 2); empty for kind `whatsapp`.'
+          items: { $ref: '#/components/schemas/ImportColumn' }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+    ImportColumn:
+      type: object
+      required: [index, letter, header, samples, proposed]
+      properties:
+        index: { type: integer, minimum: 0 }
+        letter: { type: string, description: 'Spreadsheet column letters ("Kolom C").' }
+        header: { type: [string, 'null'] }
+        samples: { type: array, maxItems: 3, items: { type: string } }
+        proposed: { type: [string, 'null'], enum: [name, quantity, unit, unit_price, line_total, category, date, description, store, receipt, null] }
+    ImportPreview:
+      type: object
+      required: [import, row_count, transaction_count, total_amount, issue_row_count, groups]
+      properties:
+        import: { $ref: '#/components/schemas/Import' }
+        row_count: { type: integer, minimum: 0 }
+        transaction_count: { type: integer, minimum: 0 }
+        total_amount: { $ref: '#/components/schemas/Money' }
+        issue_row_count: { type: integer, minimum: 0, description: 'Rows with a blocking issue (an item issue, or any issue of their group).' }
+        groups:
+          type: array
+          items: { $ref: '#/components/schemas/ImportGroup' }
+    ImportGroup:
+      type: object
+      description: One proposed transaction (BR-023).
+      required: [rows, item_rows, draft]
+      properties:
+        rows: { type: array, items: { type: integer, minimum: 1 }, description: 'Source row numbers (message numbers for kind `whatsapp`).' }
+        item_rows: { type: array, items: { type: integer, minimum: 1 }, description: 'Per item of `draft`, its source row number.' }
+        draft: { $ref: '#/components/schemas/EntryDraft' }
 
     # ── budgeting ──
     PutBudgetRequest:

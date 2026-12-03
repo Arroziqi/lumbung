@@ -296,8 +296,14 @@ func TestCapture_ContractCoverage(t *testing.T) {
 	}
 	t.Run("matrix", TestParseEntry_AuthorizationAndValidation)
 	t.Run("history", TestParseEntry_UsesHistory)
-	if !contracttest.Covered("parseEntry") {
-		t.Error("operation parseEntry has no contract-checked response")
+	t.Run("import matrix", TestImport_Authorization)
+	t.Run("import csv", TestImport_CSVPreview)
+	t.Run("import xlsx", TestImport_XLSXAndPaste)
+	t.Run("import validation", TestImport_Validation)
+	for _, op := range []string{"parseEntry", "startImport", "getImport", "previewImport"} {
+		if !contracttest.Covered(op) {
+			t.Errorf("operation %s has no contract-checked response", op)
+		}
 	}
 	contracttest.AssertAuthz(t, "capture", nil) // testing strategy §4
 }

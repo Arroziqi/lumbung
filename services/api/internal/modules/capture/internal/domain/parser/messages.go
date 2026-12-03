@@ -54,3 +54,7 @@ func splitMessages(text string, ref calendar.Date) []message {
 	}
 	return out
 }
+
+// MessageCount returns how many WhatsApp messages the text holds (BR-030 rule 1); text
+// without a message prefix counts as one.
+func MessageCount(text string) int { return len(splitMessages(text, calendar.Date{})) }

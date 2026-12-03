@@ -17,13 +17,20 @@ import (
 // Handlers wires HTTP to the capture use cases.
 type Handlers struct {
 	Parse         app.ParseEntry
+	StartImport   app.StartImport
+	GetImport     app.GetImport
+	PreviewImport app.PreviewImport
 	RequireAuth   func(http.Handler) http.Handler
 	RequireMember func(http.Handler) http.Handler
 }
 
 // Routes mounts the endpoints on the /api/v1 router.
 func (h *Handlers) Routes(r chi.Router) {
-	r.With(h.RequireAuth, h.RequireMember).Post("/households/{householdId}/entry-drafts/parse", h.parse)
+	m := r.With(h.RequireAuth, h.RequireMember)
+	m.Post("/households/{householdId}/entry-drafts/parse", h.parse)
+	m.Post("/households/{householdId}/imports", h.startImport)
+	m.Get("/households/{householdId}/imports/{importId}", h.getImport)
+	m.Post("/households/{householdId}/imports/{importId}/preview", h.previewImport)
 }
 
 type noteDTO struct {

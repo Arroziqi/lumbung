@@ -3,3 +3,4 @@ CREATE SCHEMA identity;
 CREATE SCHEMA household;
 CREATE SCHEMA ledger;
 CREATE SCHEMA budgeting;
+CREATE SCHEMA capture;

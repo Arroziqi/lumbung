@@ -6,13 +6,13 @@
 | Item | Value |
 | ---- | ----- |
 | Purpose | Turn chat messages, free text, pasted tables and spreadsheet files into expenses recorded by the ledger (MVP 2, ADR-0025). |
-| Owned schema / tables | `capture` — none yet. Links, update log, outbox, drafts and imports arrive in M8–M9. |
+| Owned schema / tables | `capture.imports` (imports in progress, 24 h, creator only; database schema §6a). Import history, links, update log, outbox and chat drafts arrive in M8.2b–M9. |
 | Public contract (`contract.go`) | None (nothing depends on capture, ADR-0025). |
 | Published events (`events.go`) | None. |
 | Consumed contracts / events | `ledger.HistoryReader` (snapshot, SRS-PRS-009); `household.Resolver` (membership). Later: ledger `TransactionWriter` (M8, M9), identity, reporting. |
 | Invariants | The parser is pure and deterministic (SRS-PRS-002); it follows BR-014..BR-022, BR-029, BR-030 and computes BR-031 price changes from the history snapshot; amounts use kernel `money` (BR-002). Import readers treat files as untrusted: standard library only, values only, ADR-0028 limits (enforced by `internal/archtest`). Ledger stays the only writer of transactions (SRS-DRF-001). |
-| HTTP | `POST /households/{householdId}/entry-drafts/parse` (`parseEntry`, any member, nothing stored, SRS-PRS-008) |
-| Requirements | SRS-PRS-001..010, SRS-PRC-001; SRS-IMP-001..003 (readers; the rest of SRS-IMP in M8.2); PV-001..PV-039 (`internal/domain/parser/vectors_test.go`); corpus accuracy ≥ 90% (`corpus_test.go`, `contracts/fixtures/entry-corpus.jsonl`). |
+| HTTP | `POST /households/{householdId}/entry-drafts/parse` (`parseEntry`, any member, nothing stored, SRS-PRS-008); `POST …/imports` (`startImport`, any member; the body is the file or pasted text), `GET …/imports/{importId}` (`getImport`), `POST …/imports/{importId}/preview` (`previewImport`); the import's creator only |
+| Requirements | SRS-PRS-001..010, SRS-PRC-001; SRS-IMP-001..005, 009..011 (M8.2a; fixes, merge/split, confirm and the duplicate warning in M8.2b); PV-001..PV-039 (`internal/domain/parser/vectors_test.go`); corpus accuracy ≥ 90% (`corpus_test.go`, `contracts/fixtures/entry-corpus.jsonl`). |
 
 ## Parser package
 
@@ -38,4 +38,14 @@ Notes and issues are codes; the Indonesian texts come from the message catalogue
 - `internal/adapters/delimited`: `ReadCSV(data)` and `ReadPasted(text)` (SRS-IMP-001,
   003): UTF-8 with optional BOM, delimiter detected among `,` `;` tab `|` from the first
   20 lines, RFC 4180 quoting (stray quotes in unquoted cells kept), `FuzzReadCSV`.
-- Not yet used by a use case: the import API arrives in M8.2.
+
+## Import preview (M8.2a)
+
+- `internal/domain/importing`: `Propose` (header, proposed mapping, samples; >1 000 data
+  rows is a `LimitError`), `CheckMapping` (SRS-IMP-004), `BuildPreview` (per-row dates:
+  date column, Excel serial or the default date; BR-023 groups by date + store or receipt,
+  newest first, at most 100 rows each; each group parsed by `parser.ParseRows` with the
+  table rules of BR-022, D2-16), `WhatsApp` (one group per message, BR-030).
+- `internal/app/imports.go`: `StartImport` (kind from media type and first bytes; holds the
+  upload 24 h; deletes expired imports), `GetImport` (sheet choice), `PreviewImport`.
+  Readers are wired in `module.go`.
