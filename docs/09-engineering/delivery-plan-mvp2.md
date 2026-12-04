@@ -2,7 +2,7 @@
 id: DELIVERY-PLAN-MVP2
 title: Delivery Plan — MVP 2
 status: Accepted
-version: 1.18.0
+version: 1.19.0
 owner: Product Owner
 last_updated: 2026-12-03
 related: [PRD-MVP2, SRS-MVP2, US-MVP2, DELIVERY-PLAN, TEST-STRATEGY]
@@ -146,3 +146,4 @@ Starts when the Product Owner lifts the hold:
 | 2026-12-04 | M10.2a merged (#49). M10.2b (branch `feat/price-changes-month`): ledger `SpendingReader.PriceChanges` (SRS-TRX-019, BR-031 rule 5: last price in the range against the last one before it, or the first one in the range for an item first bought then; same name and unit ignoring case; rises first, then by absolute change, then by name); contract 1.17.0 `MonthlyReport.price_changes`; S-12 section "Harga berubah bulan ini" (Barang with "per unit", Harga old → new, Selisih with the badge; empty state); the weekly recap's "Harga naik" line with up to 3 rises (SRS-PRC-005, AC-037-7); database schema 1.19.0 (query catalog). Tests: ordering unit test; integration AC-037-6 (case, deleted, unchanged, first-in-month) and the recap line; reporting.spec monthly journey asserts the section and its empty state; `make perf` measures the monthly report (p95 ≈ 90 ms with 10 000 transactions); full E2E regression 52/52. **M10 done.** |
 | 2026-12-04 | M11 started. M11.1 (branch `test/chat-authz-gate`): the HTTP gate already covers every MVP 2 operation (capture tag, incl. `updateTelegramLink`; reporting and ledger additions add no operation). New chat gate `TestChat_AuthorizationMatrix_SRS4`: every chat path of SRS MVP 2 §4 × owner, member, linked without a household, unlinked — record, question, cancel/correct own, cancel/correct others' (member refused, owner allowed), buttons, recap switch, unlink; a missing row fails the test (verified by deleting one). No authorization defect found. Testing strategy §4. |
 | 2026-12-04 | M11.2 (same branch and PR as M11.1, both small): NFR-11 was already in `make perf` (SRS-PRS-007 parse 50 lines ≈ 1.6 ms, SRS-IMP-010 1 000-row preview ≈ 35 ms); NFR-12 added as `TestPerf_NFR12` — the reply time through the whole app in fake mode with a 10k-transaction history: p95 ≈ 29 ms locally (limit 2 s). `make perf` also measures the monthly report (p95 ≈ 46–90 ms). Testing strategy §8. |
+| 2026-12-04 | M11.3 (same PR as M11.1–M11.2): axe scans added for S-19 Sumber and Kolom (Periksa was scanned) and S-12 with price change rows and badges; S-06 text mode, a draft with issues and S-16 (code, recap switch) were already scanned. No violation on either viewport. Testing strategy §6.1. |

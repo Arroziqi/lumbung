@@ -2,7 +2,7 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.16.0
+version: 1.17.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
@@ -182,6 +182,7 @@ A and AA rules on both viewports. Every violation fails the test; there is no al
 | ---- | --------------- |
 | signed-out screens | S-01 Masuk and S-02 Daftar, each before and after submitting empty (field errors); S-17; S-18 with an invalid link; S-03 with an invalid invitation |
 | household screens with data | S-04; S-05 empty and with a budget and 3 transactions; S-06 open, its category list open (M6), then with field errors; S-08; S-09; the current month's Anggaran; S-10; S-11; S-12; Pengaturan; S-14; S-15; S-16; S-13 with an invitation link shown |
+| MVP 2 screens (in their journeys, M11.3) | S-06 Tulis atau tempel and a draft with issues and a price badge (`a11y.spec.ts`); S-19 Sumber, Kolom and Periksa with an issue (`import.spec.ts`); S-16 with a link code and with the recap switch (`telegram.spec.ts`); S-12 with "Harga berubah bulan ini" rows and badges (`reporting.spec.ts`) |
 
 - **Helper.** `expectAccessible(page, screen)` in `e2e/support/a11y.ts`. It scans a
   screen after its title is visible and its requests have settled. It uses soft
