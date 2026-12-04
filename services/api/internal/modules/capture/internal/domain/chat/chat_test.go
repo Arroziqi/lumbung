@@ -141,3 +141,65 @@ func TestCorrectedAndNotChanged_BR025(t *testing.T) {
 		t.Fatalf("not changed %q", got)
 	}
 }
+
+// BR-026 recognition: keywords ignoring case and punctuation; amounts make entries.
+func TestParseQuestion_BR026(t *testing.T) {
+	for text, want := range map[string]string{
+		"sisa minggu ini":                AskWeek,
+		"Sisa budget minggu ini berapa?": AskWeek,
+		"target minggu ini":              AskWeek,
+		"minggu ini habis berapa":        AskWeek,
+		"hari ini habis berapa":          AskToday,
+		"pengeluaran hari ini":           AskToday,
+		"bulan ini habis berapa":         AskMonth,
+		"sisa anggaran bulan ini":        AskMonth,
+		"kategori bulan ini":             AskCategories,
+		"paling boros apa?":              AskCategories,
+		"transaksi terakhir":             AskRecent,
+		"catatan terakhir!":              AskRecent,
+		"kapan gajian?":                  AskUnknown,
+		"bakso 15k hari ini":             "",
+		"teh 10k":                        "",
+		"hari ini":                       "",
+		"sisa minggu ini\nteh 10k":       "",
+	} {
+		got, ok := ParseQuestion(text)
+		if got != want || ok != (want != "") {
+			t.Errorf("ParseQuestion(%q) = %q %v, want %q", text, got, ok, want)
+		}
+	}
+}
+
+// AC-035-1..5, 8 texts.
+func TestAnswers_US035(t *testing.T) {
+	d := func(m time.Month, day int) calendar.Date { return calendar.NewDate(2026, m, day) }
+	target, rem := money.IDR(583333), money.IDR(518333)
+	w := WeekFigures{Start: d(time.November, 30), End: d(time.December, 6), Target: &target, Actual: 65000, Remaining: &rem}
+	if got := WeekAnswer(w); got != "Minggu ini (30 Nov – 6 Des): target Rp583.333, terpakai Rp65.000, sisa Rp518.333 · Sesuai rencana" {
+		t.Errorf("week %q", got)
+	}
+	w.Actual, w.Over = 600000, true
+	if got := WeekAnswer(w); !strings.HasSuffix(got, "lebih Rp16.667 · Di atas target") {
+		t.Errorf("over %q", got)
+	}
+	dec := d(time.December, 2).Period()
+	if got := WeekAnswer(WeekFigures{Start: w.Start, End: w.End, Actual: 65000, Month: dec}); got != "Minggu ini (30 Nov – 6 Des): terpakai Rp65.000. Anggaran Desember belum diatur." {
+		t.Errorf("no budget %q", got)
+	}
+	if got := TodayAnswer(15000); got != "Hari ini: Rp15.000" {
+		t.Errorf("today %q", got)
+	}
+	budget := money.IDR(2500000)
+	if got := MonthAnswer(dec, &budget, 65000); got != "Desember 2026: terpakai Rp65.000 dari anggaran Rp2.500.000, sisa Rp2.435.000." {
+		t.Errorf("month %q", got)
+	}
+	if got := MonthAnswer(dec, nil, 65000); got != "Desember 2026: terpakai Rp65.000. Anggaran Desember belum diatur." {
+		t.Errorf("month without budget %q", got)
+	}
+	if got := CategoriesAnswer(dec, []NamedAmount{{"Belanja Dapur", 50000}, {"Makan & Minum", 15000}}); got != "Kategori terbesar Desember 2026:\n1. Belanja Dapur Rp50.000\n2. Makan & Minum Rp15.000" {
+		t.Errorf("categories %q", got)
+	}
+	if got := RecentAnswer([]RecentRow{{Date: d(time.December, 2), Title: "teh", Total: 15000, By: "Budi"}}); got != "Transaksi terakhir:\n• 2 Des · teh · Rp15.000 · Budi" {
+		t.Errorf("recent %q", got)
+	}
+}

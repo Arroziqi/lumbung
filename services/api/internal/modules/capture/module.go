@@ -30,6 +30,7 @@ import (
 	"lumbung/services/api/internal/modules/household"
 	"lumbung/services/api/internal/modules/identity"
 	"lumbung/services/api/internal/modules/ledger"
+	"lumbung/services/api/internal/modules/reporting"
 	"lumbung/services/api/internal/platform/auth"
 	"lumbung/services/api/internal/platform/clock"
 	"lumbung/services/api/internal/platform/database"
@@ -53,7 +54,9 @@ type Deps struct {
 	Log     *slog.Logger
 	// Chat users (M9.3): the household a user acts in (D2-10) and display names.
 	Households household.Primary
-	Users      identity.UserDirectory
+	// Overview answers chat questions (M10.1, BR-026); nil leaves them unanswered.
+	Overview reporting.OverviewReader
+	Users    identity.UserDirectory
 	// WebBaseURL builds the onboarding link in bot replies (SRS-CHN-009).
 	WebBaseURL string
 }
@@ -168,6 +171,9 @@ func (m *Module) chat(d Deps) {
 		Repo: repo, Links: links, Households: primary{d.Households}, Users: names{d.Users}, UoW: d.UoW, Clock: d.Clock, NewID: ids.New,
 		OnboardingURL: strings.TrimRight(d.WebBaseURL, "/") + "/onboarding",
 		State:         repo, History: histories{d.History}, Writer: writer{d.Writer},
+	}
+	if d.Overview != nil {
+		handle.Overview = overviews{d.Overview}
 	}
 	m.poller = &telegram.Poller{Bot: bot, Lock: d.UoW, Handle: handle.Execute, Last: repo.LastUpdateID, Deliver: m.deliver.Execute, Log: d.Log}
 	if c.Fake {
@@ -333,4 +339,25 @@ func recordedTx(rec ledger.RecordedTransaction) app.RecordedTx {
 
 func (w writer) Delete(ctx context.Context, a actor.Actor, id ids.ID) error {
 	return w.w.Delete(ctx, a, id)
+}
+
+// overviews adapts reporting.OverviewReader to app.Overviews (SRS-CHT-007).
+type overviews struct{ r reporting.OverviewReader }
+
+func (o overviews) Overview(ctx context.Context, a actor.Actor) (app.Overview, error) {
+	v, err := o.r.Overview(ctx, a)
+	if err != nil {
+		return app.Overview{}, err
+	}
+	out := app.Overview{
+		Today: v.Today, MonthPeriod: v.Month.Period, MonthBudget: v.Month.Budget, MonthActual: v.Month.Actual,
+		Week: chat.WeekFigures{Start: v.Week.Start, End: v.Week.End, Target: v.Week.Target, Actual: v.Week.Actual, Remaining: v.Week.Remaining, Over: v.Week.Over},
+	}
+	for _, c := range v.Categories {
+		out.Categories = append(out.Categories, chat.NamedAmount{Name: c.Name, Amount: c.Amount})
+	}
+	for _, r := range v.Recent {
+		out.Recent = append(out.Recent, app.RecentTx{Date: r.Date, Title: r.Title, Total: r.Total, CreatedBy: r.CreatedBy})
+	}
+	return out, nil
 }

@@ -108,6 +108,7 @@ type Summary struct {
 	ItemCount   int
 	Description *string
 	FirstItem   string
+	CreatedBy   ids.ID
 }
 
 // DaySpending is the actual spending of one day (BR-004).

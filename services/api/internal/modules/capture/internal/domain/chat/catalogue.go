@@ -55,6 +55,7 @@ const (
 		"• Tempel struk atau tabel juga bisa.\n" +
 		"• Batalkan: tekan Batalkan, atau balas batal.\n" +
 		"• Ubah (balas pesan Lumbung, atau langsung untuk catatan terakhir): harga teh 12k · kategori jajan · tanggal kemarin · tambah es batu 5k · hapus teh · ganti teh jadi teh botol\n" +
+		"• Tanya: sisa minggu ini · hari ini habis berapa · bulan ini habis berapa · kategori bulan ini · transaksi terakhir\n" +
 		"• /putus memutus akun Telegram dari Lumbung."
 	// Stale answers a button that no longer applies (a closed or changed draft).
 	Stale = "Pilihan ini sudah tidak berlaku."

@@ -30,6 +30,7 @@ type TransactionSummary struct {
 	Total     money.IDR
 	ItemCount int
 	Title     string
+	CreatedBy ids.ID
 }
 
 // Spending reads actual spending from ledger (SpendingReader, BR-004).

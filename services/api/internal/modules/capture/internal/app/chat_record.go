@@ -152,8 +152,17 @@ func (c *convo) serve(ctx context.Context) (result, error) {
 	case strings.HasPrefix(strings.TrimSpace(c.in.Text), "/"):
 		return c.text(OutcomeNotUnderstood, chat.NotUnderstood), nil
 	}
+	// BR-026 phrases come first (`kategori bulan ini` is a question, not a correction);
+	// an unknown "…?" only when the text is no cancel or correction (SRS-CHT-002).
+	ask, isQuestion := chat.ParseQuestion(c.in.Text)
+	if isQuestion && ask != chat.AskUnknown {
+		return c.answer(ctx, ask)
+	}
 	if cmd, ok := chat.ParseCommand(c.in.Text, c.in.ReplyTo != 0); ok {
 		return c.correct(ctx, cmd)
+	}
+	if isQuestion {
+		return c.text(OutcomeAnswered, chat.UnknownQuestion), nil
 	}
 	return c.entry(ctx)
 }

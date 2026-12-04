@@ -97,11 +97,11 @@ func (a *App) buildModules() error {
 	report := reporting.New(reporting.Deps{
 		Clock: a.Clock, Tokens: a.Tokens, Members: house.Resolver(), Spending: led.Spending(), Transactions: led.Transactions(), Budgets: budget.Budgets(),
 	})
-	// capture (MVP 2, ADR-0025) reads the ledger history snapshot and records imports
-	// through the ledger TransactionWriter.
+	// capture (MVP 2, ADR-0025) reads the ledger history snapshot, records through the
+	// ledger TransactionWriter and answers chat questions from reporting's overview.
 	capt := capture.New(capture.Deps{
 		UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Members: house.Resolver(), History: led.History(), Writer: led.Writer(),
-		Households: house.Primary(), Users: ident.Directory(), WebBaseURL: a.Cfg.WebBaseURL,
+		Households: house.Primary(), Users: ident.Directory(), Overview: report.Overview(), WebBaseURL: a.Cfg.WebBaseURL,
 		Log: a.Log, Chat: capture.ChatConfig{Token: a.Cfg.TelegramBotToken, APIBase: a.Cfg.TelegramAPIBase, Fake: a.Cfg.TelegramFake, SelfURL: selfURL(a.Cfg.HTTPAddr)},
 	})
 	a.modules = []module{ident, house, led, budget, report, notif, capt}

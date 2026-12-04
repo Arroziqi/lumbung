@@ -809,7 +809,7 @@ func (q *Queries) PreviousPrices(ctx context.Context, arg PreviousPricesParams) 
 }
 
 const recentTransactions = `-- name: RecentTransactions :many
-SELECT t.id, t.transaction_date, t.description, t.total_amount, t.item_count,
+SELECT t.id, t.transaction_date, t.description, t.total_amount, t.item_count, t.created_by,
        c.id AS category_id, c.name AS category_name, c.icon, c.color, c.archived_at,
        COALESCE((SELECT i.name FROM ledger.transaction_items i
                  WHERE i.transaction_id = t.id AND i.household_id = t.household_id
@@ -833,6 +833,7 @@ type RecentTransactionsRow struct {
 	Description     pgtype.Text
 	TotalAmount     int64
 	ItemCount       int16
+	CreatedBy       uuid.UUID
 	CategoryID      uuid.UUID
 	CategoryName    string
 	Icon            pgtype.Text
@@ -858,6 +859,7 @@ func (q *Queries) RecentTransactions(ctx context.Context, arg RecentTransactions
 			&i.Description,
 			&i.TotalAmount,
 			&i.ItemCount,
+			&i.CreatedBy,
 			&i.CategoryID,
 			&i.CategoryName,
 			&i.Icon,
