@@ -157,7 +157,7 @@ ORDER BY total DESC, lower(c.name), c.id;
 -- name: RecentTransactions :many
 -- TransactionReader.Recent (AC-018-1): the latest live transactions dated on or before
 -- @up_to, in history order (SRS-TRX-011), with their category and first item name.
-SELECT t.id, t.transaction_date, t.description, t.total_amount, t.item_count,
+SELECT t.id, t.transaction_date, t.description, t.total_amount, t.item_count, t.created_by,
        c.id AS category_id, c.name AS category_name, c.icon, c.color, c.archived_at,
        COALESCE((SELECT i.name FROM ledger.transaction_items i
                  WHERE i.transaction_id = t.id AND i.household_id = t.household_id

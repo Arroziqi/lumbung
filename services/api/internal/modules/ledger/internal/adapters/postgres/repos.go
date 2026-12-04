@@ -427,6 +427,7 @@ func (r *Transactions) Recent(ctx context.Context, householdID ids.ID, upTo cale
 		out = append(out, app.Summary{
 			ID: x.ID, Date: dateOf(x.TransactionDate), Category: categoryRef(x.CategoryID, x.CategoryName, x.Icon, x.Color, x.ArchivedAt),
 			Total: money.IDR(x.TotalAmount), ItemCount: int(x.ItemCount), Description: textPtr(x.Description), FirstItem: x.FirstItem,
+			CreatedBy: x.CreatedBy,
 		})
 	}
 	return out, nil

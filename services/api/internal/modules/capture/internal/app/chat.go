@@ -74,6 +74,8 @@ const (
 	OutcomeRateLimited = "rate_limited" // over the limit, not answered
 	OutcomeMedia       = "media"
 	OutcomeHelp        = "help"
+	// M10.1.
+	OutcomeAnswered = "answered"
 )
 
 // ChatPerMinute is the message limit per Telegram user (SRS-CHT-011).
@@ -176,6 +178,8 @@ type HandleUpdate struct {
 	State   ChatState
 	History Histories
 	Writer  ChatWriter
+	// Questions (M10.1).
+	Overview Overviews
 }
 
 // errRepeat marks an update processed before (SRS-CHT-009): its transaction rolls back.

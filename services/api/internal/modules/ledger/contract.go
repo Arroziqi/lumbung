@@ -66,6 +66,8 @@ type TransactionSummary struct {
 	ItemCount int
 	// Title is the description, or the first item's name when there is none.
 	Title string
+	// CreatedBy is the member who recorded it (chat answers, AC-035-5).
+	CreatedBy ids.ID
 }
 
 // TransactionReader lists transactions for other modules (reporting, AC-018-1).
@@ -114,7 +116,7 @@ func (t transactions) Recent(ctx context.Context, householdID ids.ID, upTo calen
 	}
 	out := make([]TransactionSummary, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, TransactionSummary{ID: r.ID, Date: r.Date, Category: toRef(r.Category), Total: r.Total, ItemCount: r.ItemCount, Title: r.Title()})
+		out = append(out, TransactionSummary{ID: r.ID, Date: r.Date, Category: toRef(r.Category), Total: r.Total, ItemCount: r.ItemCount, Title: r.Title(), CreatedBy: r.CreatedBy})
 	}
 	return out, nil
 }

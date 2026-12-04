@@ -16,10 +16,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lumbung/services/api/internal/kernel/ids"
+	"lumbung/services/api/internal/modules/budgeting"
 	"lumbung/services/api/internal/modules/capture"
 	"lumbung/services/api/internal/modules/household"
 	"lumbung/services/api/internal/modules/identity"
 	"lumbung/services/api/internal/modules/ledger"
+	"lumbung/services/api/internal/modules/reporting"
 	"lumbung/services/api/internal/platform/auth"
 	"lumbung/services/api/internal/platform/clock"
 	"lumbung/services/api/internal/platform/contracttest"
@@ -53,7 +55,7 @@ func newEnv(t *testing.T) *env {
 // newChatEnv is newEnv with the Telegram channel configured (M9.3 link tests).
 func newChatEnv(t *testing.T, chat capture.ChatConfig) *env {
 	t.Helper()
-	pool := dbtest.New(t, identity.Migrations(), household.Migrations(), ledger.Migrations(), capture.Migrations())
+	pool := dbtest.New(t, identity.Migrations(), household.Migrations(), ledger.Migrations(), budgeting.Migrations(), capture.Migrations())
 	keys, err := auth.NewKeyring(auth.GenerateKey(), "")
 	if err != nil {
 		t.Fatal(err)
@@ -65,9 +67,12 @@ func newChatEnv(t *testing.T, chat capture.ChatConfig) *env {
 	ident := identity.New(identity.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Limiter: ratelimit.New(clock.System{})})
 	house := household.New(household.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Users: ident.Directory(), Limiter: ratelimit.New(clock.System{}), WebBaseURL: "http://web.test"})
 	led := ledger.New(ledger.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), Users: ident.Directory()})
+	bud := budgeting.New(budgeting.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), Spending: led.Spending(), Users: ident.Directory()})
+	rep := reporting.New(reporting.Deps{Clock: clk, Tokens: e.tokens, Members: house.Resolver(), Spending: led.Spending(), Transactions: led.Transactions(), Budgets: bud.Budgets()})
+	bud.Subscribe(bus)
 	capt := capture.New(capture.Deps{
 		UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), History: led.History(), Writer: led.Writer(),
-		Households: house.Primary(), Users: ident.Directory(), WebBaseURL: "http://web.test", Chat: chat,
+		Households: house.Primary(), Users: ident.Directory(), Overview: rep.Overview(), WebBaseURL: "http://web.test", Chat: chat,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	e.capt = capt
@@ -79,6 +84,7 @@ func newChatEnv(t *testing.T, chat capture.ChatConfig) *env {
 	e.h = httptest.NewServer(httpserver.NewRouter(slog.New(slog.NewTextHandler(logOut, nil)), 10*time.Second, pool, func(r chi.Router) {
 		house.Routes(r)
 		led.Routes(r)
+		bud.Routes(r)
 		capt.Routes(r)
 	}))
 	t.Cleanup(e.h.Close)

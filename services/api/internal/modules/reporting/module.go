@@ -34,7 +34,10 @@ type Deps struct {
 }
 
 // Module wires the module's use cases and adapters.
-type Module struct{ http *http.Handlers }
+type Module struct {
+	http     *http.Handlers
+	overview OverviewReader
+}
 
 // New constructs the module.
 func New(d Deps) *Module {
@@ -44,8 +47,11 @@ func New(d Deps) *Module {
 		Weekly:      app.GetWeeklyReport{Deps: core},
 		Monthly:     app.GetMonthlyReport{Deps: core},
 		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
-	}}
+	}, overview: overview{app.GetDashboard{Deps: core}}}
 }
+
+// Overview returns the OverviewReader contract for capture's chat questions (BR-026).
+func (m *Module) Overview() OverviewReader { return m.overview }
 
 // Routes mounts the module's HTTP endpoints under /api/v1.
 func (m *Module) Routes(r chi.Router) { m.http.Routes(r) }
@@ -106,7 +112,7 @@ func (t transactions) Recent(ctx context.Context, householdID ids.ID, upTo calen
 	}
 	out := make([]app.TransactionSummary, 0, len(rows))
 	for _, x := range rows {
-		out = append(out, app.TransactionSummary{ID: x.ID, Date: x.Date, Category: ref(x.Category), Total: x.Total, ItemCount: x.ItemCount, Title: x.Title})
+		out = append(out, app.TransactionSummary{ID: x.ID, Date: x.Date, Category: ref(x.Category), Total: x.Total, ItemCount: x.ItemCount, Title: x.Title, CreatedBy: x.CreatedBy})
 	}
 	return out, nil
 }

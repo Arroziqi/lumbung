@@ -2,7 +2,7 @@
 id: SRS-MVP2
 title: Software Requirements Specification — MVP 2
 status: Accepted
-version: 1.6.0
+version: 1.7.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [PRD-MVP2, SRS-MVP1, GOV-OPEN-QUESTIONS]
@@ -474,7 +474,9 @@ as of today:
 
 A message with an amount token is entry text, not a question, even if it contains these
 words (`bakso 15k hari ini`). Unrecognized questions (a message ending in `?` with no
-amount) get `/bantuan` examples.
+amount) get `/bantuan` examples. The phrases above are recognized before corrections
+(SRS-CHT-002), so `kategori bulan ini` is a question, not a category correction; an
+unrecognized `…?` is considered only after corrections.
 
 ### BR-027 Weekly recap content
 For the week Monday..Sunday that just ended (BR-005): actual, target (or "tidak dilacak"),
@@ -672,6 +674,7 @@ fixed here first, then the code.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.7.0 | 2026-12-04 | BR-026: question phrases before corrections (`kategori bulan ini`), unknown `…?` after (M10.1). |
 | 1.6.0 | 2026-12-04 | §5: retention of chat drafts (7 days after the question), replies and chat entries (30 days); the rate limit counts processed time (M9.4b). |
 | 1.5.0 | 2026-12-03 | BR-025: targets include the open draft; recognition of corrections (a bare `name amount` only as a reply; dated entries stay entries) (M9.4a). |
 | 1.4.0 | 2026-12-03 | SRS-CHT-004 and BR-024: a fixed chat draft is recorded at once and the question edited into the recorded reply; no **Simpan** button, quick-fix buttons instead (Product Owner, M9.4a). |
