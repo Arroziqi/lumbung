@@ -16,6 +16,8 @@ type Recap struct {
 	Over       bool
 	Categories []NamedAmount
 	NextTarget *money.IDR
+	// PriceRises are up to 3 items whose price rose most in the week (SRS-PRC-005).
+	PriceRises []NamedAmount
 }
 
 // RecapText is the weekly recap message (S-20 Weekly recap, AC-036-1, AC-036-7).
@@ -38,6 +40,13 @@ func RecapText(r Recap) string {
 		b.WriteString("\nTerbanyak: " + strings.Join(parts, ", "))
 	} else {
 		b.WriteString("\nBelum ada pengeluaran minggu itu.")
+	}
+	if len(r.PriceRises) > 0 {
+		parts := make([]string, 0, len(r.PriceRises))
+		for _, p := range r.PriceRises {
+			parts = append(parts, p.Name+" +"+Rp(p.Amount))
+		}
+		b.WriteString("\nHarga naik: " + strings.Join(parts, ", "))
 	}
 	if r.NextTarget != nil {
 		fmt.Fprintf(&b, "\nTarget minggu ini: %s", Rp(*r.NextTarget))

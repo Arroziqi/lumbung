@@ -409,5 +409,8 @@ func (x recaps) WeekRecap(ctx context.Context, a actor.Actor, weekStart calendar
 	for _, c := range v.Categories {
 		out.Categories = append(out.Categories, chat.NamedAmount{Name: c.Name, Amount: c.Amount})
 	}
+	for _, p := range v.PriceRises {
+		out.PriceRises = append(out.PriceRises, chat.NamedAmount{Name: p.Name, Amount: p.Change})
+	}
 	return out, nil
 }

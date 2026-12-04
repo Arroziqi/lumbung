@@ -32,6 +32,21 @@ type SpendingReader interface {
 	// TopItems lists up to limit (1..20) item names by spend in from..to, grouped ignoring
 	// case and shown as the latest spelling; ties by name (SRS-RPT-003).
 	TopItems(ctx context.Context, householdID ids.ID, from, to calendar.Date, limit int) ([]ItemSpending, error)
+	// PriceChanges lists the price changes of items bought in from..to (BR-031 rule 5,
+	// SRS-TRX-019): the last unit price in the range against the last one before it, or
+	// against the first one in the range for an item first bought then; rises first, then
+	// by absolute change. Used by the monthly report and the weekly recap.
+	PriceChanges(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]RangePriceChange, error)
+}
+
+// RangePriceChange is an item's price change over a range (BR-031 rule 5).
+type RangePriceChange struct {
+	Name, Unit   string
+	Previous     money.IDR
+	PreviousDate calendar.Date
+	Current      money.IDR
+	CurrentDate  calendar.Date
+	Change       money.IDR // Current − Previous; never 0
 }
 
 // ItemSpending is the spend on one item name in a range.
@@ -117,6 +132,18 @@ func (t transactions) Recent(ctx context.Context, householdID ids.ID, upTo calen
 	out := make([]TransactionSummary, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, TransactionSummary{ID: r.ID, Date: r.Date, Category: toRef(r.Category), Total: r.Total, ItemCount: r.ItemCount, Title: r.Title(), CreatedBy: r.CreatedBy})
+	}
+	return out, nil
+}
+
+func (s spending) PriceChanges(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]RangePriceChange, error) {
+	rows, err := s.uc.PriceChanges(ctx, householdID, from, to)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]RangePriceChange, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, RangePriceChange{Name: r.Name, Unit: r.Unit, Previous: r.Previous, PreviousDate: r.PreviousDate, Current: r.Current, CurrentDate: r.CurrentDate, Change: r.Change()})
 	}
 	return out, nil
 }

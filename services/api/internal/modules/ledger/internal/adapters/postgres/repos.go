@@ -486,3 +486,19 @@ func (r *Transactions) PreviousPrices(ctx context.Context, householdID ids.ID, i
 	}
 	return out, nil
 }
+
+// PriceChanges runs BR-031 rule 5 over a range (PriceChangesInRange).
+func (r *Transactions) PriceChanges(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]app.RangePriceChange, error) {
+	rows, err := r.q(ctx).PriceChangesInRange(ctx, sqlc.PriceChangesInRangeParams{HouseholdID: householdID, DateFrom: date(from), DateTo: date(to)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]app.RangePriceChange, 0, len(rows))
+	for _, x := range rows {
+		out = append(out, app.RangePriceChange{
+			Name: x.Name, Unit: x.Unit, Previous: money.IDR(x.PreviousUnitPrice), PreviousDate: dateOf(x.PreviousDate),
+			Current: money.IDR(x.CurrentUnitPrice), CurrentDate: dateOf(x.CurrentDate),
+		})
+	}
+	return out, nil
+}

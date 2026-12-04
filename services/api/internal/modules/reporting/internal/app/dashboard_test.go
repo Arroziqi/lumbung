@@ -19,11 +19,13 @@ type fixed time.Time
 func (f fixed) Now() time.Time { return time.Time(f) }
 
 type fakeSpending struct {
-	days     map[string]money.IDR
-	from, to calendar.Date
-	catRange [2]calendar.Date
-	topLimit int
-	err      error
+	days       map[string]money.IDR
+	from, to   calendar.Date
+	catRange   [2]calendar.Date
+	topLimit   int
+	err        error
+	priceRange [2]calendar.Date
+	changes    []PriceChange
 }
 
 func (f *fakeSpending) ByDay(_ context.Context, _ ids.ID, from, to calendar.Date) (map[string]money.IDR, error) {
@@ -40,6 +42,11 @@ func (f *fakeSpending) ByDay(_ context.Context, _ ids.ID, from, to calendar.Date
 func (f *fakeSpending) ByCategory(_ context.Context, _ ids.ID, from, to calendar.Date) ([]domain.Share[CategoryRef], error) {
 	f.catRange = [2]calendar.Date{from, to}
 	return []domain.Share[CategoryRef]{{Category: CategoryRef{Name: "Makan"}, Amount: 400}, {Category: CategoryRef{Name: "Dapur"}, Amount: 70}}, nil
+}
+
+func (f *fakeSpending) PriceChanges(_ context.Context, _ ids.ID, from, to calendar.Date) ([]PriceChange, error) {
+	f.priceRange = [2]calendar.Date{from, to}
+	return f.changes, f.err
 }
 
 func (f *fakeSpending) TopItems(_ context.Context, _ ids.ID, from, to calendar.Date, limit int) ([]ItemSpending, error) {

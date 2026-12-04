@@ -22,6 +22,15 @@ type CategoryRef struct {
 	Archived bool
 }
 
+// PriceChange is an item's price change over a range (BR-031 rule 5).
+type PriceChange struct {
+	Name, Unit   string
+	Previous     money.IDR
+	PreviousDate calendar.Date
+	Current      money.IDR
+	Change       money.IDR
+}
+
 // TransactionSummary is one row of the recent list (contract TransactionSummary).
 type TransactionSummary struct {
 	ID        ids.ID
@@ -41,6 +50,8 @@ type Spending interface {
 	ByCategory(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]domain.Share[CategoryRef], error)
 	// TopItems returns up to limit item names by spend in from..to.
 	TopItems(ctx context.Context, householdID ids.ID, from, to calendar.Date, limit int) ([]ItemSpending, error)
+	// PriceChanges lists BR-031 rule 5 changes in from..to, rises first (ledger order).
+	PriceChanges(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]PriceChange, error)
 }
 
 // ItemSpending is the spend on one item name (contract ItemSpending).

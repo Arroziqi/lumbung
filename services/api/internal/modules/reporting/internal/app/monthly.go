@@ -20,6 +20,8 @@ type MonthlyReport struct {
 	Categories []domain.Share[CategoryRef]
 	Weeks      []domain.Week
 	TopItems   []ItemSpending
+	// PriceChanges is "Harga berubah bulan ini" (SRS-PRC-004, BR-031 rule 5).
+	PriceChanges []PriceChange
 }
 
 // GetMonthlyReport builds the monthly report (any member; US-020, US-021).
@@ -57,6 +59,10 @@ func (uc GetMonthlyReport) Execute(ctx context.Context, a actor.Actor, period st
 	if err != nil {
 		return MonthlyReport{}, err
 	}
+	changes, err := uc.Spending.PriceChanges(ctx, a.HouseholdID, p.First(), p.Last())
+	if err != nil {
+		return MonthlyReport{}, err
+	}
 	actual := actuals(byDay)
 	total := actual(p.First(), p.Last())
 	var budget *domain.Budget
@@ -67,10 +73,11 @@ func (uc GetMonthlyReport) Execute(ctx context.Context, a actor.Actor, period st
 		amount = &v
 	}
 	return MonthlyReport{
-		Period:     p,
-		Month:      domain.MonthFigures(amount, total),
-		Categories: domain.Breakdown(cats, total),
-		Weeks:      domain.MonthWeeks(p, budget, today(a, uc.Clock.Now()), actual),
-		TopItems:   items,
+		Period:       p,
+		Month:        domain.MonthFigures(amount, total),
+		Categories:   domain.Breakdown(cats, total),
+		Weeks:        domain.MonthWeeks(p, budget, today(a, uc.Clock.Now()), actual),
+		TopItems:     items,
+		PriceChanges: changes,
 	}, nil
 }

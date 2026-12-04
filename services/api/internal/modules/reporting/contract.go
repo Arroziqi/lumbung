@@ -121,6 +121,14 @@ type WeekRecap struct {
 	Categories []CategoryAmount
 	// NextTarget is the target of the week after (the current week); nil when untracked.
 	NextTarget *money.IDR
+	// PriceRises are up to 3 items whose price rose most in the week (SRS-PRC-005).
+	PriceRises []PriceRise
+}
+
+// PriceRise is an item whose unit price rose (BR-031).
+type PriceRise struct {
+	Name   string
+	Change money.IDR
 }
 
 // RecapReader computes a week's recap for a member.
@@ -141,6 +149,9 @@ func (r recap) WeekRecap(ctx context.Context, a actor.Actor, weekStart calendar.
 	}
 	for _, c := range x.Categories {
 		out.Categories = append(out.Categories, CategoryAmount{Name: c.Category.Name, Amount: c.Amount})
+	}
+	for _, c := range x.Rises {
+		out.PriceRises = append(out.PriceRises, PriceRise{Name: c.Name, Change: c.Change})
 	}
 	return out, nil
 }

@@ -7,6 +7,7 @@ import { cn } from '@/shared/lib/cn';
 import { formatIDR } from '@/shared/lib/money';
 import { Button } from '@/shared/ui/button';
 import { Notice } from '@/shared/ui/notice';
+import { PriceChangeBadge, usePriceChangeText } from '@/shared/ui/price-change-badge';
 import { ScrollRegion } from '@/shared/ui/scroll-region';
 import { useMonthlyReport, type MonthlyReport } from '../api/monthly';
 import { addPeriod, formatPercent, formatPeriod, formatWeek } from '../model/format';
@@ -147,6 +148,50 @@ function Report({ r }: { r: MonthlyReport }) {
           </table>
         </ScrollRegion>
       </section>
+      <PriceChanges rows={r.price_changes} />
     </>
+  );
+}
+
+/**
+ * S-12 "Harga berubah bulan ini" (SRS-PRC-004, BR-031 rule 5; UX spec MVP 2 §3.5): three
+ * columns so it fits 390 px — Barang with "per unit", Harga "old → new", Selisih with the
+ * badge. Rows come ordered from the server (rises first).
+ */
+function PriceChanges({ rows }: { rows: MonthlyReport['price_changes'] }) {
+  const t = useTranslations('reporting.monthly');
+  const changeText = usePriceChangeText();
+  return (
+    <section className={card} aria-labelledby="m-prices">
+      <h2 id="m-prices" className="text-heading text-text">{t('prices')}</h2>
+      {rows.length === 0 ? (
+        <p className="text-body-sm text-text-muted">{t('noPriceChanges')}</p>
+      ) : (
+        <ScrollRegion aria-label={t('scrollPrices')} className="rounded-md border border-border">
+          <table className="w-full text-body-sm tabular-nums">
+            <thead className="bg-primary-soft text-left text-caption text-primary-text">
+              <tr><th className={th}>{t('item')}</th><th className={th}>{t('price')}</th><th className={cn(th, 'text-right')}>{t('change')}</th></tr>
+            </thead>
+            <tbody>
+              {rows.map((c) => (
+                <tr key={`${c.name}/${c.unit}`} className="border-t border-border even:bg-surface-muted/50">
+                  <td className="px-3 py-2 text-text">
+                    <span className="block">{c.name}</span>
+                    <span className="block text-caption text-text-muted">{t('perUnit', { unit: c.unit })}</span>
+                  </td>
+                  <td className="px-3 py-2 text-text">{formatIDR(c.previous_unit_price)} → {formatIDR(c.current_unit_price)}</td>
+                  <td className="px-3 py-2 text-right">
+                    <span className="inline-flex items-center justify-end gap-2">
+                      <span>{c.change > 0 ? '+' : '−'}{formatIDR(Math.abs(c.change))}</span>
+                      <PriceChangeBadge change={c.change} detail={changeText(c, c.name)} />
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollRegion>
+      )}
+    </section>
   );
 }

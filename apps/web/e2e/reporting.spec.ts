@@ -188,6 +188,15 @@ test.describe('reporting', () => {
     await expect(items.nth(1)).toHaveText(/^telur2×Rp58\.000$/);
     await expect(page.getByText('Kulkas')).toHaveCount(0);
 
+    // SRS-PRC-004 (AC-037-6): "Telur" then "telur" this month → one change, first → last price.
+    const prices = page.getByRole('region', { name: 'Harga berubah bulan ini' }).locator('tbody tr');
+    await expect(prices).toHaveCount(1);
+    await expect(prices.nth(0)).toContainText('telur');
+    await expect(prices.nth(0)).toContainText('per pcs');
+    await expect(prices.nth(0)).toContainText('Rp28.000 → Rp30.000');
+    await expect(prices.nth(0)).toContainText('+Rp2.000');
+    await expect(prices.nth(0).getByRole('img', { name: /^telur: Naik Rp2\.000 dari Rp28\.000/ })).toBeVisible();
+
     // Weeks: one row per week of the month; this week "Berjalan" with the spending.
     const weeks = page.getByRole('region', { name: 'Per minggu' }).locator('tbody tr');
     expect(await weeks.count()).toBeGreaterThanOrEqual(4);
@@ -198,6 +207,7 @@ test.describe('reporting', () => {
     // Month navigation: last month has no budget.
     await page.getByRole('link', { name: 'Bulan sebelumnya' }).click();
     await expect(summary.getByText('Belum diatur')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Harga berubah bulan ini' })).toContainText('Belum ada harga yang berubah bulan ini.');
     await expect(summary.getByLabel('Pengeluaran')).toHaveText('Rp0');
   });
 });

@@ -608,7 +608,13 @@
       "untracked": "Tidak dilacak",
       "overTarget": "Di atas target",
       "scrollItems": "Isi tabel barang, bisa digeser ke samping",
-      "scrollWeeks": "Isi tabel minggu, bisa digeser ke samping"
+      "scrollWeeks": "Isi tabel minggu, bisa digeser ke samping",
+      "prices": "Harga berubah bulan ini",
+      "noPriceChanges": "Belum ada harga yang berubah bulan ini.",
+      "price": "Harga",
+      "change": "Selisih",
+      "perUnit": "per {unit}",
+      "scrollPrices": "Isi tabel harga, bisa digeser ke samping"
     }
   },
   "priceChange": {

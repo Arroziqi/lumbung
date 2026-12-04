@@ -18,6 +18,7 @@ type txs struct {
 	deleted   map[ids.ID]bool
 	lastRange [2]calendar.Date
 	lastLimit int
+	changes   []RangePriceChange
 }
 
 func (s *txs) Insert(_ context.Context, t domain.Transaction) error {
@@ -111,6 +112,11 @@ func (s *txs) Recent(_ context.Context, _ ids.ID, upTo calendar.Date, limit int)
 	s.lastRange, s.lastLimit = [2]calendar.Date{upTo, upTo}, limit
 	return nil, nil
 }
+func (s *txs) PriceChanges(_ context.Context, _ ids.ID, from, to calendar.Date) ([]RangePriceChange, error) {
+	s.lastRange = [2]calendar.Date{from, to}
+	return s.changes, nil
+}
+
 func (s *txs) TopItems(_ context.Context, _ ids.ID, from, to calendar.Date, limit int) ([]ItemSpending, error) {
 	s.lastRange, s.lastLimit = [2]calendar.Date{from, to}, limit
 	return []ItemSpending{{Name: "Telur", Amount: 28_000, Times: 1}}, nil
