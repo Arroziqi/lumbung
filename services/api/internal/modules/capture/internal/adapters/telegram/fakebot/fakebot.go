@@ -185,11 +185,13 @@ func (s *Server) record(w http.ResponseWriter, method string, body map[string]js
 // chat_id to from_id) or, with callback_data, a press of a button on message_id;
 // reply_to makes the message a reply.
 type Inject struct {
-	FromID       int64  `json:"from_id"`
-	ChatID       int64  `json:"chat_id"`
-	ChatType     string `json:"chat_type"`
-	Text         string `json:"text"`
-	Photo        bool   `json:"photo"`
+	FromID   int64  `json:"from_id"`
+	ChatID   int64  `json:"chat_id"`
+	ChatType string `json:"chat_type"`
+	Text     string `json:"text"`
+	Photo    bool   `json:"photo"`
+	// Document sends a file with this name (SRS-CHT-008).
+	Document     string `json:"document"`
 	CallbackData string `json:"callback_data"`
 	MessageID    int64  `json:"message_id"`
 	FirstName    string `json:"first_name"`
@@ -229,6 +231,9 @@ func (s *Server) Push(in Inject) int64 {
 		u["callback_query"] = map[string]any{"id": "cb" + strconv.FormatInt(s.nextID, 10), "from": from, "message": msg, "data": in.CallbackData}
 	case in.Photo:
 		msg["photo"] = []map[string]any{{"file_id": "f", "width": 1, "height": 1}}
+		u["message"] = msg
+	case in.Document != "":
+		msg["document"] = map[string]any{"file_id": "d", "file_name": in.Document}
 		u["message"] = msg
 	default:
 		msg["text"] = in.Text

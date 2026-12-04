@@ -34,7 +34,7 @@ func TestApp_TelegramFake(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(app.Jobs.Names(), ","); got != "capture.reply-retry" {
+	if got := strings.Join(app.Jobs.Names(), ","); got != "capture.cleanup,capture.reply-retry" {
 		t.Fatalf("jobs %q", got)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -115,8 +115,8 @@ func TestApp_ChatDisabled(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer app.Pool.Close()
-	if len(app.Jobs.Names()) != 0 {
-		t.Fatalf("jobs without chat: %v", app.Jobs.Names())
+	if got := strings.Join(app.Jobs.Names(), ","); got != "capture.cleanup" { // retention runs without chat too
+		t.Fatalf("jobs without chat: %v", got)
 	}
 	if selfURL(":8080") != "http://127.0.0.1:8080" || selfURL("127.0.0.1:8082") != "http://127.0.0.1:8082" {
 		t.Fatal("selfURL")

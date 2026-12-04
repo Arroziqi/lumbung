@@ -66,7 +66,7 @@ func New(d Deps) *Module {
 	return &Module{
 		http: h, seed: app.SeedDefaults{Deps: core}, spending: spending{app.Spending{Deps: core}},
 		recent: transactions{app.RecentTransactions{Deps: core}}, history: history{app.HistorySnapshot{Deps: core}},
-		writer: writer{many: app.RecordMany{Deps: core}, one: app.RecordTransaction{Deps: core}, delete: app.DeleteTransaction{Deps: core}},
+		writer: writer{many: app.RecordMany{Deps: core}, one: app.RecordTransaction{Deps: core}, delete: app.DeleteTransaction{Deps: core}, get: app.GetTransaction{Deps: core}, update: app.UpdateTransaction{Deps: core}},
 	}
 }
 

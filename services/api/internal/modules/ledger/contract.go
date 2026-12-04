@@ -225,6 +225,13 @@ type TransactionWriter interface {
 	// NotFound when it is unknown, another household's or already deleted; Forbidden
 	// when the actor is neither its creator nor an owner.
 	Delete(ctx context.Context, a actor.Actor, id ids.ID) error
+	// Get reads a live transaction of the actor's household with its version (apperr
+	// NotFound otherwise), for corrections by chat (BR-025).
+	Get(ctx context.Context, a actor.Actor, id ids.ID) (RecordedTransaction, error)
+	// Update replaces the category, date and items of a transaction at version (MVP 1
+	// update rules, SRS-TRX-005..008, 010; the description is kept). apperr Conflict
+	// `version_conflict` when it changed meanwhile (SRS-CHT-006 retries once).
+	Update(ctx context.Context, a actor.Actor, id ids.ID, version int, input NewTransaction) (RecordedTransaction, error)
 }
 
 // RecordedItem is one stored item with the amounts the ledger computed (BR-002).
@@ -246,9 +253,10 @@ type PriceChange struct {
 	Change       money.IDR
 }
 
-// RecordedTransaction is what Record stored.
+// RecordedTransaction is a stored transaction as capture reads it.
 type RecordedTransaction struct {
 	ID       ids.ID
+	Version  int
 	Date     calendar.Date
 	Category CategoryRef
 	Total    money.IDR
@@ -259,6 +267,8 @@ type writer struct {
 	many   app.RecordMany
 	one    app.RecordTransaction
 	delete app.DeleteTransaction
+	get    app.GetTransaction
+	update app.UpdateTransaction
 }
 
 func recordCmd(in NewTransaction) app.RecordCmd {
@@ -301,8 +311,12 @@ func (w writer) Record(ctx context.Context, a actor.Actor, input NewTransaction)
 	if err != nil {
 		return RecordedTransaction{}, err
 	}
+	return recorded(v), nil
+}
+
+func recorded(v app.TransactionView) RecordedTransaction {
 	out := RecordedTransaction{
-		ID: v.ID, Date: v.Date, Total: v.Total,
+		ID: v.ID, Version: v.Version, Date: v.Date, Total: v.Total,
 		Category: CategoryRef{ID: v.Category.ID, Name: v.Category.Name, Icon: v.Category.Icon, Color: v.Category.Color, Archived: v.Category.Archived()},
 	}
 	for _, it := range v.Items {
@@ -312,7 +326,25 @@ func (w writer) Record(ctx context.Context, a actor.Actor, input NewTransaction)
 		}
 		out.Items = append(out.Items, ri)
 	}
-	return out, nil
+	return out
+}
+
+func (w writer) Get(ctx context.Context, a actor.Actor, id ids.ID) (RecordedTransaction, error) {
+	v, err := w.get.Execute(ctx, a, id)
+	if err != nil {
+		return RecordedTransaction{}, err
+	}
+	return recorded(v), nil
+}
+
+func (w writer) Update(ctx context.Context, a actor.Actor, id ids.ID, version int, input NewTransaction) (RecordedTransaction, error) {
+	in := recordCmd(input)
+	cat, date := in.CategoryID, in.Header.Date
+	v, err := w.update.Execute(ctx, a, id, app.UpdateCmd{Version: &version, CategoryID: &cat, Date: &date, Items: in.Items, ItemsSet: true})
+	if err != nil {
+		return RecordedTransaction{}, err
+	}
+	return recorded(v), nil
 }
 
 func (w writer) Delete(ctx context.Context, a actor.Actor, id ids.ID) error {

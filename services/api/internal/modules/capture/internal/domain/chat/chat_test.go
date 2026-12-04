@@ -124,3 +124,20 @@ func TestDescribe_SRSCHT004(t *testing.T) {
 		t.Fatalf("question %q", q)
 	}
 }
+
+// S-20 Corrected; AC-031-10 lists the choices and changes nothing.
+func TestCorrectedAndNotChanged_BR025(t *testing.T) {
+	r := Recorded{
+		Items:    []RecordedItem{{Name: "teh", Qty: "1", Unit: "pcs", UnitPrice: 12000, Subtotal: 12000}, {Name: "gula", Qty: "1", Unit: "pcs", UnitPrice: 15000, Subtotal: 15000}},
+		Total:    27000,
+		Category: "Makan & Minum",
+		Date:     calendar.NewDate(2026, time.December, 2),
+	}
+	if got := CorrectedText(r); !strings.HasPrefix(got, "✏️ Diubah · 2 item · Rp27.000\nteh Rp12.000") {
+		t.Fatalf("corrected %q", got)
+	}
+	got := NotChanged([]Problem{{Text: `kategori "jajan" tidak ada`, Choices: []string{"Makan & Minum", "Belanja"}}})
+	if got != "Belum diubah:\n• kategori \"jajan\" tidak ada Pilihan: Makan & Minum, Belanja" {
+		t.Fatalf("not changed %q", got)
+	}
+}

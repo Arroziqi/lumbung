@@ -50,3 +50,17 @@ FOR UPDATE;
 
 -- name: CancelChatEntry :exec
 UPDATE capture.chat_entries SET cancelled_at = @now WHERE transaction_id = @transaction_id AND cancelled_at IS NULL;
+
+-- name: RetargetReplies :exec
+-- A draft recorded: replies to its question now target the transaction (BR-025).
+UPDATE capture.outbox SET subject_id = @transaction_id WHERE subject_id = @draft_id;
+
+-- name: UpdateChatEntrySummary :exec
+UPDATE capture.chat_entries SET summary = @summary WHERE transaction_id = @transaction_id;
+
+-- name: RecentUpdatesFrom :one
+-- Updates of a Telegram user since a time, and how many were answered "terlalu cepat"
+-- (SRS-CHT-011).
+SELECT count(*)::int AS total, (count(*) FILTER (WHERE outcome = 'too_fast'))::int AS warned
+FROM capture.telegram_updates
+WHERE from_id = @from_id AND received_at > @since;

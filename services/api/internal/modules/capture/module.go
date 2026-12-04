@@ -76,6 +76,7 @@ type Module struct {
 	http    *http.Handlers
 	poller  *telegram.Poller
 	deliver app.DeliverReplies
+	cleanup app.Cleanup
 	fake    *fakebot.Server
 }
 
@@ -98,6 +99,7 @@ func New(d Deps) *Module {
 		},
 		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
 	}
+	m.cleanup = app.Cleanup{Repo: postgres.NewCleanup(d.UoW), Imports: imports, Clock: d.Clock, Log: d.Log}
 	m.chat(d)
 	return m
 }
@@ -173,18 +175,22 @@ func (m *Module) chat(d Deps) {
 	}
 }
 
+// CleanupEvery is the interval of the retention job (SRS-CHT-010, SRS-IMP-011).
+const CleanupEvery = time.Hour
+
 // ReplyRetryEvery is the outbox retry interval (ADR-0027 rule 2).
 const ReplyRetryEvery = 5 * time.Second
 
 // Jobs are capture's periodic jobs (ADR-0027): the reply retry when chat runs.
 func (m *Module) Jobs() []jobs.Job {
+	out := []jobs.Job{{Name: "capture.cleanup", Every: CleanupEvery, Run: m.cleanup.Execute}}
 	if m.poller == nil {
-		return nil
+		return out
 	}
-	return []jobs.Job{{Name: "capture.reply-retry", Every: ReplyRetryEvery, Run: func(ctx context.Context) error {
+	return append(out, jobs.Job{Name: "capture.reply-retry", Every: ReplyRetryEvery, Run: func(ctx context.Context) error {
 		_, err := m.deliver.Execute(ctx)
 		return err
-	}}}
+	}})
 }
 
 // Background starts the Telegram poller (one per database, ADR-0026 rule 3); wait
@@ -290,16 +296,31 @@ func (w writer) RecordMany(ctx context.Context, a actor.Actor, txs []app.NewTran
 	return w.w.RecordMany(ctx, a, in)
 }
 
-func (w writer) Record(ctx context.Context, a actor.Actor, t app.NewTransaction) (app.RecordedTx, error) {
+func newTx(t app.NewTransaction) ledger.NewTransaction {
 	x := ledger.NewTransaction{CategoryID: t.CategoryID, Date: t.Date, Description: t.Description}
 	for _, it := range t.Items {
 		x.Items = append(x.Items, ledger.NewItem{Name: it.Name, Quantity: it.Quantity.String(), Unit: it.Unit, UnitPrice: it.UnitPrice, LineTotal: it.LineTotal})
 	}
-	rec, err := w.w.Record(ctx, a, x)
-	if err != nil {
-		return app.RecordedTx{}, err
-	}
-	out := app.RecordedTx{ID: rec.ID, Date: rec.Date, Category: rec.Category.Name, Total: rec.Total}
+	return x
+}
+
+func (w writer) Record(ctx context.Context, a actor.Actor, t app.NewTransaction) (app.RecordedTx, error) {
+	rec, err := w.w.Record(ctx, a, newTx(t))
+	return recordedTx(rec), err
+}
+
+func (w writer) Get(ctx context.Context, a actor.Actor, id ids.ID) (app.RecordedTx, error) {
+	rec, err := w.w.Get(ctx, a, id)
+	return recordedTx(rec), err
+}
+
+func (w writer) Update(ctx context.Context, a actor.Actor, id ids.ID, version int, t app.NewTransaction) (app.RecordedTx, error) {
+	rec, err := w.w.Update(ctx, a, id, version, newTx(t))
+	return recordedTx(rec), err
+}
+
+func recordedTx(rec ledger.RecordedTransaction) app.RecordedTx {
+	out := app.RecordedTx{ID: rec.ID, Version: rec.Version, Date: rec.Date, CategoryID: rec.Category.ID, Category: rec.Category.Name, Total: rec.Total}
 	for _, it := range rec.Items {
 		ri := chat.RecordedItem{Name: it.Name, Qty: it.Quantity, Unit: it.Unit, Basis: it.Basis, UnitPrice: it.UnitPrice, Subtotal: it.Subtotal}
 		if it.PriceChange != nil {
@@ -307,7 +328,7 @@ func (w writer) Record(ctx context.Context, a actor.Actor, t app.NewTransaction)
 		}
 		out.Items = append(out.Items, ri)
 	}
-	return out, nil
+	return out
 }
 
 func (w writer) Delete(ctx context.Context, a actor.Actor, id ids.ID) error {

@@ -128,3 +128,19 @@ func (r *Chat) LastEntry(ctx context.Context, userID, householdID ids.ID) (app.C
 func (r *Chat) CancelEntry(ctx context.Context, transactionID ids.ID, now time.Time) error {
 	return r.q(ctx).CancelChatEntry(ctx, sqlc.CancelChatEntryParams{TransactionID: transactionID, Now: ts(now)})
 }
+
+// RetargetReplies makes replies about a draft be about its transaction.
+func (r *Chat) RetargetReplies(ctx context.Context, draftID, transactionID ids.ID) error {
+	return r.q(ctx).RetargetReplies(ctx, sqlc.RetargetRepliesParams{DraftID: uid(draftID), TransactionID: uid(transactionID)})
+}
+
+// UpdateEntrySummary stores an entry's summary after a correction.
+func (r *Chat) UpdateEntrySummary(ctx context.Context, transactionID ids.ID, summary string) error {
+	return r.q(ctx).UpdateChatEntrySummary(ctx, sqlc.UpdateChatEntrySummaryParams{TransactionID: transactionID, Summary: summary})
+}
+
+// RecentFrom counts a Telegram user's updates since a time (SRS-CHT-011).
+func (r *Chat) RecentFrom(ctx context.Context, fromID int64, since time.Time) (int, int, error) {
+	x, err := r.q(ctx).RecentUpdatesFrom(ctx, sqlc.RecentUpdatesFromParams{FromID: i8(fromID), Since: ts(since)})
+	return int(x.Total), int(x.Warned), err
+}

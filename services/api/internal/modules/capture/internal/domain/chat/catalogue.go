@@ -24,7 +24,7 @@ const (
 	// Unlinked confirms /putus (SRS-CHN-006).
 	Unlinked = "Akun Telegram kamu sudah diputus dari Lumbung."
 	// NotUnderstood answers text with nothing to record.
-	NotUnderstood = "Belum paham. Coba kirim mis. teh 10k atau teh 10k, gula 15k."
+	NotUnderstood = "Belum paham. Coba kirim mis. teh 10k atau teh 10k, gula 15k. Ketik /bantuan untuk contoh lain."
 	// TooLong answers entry text over 8 000 characters (SRS-PRS-004).
 	TooLong = "Pesannya terlalu panjang (maks. 8.000 karakter). Kirim dalam beberapa pesan."
 	// Discarded edits a draft question after Buang (AC-029-4).
@@ -37,8 +37,25 @@ const (
 	Refused = "Kamu hanya bisa mengubah catatanmu sendiri. Pemilik rumah tangga bisa mengubah catatan siapa pun."
 	// NothingToFix answers a cancel or correction without a target.
 	NothingToFix = "Belum ada catatan dari chat untuk diubah. Balas pesan Lumbung yang mau diubah."
-	// CorrectionSoon answers a correction of a recorded transaction until M9.4b.
-	CorrectionSoon = "Mengubah catatan lewat chat segera hadir. Untuk sekarang ubah di aplikasi Lumbung, atau balas batal lalu kirim ulang."
+	// LastItemEntry answers removing the last item of a recorded transaction (AC-031-5).
+	LastItemEntry = "Itu barang terakhir. Balas batal untuk membatalkan catatan ini."
+	// Deleted answers a correction of a transaction deleted meanwhile (e.g. on the web).
+	Deleted = "Catatan ini sudah dihapus."
+	// UpdateFailed answers a correction the ledger refused.
+	UpdateFailed = "Belum bisa diubah. Coba lagi sebentar, atau ubah di aplikasi Lumbung."
+	// TooFast answers the first message over 30 per minute (SRS-CHT-011, S-20).
+	TooFast = "Terlalu cepat, tunggu sebentar ya."
+	// Media answers a photo, voice note, sticker or other file (SRS-CHT-008, S-20).
+	Media = "Aku baru bisa baca teks. Untuk struk, ubah foto jadi tabel (lihat Format tabel Lumbung di aplikasi) lalu kirim teksnya."
+	// ImportFile answers a CSV or XLSX document (SRS-CHT-008).
+	ImportFile = "File CSV atau Excel bisa diimpor lewat aplikasi: buka Lumbung → Transaksi → Impor."
+	// Help answers /bantuan (SRS-CHT-014).
+	Help = "Cara pakai Lumbung di Telegram:\n" +
+		"• Catat: teh 10k · teh 10k, gula 15k · bakso 25k kemarin · kopi 18k #makan\n" +
+		"• Tempel struk atau tabel juga bisa.\n" +
+		"• Batalkan: tekan Batalkan, atau balas batal.\n" +
+		"• Ubah (balas pesan Lumbung, atau langsung untuk catatan terakhir): harga teh 12k · kategori jajan · tanggal kemarin · tambah es batu 5k · hapus teh · ganti teh jadi teh botol\n" +
+		"• /putus memutus akun Telegram dari Lumbung."
 	// Stale answers a button that no longer applies (a closed or changed draft).
 	Stale = "Pilihan ini sudah tidak berlaku."
 	// LastItem answers removing the last item of a draft (BR-025).

@@ -36,6 +36,8 @@ type Incoming struct {
 	FromHandle  string // Telegram username, without @
 	Text        string
 	Media       bool   // photo, voice, sticker, document… (SRS-CHT-008)
+	FileName    string // a document's file name and MIME type (CSV/XLSX → Impor)
+	FileType    string
 	CallbackID  string // a button press
 	CallbackRef string // the button's data
 	// ReplyTo is the message this one replies to (0 = none): a reply to a bot message
@@ -66,7 +68,16 @@ const (
 	OutcomeRefused       = "refused"
 	OutcomeNotUnderstood = "not_understood"
 	OutcomeFailed        = "failed" // the ledger refused the draft
+	// M9.4b.
+	OutcomeCorrected   = "corrected"
+	OutcomeTooFast     = "too_fast"     // over the limit, answered once a minute
+	OutcomeRateLimited = "rate_limited" // over the limit, not answered
+	OutcomeMedia       = "media"
+	OutcomeHelp        = "help"
 )
+
+// ChatPerMinute is the message limit per Telegram user (SRS-CHT-011).
+const ChatPerMinute = 30
 
 // UpdateLog is one processed update (SRS-CHT-010). Text is kept only for a linked
 // user's messages (removed after 30 days, M9.4b); never for unlinked senders, commands
@@ -118,6 +129,9 @@ type ChatRepo interface {
 	LogUpdate(ctx context.Context, row UpdateLog) (bool, error)
 	// LastUpdateID is the highest processed update_id (0 when none).
 	LastUpdateID(ctx context.Context) (int64, error)
+	// RecentFrom counts a Telegram user's logged updates since a time, and how many of
+	// them were answered "terlalu cepat" (SRS-CHT-011).
+	RecentFrom(ctx context.Context, fromID int64, since time.Time) (total, warned int, err error)
 	Enqueue(ctx context.Context, id ids.ID, updateID int64, r Reply, now time.Time) error
 	// Due locks up to limit undelivered rows whose next attempt is due (SKIP LOCKED), oldest first.
 	Due(ctx context.Context, now time.Time, limit int) ([]OutboxRow, error)
@@ -183,7 +197,10 @@ func (uc HandleUpdate) Execute(ctx context.Context, in Incoming) error {
 			row.Outcome = OutcomePrivateOnly
 			replies = []Reply{{Method: MethodSend, ChatID: in.ChatID, Text: chat.PrivateOnly}}
 		default:
-			res, err := uc.private(ctx, in, now)
+			res, err := uc.limit(ctx, in, now)
+			if err == nil && res.outcome == "" {
+				res, err = uc.private(ctx, in, now)
+			}
 			if err != nil {
 				return err
 			}
@@ -211,6 +228,24 @@ func (uc HandleUpdate) Execute(ctx context.Context, in Incoming) error {
 		return nil
 	}
 	return err
+}
+
+// limit applies SRS-CHT-011: past 30 updates a minute a Telegram user gets one
+// "terlalu cepat" a minute and is otherwise ignored (a button press is still answered so
+// the client stops waiting). An empty outcome lets the update through.
+func (uc HandleUpdate) limit(ctx context.Context, in Incoming, now time.Time) (result, error) {
+	total, warned, err := uc.Repo.RecentFrom(ctx, in.FromID, now.Add(-time.Minute))
+	if err != nil || total < ChatPerMinute {
+		return result{}, err
+	}
+	var replies []Reply
+	if in.CallbackID != "" {
+		replies = append(replies, Reply{Method: MethodAnswer, ChatID: in.ChatID, CallbackID: in.CallbackID})
+	}
+	if warned > 0 {
+		return result{outcome: OutcomeRateLimited, replies: replies}, nil
+	}
+	return result{outcome: OutcomeTooFast, replies: append(replies, Reply{Method: MethodSend, ChatID: in.ChatID, Text: chat.TooFast})}, nil
 }
 
 // result is what one update produced: the logged outcome, the replies, and whether the
@@ -268,6 +303,8 @@ func (uc HandleUpdate) private(ctx context.Context, in Incoming, now time.Time) 
 		return send(OutcomeNoHousehold, chat.NoHousehold(name, uc.OnboardingURL))
 	case cmd == "/start":
 		return send(OutcomeReceived, chat.Welcome(h.Name, name))
+	case cmd == "/bantuan" || cmd == "/help":
+		return send(OutcomeHelp, chat.Help)
 	}
 	loc, err := time.LoadLocation(h.Timezone)
 	if err != nil || h.Timezone == "" {

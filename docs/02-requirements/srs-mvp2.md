@@ -2,7 +2,7 @@
 id: SRS-MVP2
 title: Software Requirements Specification — MVP 2
 status: Accepted
-version: 1.5.0
+version: 1.6.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [PRD-MVP2, SRS-MVP1, GOV-OPEN-QUESTIONS]
@@ -558,8 +558,8 @@ the actor of a web request or the linked user of a chat.
 | ------ | ---- |
 | Telegram IDs | Telegram user and chat IDs are 64-bit integers: `BIGINT`, JSON string. |
 | Link codes | SHA-256 hash only, with `expires_at`, `used_at`. |
-| Update log | Per SRS-CHT-010; text removed after 30 days by a cleanup job. |
-| Drafts | Stored only for chat drafts awaiting confirmation (≤ 24 h) and import previews (≤ 24 h). Web text drafts are not stored. |
+| Update log | Per SRS-CHT-010; text removed after 30 days by a cleanup job, as are the bot's replies (outbox) and chat entries. The rate limit (SRS-CHT-011) counts updates by the time they were processed. |
+| Drafts | Stored only for chat drafts awaiting confirmation (≤ 24 h; a closed or expired draft is deleted 7 days after the question, so a late answer still gets "kedaluwarsa") and import previews (≤ 24 h). Web text drafts are not stored. |
 | Import history | Household, user, content hash, row count, transaction count, total, confirmed time. |
 | Money, quantity, dates | As MVP 1 (SRS MVP 1 §5). |
 
@@ -672,6 +672,7 @@ fixed here first, then the code.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.6.0 | 2026-12-04 | §5: retention of chat drafts (7 days after the question), replies and chat entries (30 days); the rate limit counts processed time (M9.4b). |
 | 1.5.0 | 2026-12-03 | BR-025: targets include the open draft; recognition of corrections (a bare `name amount` only as a reply; dated entries stay entries) (M9.4a). |
 | 1.4.0 | 2026-12-03 | SRS-CHT-004 and BR-024: a fixed chat draft is recorded at once and the question edited into the recorded reply; no **Simpan** button, quick-fix buttons instead (Product Owner, M9.4a). |
 | 1.3.1 | 2026-12-03 | §6 `confirmImport` named (contract 1.14.0, M8.2b). |

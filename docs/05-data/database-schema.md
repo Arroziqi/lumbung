@@ -2,7 +2,7 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.15.0
+version: 1.16.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
@@ -594,7 +594,16 @@ with `recorded`, `draft`, `draft_fixed`, `discarded`, `expired`, `cancelled`, `r
 fixes applied so far, and parsed again on every use (no parser output is stored); at
 most one is open per user and a new entry supersedes it. A reply to a bot message
 targets the outbox row's `subject_id` found by `(chat_id, sent_message_id)` (BR-025).
-Drafts and entries are removed with the message text by the cleanup job (M9.4b).
+When a draft is recorded, its outbox rows are retargeted to the transaction.
+
+Migration `0007_chat_limits_cleanup.sql` (M9.4b) adds `ix_telegram_updates_from_received`
+(rate limit, SRS-CHT-011), `ix_telegram_updates_text_received`, `ix_chat_drafts_asked`,
+`ix_chat_entries_recorded` and `ix_outbox_created` (cleanup), and the outcomes
+`corrected`, `too_fast`, `rate_limited`, `media`, `help`.
+
+Retention (job `capture.cleanup`, hourly, SRS-CHT-010): update-log texts, delivered or
+failed outbox rows and chat entries after 30 days; chat drafts 7 days after the question;
+link codes after 24 hours; imports at `expires_at` (SRS-IMP-011).
 
 ## 7. Query catalog (main reads)
 
@@ -636,11 +645,14 @@ Drafts and entries are removed with the message text by the cleanup job (M9.4b).
 | Subject of a replied-to bot message (BR-025) | capture | `ix_outbox_sent_message` |
 | Open draft of a user (locked) | capture | `uq_chat_drafts_open` |
 | Last chat entry of a user in a household (`batal` without a reply) | capture | `ix_chat_entries_user_recent` |
+| Updates of a Telegram user in the last minute (SRS-CHT-011) | capture | `ix_telegram_updates_from_received` |
+| Cleanup: old texts, replies, drafts, entries, codes | capture | `ix_telegram_updates_text_received`, `ix_outbox_created`, `ix_chat_drafts_asked`, `ix_chat_entries_recorded`, `ix_link_codes_user_created` (seq scan, small) |
 
 ## 8. Change log
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.16.0 | 2026-12-04 | capture migration 0007: rate-limit and cleanup indexes, new update outcomes; retention rules (M9.4b, SRS-CHT-010, 011). |
 | 1.15.0 | 2026-12-03 | capture migration 0006: `chat_drafts`, `chat_entries`, outbox `subject_id` and `sent_message_id`, wider update outcomes (M9.4a, SRS-CHT-003..005, SRS-DRF-006, BR-025); query catalog rows. |
 | 1.14.0 | 2026-12-03 | capture migration 0005: `link_codes`, `channel_links`, wider update outcomes (M9.3, SRS-CHN-001..006, BR-028); query catalog rows. |
 | 1.13.0 | 2026-12-03 | capture migration 0004: `telegram_updates`, `outbox` (M9.2, ADR-0025 rule 5, SRS-CHT-009/010); query catalog rows. |
