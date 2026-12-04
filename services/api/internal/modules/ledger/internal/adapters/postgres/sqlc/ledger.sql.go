@@ -175,6 +175,52 @@ func (q *Queries) DeleteItems(ctx context.Context, arg DeleteItemsParams) error 
 	return err
 }
 
+const findDuplicate = `-- name: FindDuplicate :one
+SELECT t.id, t.total_amount, t.description,
+       COALESCE((SELECT i.name FROM ledger.transaction_items i
+                 WHERE i.transaction_id = t.id AND i.household_id = t.household_id
+                 ORDER BY i.position LIMIT 1), '')::text AS first_item
+FROM ledger.transactions t
+WHERE t.household_id = $1 AND t.deleted_at IS NULL AND t.transaction_date = $2 AND t.total_amount = $3
+  AND (SELECT array_agg(DISTINCT lower(i.name) ORDER BY lower(i.name)) FROM ledger.transaction_items i
+       WHERE i.transaction_id = t.id AND i.household_id = t.household_id) = $4::text[]
+ORDER BY t.created_at DESC
+LIMIT 1
+`
+
+type FindDuplicateParams struct {
+	HouseholdID uuid.UUID
+	Day         pgtype.Date
+	Total       int64
+	Names       []string
+}
+
+type FindDuplicateRow struct {
+	ID          uuid.UUID
+	TotalAmount int64
+	Description pgtype.Text
+	FirstItem   string
+}
+
+// BR-021 possible_duplicate: the latest live transaction of the household on @day with
+// @total and exactly the item names @names (lower case, distinct, sorted).
+func (q *Queries) FindDuplicate(ctx context.Context, arg FindDuplicateParams) (FindDuplicateRow, error) {
+	row := q.db.QueryRow(ctx, findDuplicate,
+		arg.HouseholdID,
+		arg.Day,
+		arg.Total,
+		arg.Names,
+	)
+	var i FindDuplicateRow
+	err := row.Scan(
+		&i.ID,
+		&i.TotalAmount,
+		&i.Description,
+		&i.FirstItem,
+	)
+	return i, err
+}
+
 const getCategoryForShare = `-- name: GetCategoryForShare :one
 SELECT id, household_id, name, icon, color, sort_order, is_default, archived_at
 FROM ledger.categories

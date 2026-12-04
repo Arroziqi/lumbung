@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.17.0
+  version: 1.18.0
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1); flexible entry (MVP 2).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -1766,11 +1766,30 @@ components:
           description: The discount amount for `ambiguous_discount`.
     DraftWarning:
       type: object
-      required: [code, stated_amount, total_amount]
+      description: |
+        BR-021 warnings: shown, never blocking. `total_mismatch` (SRS-DRF-005) carries the
+        stated and computed totals; `possible_duplicate` points to a live transaction of the
+        household on the same date with the same total and the same item names.
+      required: [code, stated_amount, total_amount, duplicate]
       properties:
-        code: { type: string, enum: [total_mismatch] }
-        stated_amount: { $ref: '#/components/schemas/Money' }
+        code: { type: string, enum: [total_mismatch, possible_duplicate] }
+        stated_amount:
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
         total_amount: { $ref: '#/components/schemas/Money' }
+        duplicate:
+          oneOf:
+            - $ref: '#/components/schemas/DuplicateRef'
+            - type: 'null'
+    DuplicateRef:
+      type: object
+      required: [transaction_id, title, total_amount, transaction_date]
+      properties:
+        transaction_id: { type: string, format: uuid }
+        title: { type: string }
+        total_amount: { $ref: '#/components/schemas/Money' }
+        transaction_date: { type: string, format: date }
     DraftNote:
       type: object
       required: [code, amount]

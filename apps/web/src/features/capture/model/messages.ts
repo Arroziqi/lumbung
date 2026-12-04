@@ -30,9 +30,13 @@ export function noteMessage(note: DraftNote): Message {
 }
 
 export function warningMessage(w: DraftWarning): Message {
+  if (w.code === 'possible_duplicate') {
+    return { key: 'warnings.possible_duplicate', values: { title: w.duplicate?.title ?? '', total: formatIDR(w.duplicate?.total_amount ?? w.total_amount) } };
+  }
+  const stated = w.stated_amount ?? w.total_amount;
   return {
     key: `warnings.${w.code}`,
-    values: { stated: formatIDR(w.stated_amount), total: formatIDR(w.total_amount), diff: formatIDR(Math.abs(w.stated_amount - w.total_amount)) },
+    values: { stated: formatIDR(stated), total: formatIDR(w.total_amount), diff: formatIDR(Math.abs(stated - w.total_amount)) },
   };
 }
 

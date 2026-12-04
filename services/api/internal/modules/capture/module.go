@@ -17,6 +17,7 @@ import (
 	"lumbung/services/api/internal/kernel/actor"
 	"lumbung/services/api/internal/kernel/calendar"
 	"lumbung/services/api/internal/kernel/ids"
+	"lumbung/services/api/internal/kernel/money"
 	"lumbung/services/api/internal/modules/capture/internal/adapters/delimited"
 	"lumbung/services/api/internal/modules/capture/internal/adapters/http"
 	"lumbung/services/api/internal/modules/capture/internal/adapters/postgres"
@@ -267,6 +268,14 @@ func Migrations() database.MigrationSet {
 
 // histories adapts ledger.HistoryReader to the parser's history (SRS-PRS-009).
 type histories struct{ r ledger.HistoryReader }
+
+func (h histories) Duplicate(ctx context.Context, householdID ids.ID, day calendar.Date, total money.IDR, names []string) (*parser.DuplicateRef, error) {
+	s, err := h.r.Duplicate(ctx, householdID, day, total, names)
+	if err != nil || s == nil {
+		return nil, err
+	}
+	return &parser.DuplicateRef{ID: s.ID, Title: s.Title, Total: s.Total, Date: s.Date}, nil
+}
 
 func (h histories) Snapshot(ctx context.Context, householdID, userID ids.ID, since calendar.Date) (parser.History, error) {
 	s, err := h.r.Snapshot(ctx, householdID, userID, since)

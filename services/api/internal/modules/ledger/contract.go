@@ -197,9 +197,23 @@ type HistorySnapshot struct {
 type HistoryReader interface {
 	// Snapshot covers live transactions dated on or after since (180 days, SRS-PRS-009).
 	Snapshot(ctx context.Context, householdID, userID ids.ID, since calendar.Date) (HistorySnapshot, error)
+	// Duplicate finds the latest live transaction on day with the same total and the
+	// same item names ignoring case (BR-021 possible_duplicate); nil when none.
+	Duplicate(ctx context.Context, householdID ids.ID, day calendar.Date, total money.IDR, names []string) (*TransactionSummary, error)
 }
 
-type history struct{ uc app.HistorySnapshot }
+type history struct {
+	uc       app.HistorySnapshot
+	spending app.Spending
+}
+
+func (h history) Duplicate(ctx context.Context, householdID ids.ID, day calendar.Date, total money.IDR, names []string) (*TransactionSummary, error) {
+	s, ok, err := h.spending.FindDuplicate(ctx, householdID, day, total, names)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return &TransactionSummary{ID: s.ID, Date: s.Date, Total: s.Total, Title: s.Title()}, nil
+}
 
 func (h history) Snapshot(ctx context.Context, householdID, userID ids.ID, since calendar.Date) (HistorySnapshot, error) {
 	s, err := h.uc.Execute(ctx, householdID, userID, since)

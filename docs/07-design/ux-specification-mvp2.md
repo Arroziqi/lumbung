@@ -92,7 +92,7 @@ The bottom bar and header navigation are unchanged (five destinations).
   | `unparsed_line` | a row "Baris tidak terbaca: `???`" with **Jadikan item** and **Abaikan** |
   | `columns_guessed` | a small column mapper above the items (same control as S-19 step 2) |
   | `total_mismatch` (warning) | banner "Struk Rp19.000 · tercatat Rp17.000 · selisih Rp2.000" |
-  | `possible_duplicate` (warning) | banner "Mungkin dobel dengan Teh Rp10.000 hari ini" with a link to it |
+  | `possible_duplicate` (warning) | banner "Mungkin dobel dengan Teh Rp10.000 di tanggal yang sama." with **Lihat** linking to it; in the chat, a line under the recorded reply (M11.4) |
 
 - **Notes** (not issues) appear as small muted text under the item: "diskon Rp2.000",
   "kategori dari riwayat", "kategori terakhir dipakai".

@@ -83,3 +83,24 @@ func TestSpending_PriceChangesOrder_BR031(t *testing.T) {
 		t.Fatal("from after to")
 	}
 }
+
+// BR-021 possible_duplicate: names are compared ignoring case and repeated spaces, as a set.
+func TestSpending_FindDuplicate_BR021(t *testing.T) {
+	repo := &txs{}
+	uc := Spending{Deps: &Deps{Transactions: repo}}
+	d := calendar.NewDate(2026, time.December, 2)
+	if _, ok, err := uc.FindDuplicate(context.Background(), ids.New(), d, 10000, []string{"Teh  Botol", "gula", "GULA"}); ok || err != nil {
+		t.Fatalf("none: %v %v", ok, err)
+	}
+	if strings.Join(repo.dupNames, ",") != "gula,teh botol" {
+		t.Fatalf("names %v", repo.dupNames)
+	}
+	repo.dup = &Summary{FirstItem: "Teh"}
+	if s, ok, _ := uc.FindDuplicate(context.Background(), ids.New(), d, 10000, []string{"teh"}); !ok || s.Title() != "Teh" {
+		t.Fatalf("found %v %+v", ok, s)
+	}
+	repo.dupNames = nil
+	if _, ok, _ := uc.FindDuplicate(context.Background(), ids.New(), d, 10000, []string{" "}); ok || repo.dupNames != nil {
+		t.Fatal("no names: no lookup")
+	}
+}

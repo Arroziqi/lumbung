@@ -502,3 +502,15 @@ func (r *Transactions) PriceChanges(ctx context.Context, householdID ids.ID, fro
 	}
 	return out, nil
 }
+
+// FindDuplicate runs FindDuplicate (BR-021); names are lower case, distinct and sorted.
+func (r *Transactions) FindDuplicate(ctx context.Context, householdID ids.ID, day calendar.Date, total money.IDR, names []string) (app.Summary, error) {
+	x, err := r.q(ctx).FindDuplicate(ctx, sqlc.FindDuplicateParams{HouseholdID: householdID, Day: date(day), Total: int64(total), Names: names})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return app.Summary{}, app.ErrNotFound
+	}
+	if err != nil {
+		return app.Summary{}, err
+	}
+	return app.Summary{ID: x.ID, Date: day, Total: money.IDR(x.TotalAmount), Description: textPtr(x.Description), FirstItem: x.FirstItem}, nil
+}

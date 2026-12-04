@@ -43,7 +43,8 @@ const (
 	IssueColumnsGuessed    = "columns_guessed"
 	IssueTooManyItems      = "too_many_items"
 
-	WarningTotalMismatch = "total_mismatch"
+	WarningTotalMismatch     = "total_mismatch"
+	WarningPossibleDuplicate = "possible_duplicate" // set by the caller from the ledger (BR-021)
 )
 
 // Note codes: informational, never blocking.
@@ -134,6 +135,25 @@ type Warning struct {
 	Code   string
 	Stated money.IDR
 	Total  money.IDR
+	// Duplicate is the existing transaction a possible_duplicate warning points to.
+	Duplicate *DuplicateRef
+}
+
+// DuplicateRef names an existing transaction that looks the same (BR-021).
+type DuplicateRef struct {
+	ID    ids.ID
+	Title string
+	Total money.IDR
+	Date  calendar.Date
+}
+
+// Names lists the draft's item names (for the duplicate check).
+func (d Draft) Names() []string {
+	out := make([]string, 0, len(d.Items))
+	for _, it := range d.Items {
+		out = append(out, it.Name)
+	}
+	return out
 }
 
 // Draft is one proposed transaction (SRS-PRS-005).

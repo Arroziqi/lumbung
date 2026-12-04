@@ -252,3 +252,17 @@ FROM last_in l
 JOIN first_in f ON f.name_key = l.name_key AND f.unit_key = l.unit_key
 LEFT JOIN before_range b ON b.name_key = l.name_key AND b.unit_key = l.unit_key
 WHERE l.unit_price <> COALESCE(b.unit_price, f.unit_price);
+
+-- name: FindDuplicate :one
+-- BR-021 possible_duplicate: the latest live transaction of the household on @day with
+-- @total and exactly the item names @names (lower case, distinct, sorted).
+SELECT t.id, t.total_amount, t.description,
+       COALESCE((SELECT i.name FROM ledger.transaction_items i
+                 WHERE i.transaction_id = t.id AND i.household_id = t.household_id
+                 ORDER BY i.position LIMIT 1), '')::text AS first_item
+FROM ledger.transactions t
+WHERE t.household_id = @household_id AND t.deleted_at IS NULL AND t.transaction_date = @day AND t.total_amount = @total
+  AND (SELECT array_agg(DISTINCT lower(i.name) ORDER BY lower(i.name)) FROM ledger.transaction_items i
+       WHERE i.transaction_id = t.id AND i.household_id = t.household_id) = @names::text[]
+ORDER BY t.created_at DESC
+LIMIT 1;

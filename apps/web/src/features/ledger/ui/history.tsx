@@ -8,12 +8,12 @@ import { Button } from '@/shared/ui/button';
 import { Field, Input } from '@/shared/ui/field';
 import { Select } from '@/shared/ui/select';
 import { Notice } from '@/shared/ui/notice';
-import { PriceChangeBadge, usePriceChangeText, type PriceChangeValue } from '@/shared/ui/price-change-badge';
+import { PriceChangeBadge, usePriceChangeText } from '@/shared/ui/price-change-badge';
 import { Toast } from '@/shared/ui/toast';
 import { useCategories } from '../api/categories';
 import { useTransactions, type Transaction } from '../api/transactions';
 import { todayIn } from '../model/entry';
-import { formatDay, formatPeriod, formatShortDate, rangeDates, transactionTitle, type Range } from '../model/history';
+import { changedItems, formatDay, formatPeriod, formatShortDate, rangeDates, transactionTitle, type Range } from '../model/history';
 import { CategoryIcon } from './category-icon';
 
 /**
@@ -211,9 +211,7 @@ export function HistoryPage({ householdId, timeZone }: { householdId: string; ti
 /** BR-031 rule 4: the item with the largest change, "+N" for the others, all in the details. */
 function RowBadge({ items }: { items: Transaction['items'] }) {
   const changeText = usePriceChangeText();
-  const changed = items
-    .flatMap((it) => (it.price_change ? [{ name: it.name, pc: it.price_change as PriceChangeValue }] : []))
-    .sort((a, b) => Math.abs(b.pc.change) - Math.abs(a.pc.change));
+  const changed = changedItems(items);
   const top = changed[0];
   if (!top) return null;
   const detail = changed.map((c) => changeText(c.pc, c.name)).join(' · ');

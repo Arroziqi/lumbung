@@ -1,6 +1,7 @@
 package capture_test
 
 import (
+	"strings"
 	"testing"
 
 	"lumbung/services/api/internal/modules/capture/internal/domain/chat"
@@ -50,5 +51,22 @@ func TestChat_Questions_US035(t *testing.T) {
 	}
 	if n := w.count(t, `SELECT count(*) FROM capture.telegram_updates WHERE outcome = 'answered'`); n != 8 {
 		t.Fatalf("answered %d", n)
+	}
+}
+
+// AC-028-8, BR-010: this week's target already exceeded → a chat entry is still recorded,
+// and the week answer says so.
+func TestChat_RecordsOverTarget_AC0288(t *testing.T) {
+	w := newChatWorld(t)
+	w.link(t, w.member, 601, "Budi")
+	status(t, w.e.req("PUT", "/households/"+w.hid+"/budgets/2026-12", w.owner, map[string]any{"amount": 100_000}, false), 201, "")
+	w.record(t, "Belanja", "2026-12-02", "kompor", "pcs", 500_000)
+	if got := w.tell(t, 601, "sisa minggu ini"); !strings.HasSuffix(got.Text, "· Di atas target") {
+		t.Fatalf("week %q", got.Text)
+	}
+	got := w.tell(t, 601, "teh 10k #makan")
+	wantText(t, got, "Tercatat · 1 item · Rp10.000")
+	if tx := w.tx(t, txID(t, got)); tx.Total != 10000 || tx.Deleted {
+		t.Fatalf("not recorded %+v", tx)
 	}
 }

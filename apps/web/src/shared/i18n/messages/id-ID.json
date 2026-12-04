@@ -684,7 +684,9 @@
       "category_last_used": "kategori terakhir dipakai"
     },
     "warnings": {
-      "total_mismatch": "Struk {stated} · tercatat {total} · selisih {diff}"
+      "total_mismatch": "Struk {stated} · tercatat {total} · selisih {diff}",
+      "possible_duplicate": "Mungkin dobel dengan {title} {total} di tanggal yang sama.",
+      "duplicateOpen": "Lihat"
     },
     "columns": {
       "name": "Nama barang",

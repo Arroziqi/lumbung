@@ -11,12 +11,20 @@ import (
 	"lumbung/services/api/internal/kernel/apperr"
 	"lumbung/services/api/internal/kernel/calendar"
 	"lumbung/services/api/internal/kernel/ids"
+	"lumbung/services/api/internal/kernel/money"
 	"lumbung/services/api/internal/modules/capture/internal/domain/parser"
 )
 
 type fakeHistory struct {
 	since calendar.Date
 	err   error
+	dup   *parser.DuplicateRef
+	asked []string
+}
+
+func (f *fakeHistory) Duplicate(_ context.Context, _ ids.ID, _ calendar.Date, _ money.IDR, names []string) (*parser.DuplicateRef, error) {
+	f.asked = names
+	return f.dup, nil
 }
 
 func (f *fakeHistory) Snapshot(_ context.Context, _, _ ids.ID, since calendar.Date) (parser.History, error) {
@@ -57,5 +65,26 @@ func TestParseEntry_SRS_PRS_004_AndWindow(t *testing.T) {
 	h.err = errors.New("db down")
 	if _, err := uc.Execute(context.Background(), a, "teh 10k"); err == nil {
 		t.Error("history error not returned")
+	}
+}
+
+// BR-021 possible_duplicate (AC-026-9): a warning pointing to the same expense that day;
+// nothing is blocked.
+func TestParseEntry_PossibleDuplicate_BR021(t *testing.T) {
+	a := actor.Actor{UserID: ids.New(), HouseholdID: ids.New()}
+	h := &fakeHistory{}
+	uc := ParseEntry{History: h, Clock: clockAt(time.Date(2026, time.December, 2, 5, 0, 0, 0, time.UTC))}
+	ds, err := uc.Execute(context.Background(), a, "teh 10k")
+	if err != nil || len(ds[0].Warnings) != 0 || strings.Join(h.asked, ",") != "teh" {
+		t.Fatalf("no duplicate: %+v %v asked %v", ds, err, h.asked)
+	}
+	h.dup = &parser.DuplicateRef{ID: ids.New(), Title: "Teh", Total: 10000}
+	ds, _ = uc.Execute(context.Background(), a, "teh 10k")
+	if w := ds[0].Warnings; len(w) != 1 || w[0].Code != parser.WarningPossibleDuplicate || w[0].Duplicate.Title != "Teh" {
+		t.Fatalf("duplicate: %+v", ds[0])
+	}
+	h.asked = nil
+	if ds, _ := uc.Execute(context.Background(), a, "gula"); len(ds[0].Warnings) != 0 || h.asked != nil {
+		t.Fatalf("no total: no lookup %+v", ds[0])
 	}
 }

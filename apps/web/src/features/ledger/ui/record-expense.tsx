@@ -316,7 +316,15 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
                 <Notice tone={issues.length ? 'warning' : 'info'}>
                   {issues.length ? tc('draft.issues', { count: issues.length }) : tc('draft.clean', { count: draftItems })}
                 </Notice>
-                {warnings.map((w, k) => { const m = warningMessage(w); return <Notice key={k} tone="warning">{tc(m.key, m.values)}</Notice>; })}
+                {warnings.map((w, k) => {
+                  const m = warningMessage(w);
+                  return (
+                    <Notice key={k} tone="warning">
+                      {tc(m.key, m.values)}
+                      {w.duplicate ? <> <Link className="font-semibold underline" href={`/h/${householdId}/transactions/${w.duplicate.transaction_id}`}>{tc('warnings.duplicateOpen')}</Link></> : null}
+                    </Notice>
+                  );
+                })}
                 {issueNotes(issues.filter((x) => x.item_index === null && ['line', 'columns', 'items'].includes(x.field)))}
                 <button type="button" className="w-fit text-body-sm font-semibold text-primary-text hover:underline" onClick={() => setMode('text')}>{tc('draft.showText')}</button>
               </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDay, formatPeriod, formatQuantity, formFromTransaction, rangeDates, transactionTitle } from './history';
+import { changedItems, formatDay, formatPeriod, formatQuantity, formFromTransaction, rangeDates, transactionTitle } from './history';
 import { toRequest } from './entry';
 
 describe('labels', () => {
@@ -41,5 +41,19 @@ describe('formFromTransaction (US-011)', () => {
       { name: 'Telur', quantity: '1', unit: 'kg', unit_price: 28000 },
       { name: 'Teh', quantity: '1', unit: 'pcs', line_total: 10000 },
     ]);
+  });
+});
+
+describe('changedItems (BR-031 rule 4)', () => {
+  const item = (name: string, change: number | null) => ({
+    id: name, position: 1, name, quantity: '1', unit: 'pcs', price_basis: 'total' as const, unit_price: 0, subtotal: 0,
+    price_change: change === null ? null : { previous_unit_price: 25000, previous_date: '2026-11-12', change },
+  });
+  it('AC-037-5: largest absolute change first; items without a change are left out', () => {
+    const got = changedItems([item('Le Mineral', 1000), item('Garam', null), item('Telur', -2000)] as never);
+    expect(got.map((c) => c.name)).toEqual(['Telur', 'Le Mineral']);
+  });
+  it('AC-037-4: nothing changed → nothing to show', () => {
+    expect(changedItems([item('Garam', null)] as never)).toEqual([]);
   });
 });
