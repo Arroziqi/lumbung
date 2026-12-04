@@ -6,10 +6,12 @@
 // Bot API (as Telegram): POST /bot<token>/<method> for getMe, getUpdates, sendMessage,
 // editMessageText, answerCallbackQuery, setMyCommands.
 // Control: POST /updates (a message or button press, returns its update_id), GET /sent
-// (?chat_id=), POST /fail (make the next calls of a method fail), POST /reset.
+// (?chat_id=), POST /fail (make the next calls of a method fail), POST /reset, POST /recap
+// (?chat_id=: run the weekly recap job now for that Telegram user).
 package fakebot
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -52,6 +54,7 @@ type Server struct {
 	failures map[string][]failure
 	signal   chan struct{}
 	now      func() time.Time
+	onRecap  func(ctx context.Context, chatID int64) (int, error)
 }
 
 // New returns an empty fake; now stamps injected messages. Update IDs start at the wall
@@ -69,7 +72,33 @@ func (s *Server) Handler() http.Handler {
 	r.Get("/sent", s.listSent)
 	r.Post("/fail", s.fail)
 	r.Post("/reset", s.reset)
+	r.Post("/recap", s.recap)
 	return r
+}
+
+// OnRecap sets what POST /recap?chat_id= runs: the weekly recap job once for that
+// Telegram user, at the API's clock (E2E-15), and the reply delivery after it.
+func (s *Server) OnRecap(run func(ctx context.Context, chatID int64) (int, error)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.onRecap = run
+}
+
+func (s *Server) recap(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	run := s.onRecap
+	s.mu.Unlock()
+	chatID, _ := strconv.ParseInt(r.URL.Query().Get("chat_id"), 10, 64)
+	if run == nil || chatID == 0 {
+		writeErr(w, http.StatusNotFound, "recap not configured or chat_id missing", 0)
+		return
+	}
+	n, err := run(r.Context(), chatID)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error(), 0)
+		return
+	}
+	writeOK(w, map[string]int{"queued": n})
 }
 
 func writeOK(w http.ResponseWriter, result any) {

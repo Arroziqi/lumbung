@@ -33,7 +33,10 @@ ADR-0020 is amended for the E2E run; its other rules stay.
    (`from_id`, `chat_id`, `chat_type`, `text`, `photo`, `callback_data`, `message_id`)
    and returns its `update_id`; `GET /sent?chat_id=` lists what the bot sent; `POST
    /fail` makes the next calls of a method fail with a status (and `retry_after`);
-   `POST /reset` clears it all. These routes are not in the OpenAPI contract (they are
+   `POST /reset` clears it all; `POST /recap?chat_id=` runs the weekly recap job once for
+   that Telegram user at the API's clock and delivers it (M10.2a, so parallel E2E tests
+   never receive each other's recaps). `POST /updates` also takes `reply_to`, `document`
+   and `date` (M9.4). These routes are not in the OpenAPI contract (they are
    not part of the product API) and need no authentication.
 5. Playwright starts the API with `TELEGRAM_FAKE=true`; specs drive the bot through the
    web origin's `/api/v1` rewrite or the API port.

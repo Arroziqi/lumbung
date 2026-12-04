@@ -19,12 +19,26 @@ WHERE code_sha256 = @code_sha256 AND used_at IS NULL AND revoked_at IS NULL AND 
 RETURNING user_id;
 
 -- name: GetChannelLinkByUser :one
-SELECT user_id, telegram_user_id, telegram_name, telegram_username, linked_at
+SELECT user_id, telegram_user_id, telegram_name, telegram_username, linked_at, recap_enabled
 FROM capture.channel_links WHERE user_id = @user_id;
 
 -- name: GetChannelLinkByTelegram :one
-SELECT user_id, telegram_user_id, telegram_name, telegram_username, linked_at
+SELECT user_id, telegram_user_id, telegram_name, telegram_username, linked_at, recap_enabled
 FROM capture.channel_links WHERE telegram_user_id = @telegram_user_id;
+
+-- name: SetRecapEnabled :execrows
+-- SRS-RCP-004: /rekap nyala|mati and Profil.
+UPDATE capture.channel_links SET recap_enabled = @recap_enabled WHERE user_id = @user_id;
+
+-- name: RecapLinks :many
+-- Members with the recap on and their last recap week (SRS-RCP-001).
+SELECT user_id, telegram_user_id, last_recap_week FROM capture.channel_links
+WHERE recap_enabled ORDER BY user_id;
+
+-- name: ClaimRecapWeek :execrows
+-- SRS-RCP-003: claims the week once; a concurrent or repeated run gets 0 rows.
+UPDATE capture.channel_links SET last_recap_week = @week
+WHERE user_id = @user_id AND recap_enabled AND (last_recap_week IS NULL OR last_recap_week < @week);
 
 -- name: UpsertChannelLink :exec
 -- Linking a user who already has a Telegram account replaces the old link (SRS-CHN-005).

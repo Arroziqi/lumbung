@@ -150,7 +150,12 @@ export interface paths {
         delete: operations["unlinkTelegram"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Turn the caller's weekly recap on or off (SRS-RCP-004)
+         * @description Any signed-in user with a linked Telegram account (404 otherwise). The same switch as
+         *     `/rekap nyala` and `/rekap mati` in the chat. Returns the status like `getTelegramLink`.
+         */
+        patch: operations["updateTelegramLink"];
         trace?: never;
     };
     "/me/telegram/link-code": {
@@ -1372,6 +1377,11 @@ export interface components {
             username: string | null;
             /** Format: date-time */
             linked_at: string;
+            /** @description Weekly recap every Monday 07:00 household time (SRS-RCP-004); default true. */
+            recap_enabled: boolean;
+        };
+        UpdateTelegramLinkRequest: {
+            recap_enabled: boolean;
         };
         TelegramLinkCode: {
             code: string;
@@ -1896,6 +1906,33 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthenticated"];
+        };
+    };
+    updateTelegramLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTelegramLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramStatus"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     createTelegramLinkCode: {

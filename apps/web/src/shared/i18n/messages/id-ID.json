@@ -786,7 +786,12 @@
       "unlinkBody": "Pesan dari akun Telegram ini tidak akan dicatat lagi sampai kamu menghubungkannya kembali.",
       "cancel": "Batal",
       "rateLimited": "Terlalu sering, coba lagi nanti",
-      "failed": "Gagal membuat kode. Coba lagi."
+      "failed": "Gagal membuat kode. Coba lagi.",
+      "recap": "Rekap mingguan",
+      "recapOn": "Nyala",
+      "recapOff": "Mati",
+      "recapLead": "Setiap Senin pukul 07.00",
+      "recapFailed": "Gagal menyimpan. Coba lagi."
     }
   }
 }

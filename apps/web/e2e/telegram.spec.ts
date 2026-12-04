@@ -143,4 +143,37 @@ test.describe('telegram', () => {
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Belum ada transaksi' })).toBeVisible();
   });
+
+  test('E2E-15 (US-036): weekly recap on by default, delivered for the ended week, switched off in Profil', async ({ page }, info) => {
+    const tg = telegramUser(info);
+    await register(page, newUser(info, 'rekap'));
+    const householdId = await createHousehold(page, 'Keluarga Ani');
+    await page.goto(`/h/${householdId}/settings/profile`);
+    const card = page.getByRole('region', { name: 'Telegram' });
+    await card.getByRole('button', { name: 'Hubungkan Telegram' }).click();
+    const code = new URL((await card.getByRole('link', { name: 'Buka Telegram' }).getAttribute('href')) ?? '').searchParams.get('start');
+    await tell(page, tg, `/start ${code}`);
+    await expect(card).toContainText(`@ani${tg}`, { timeout: 10_000 });
+
+    // SRS-RCP-004: on by default, "Setiap Senin pukul 07.00"
+    const recap = card.getByRole('group', { name: 'Rekap mingguan' });
+    await expect(recap.getByRole('button', { name: 'Nyala' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(card).toContainText('Setiap Senin pukul 07.00');
+    await expectAccessible(page, 'S-16 Telegram card with the recap switch');
+
+    // AC-036-1/2 at the test clock: Monday 07:00 of this week has passed, so the recap of
+    // the week before is due; the job runs now through the fake's control endpoint
+    const run = await page.request.post(`${fake}/recap?chat_id=${tg}`);
+    expect(run.ok()).toBeTruthy();
+    const sent = await sentTo(page, tg, 2);
+    expect(sent.at(-1)!.text).toMatch(/^📊 Rekap \d+ \w+ – \d+ \w+\nTerpakai Rp0 · target tidak dilacak/);
+
+    // AC-036-5: switched off in Profil, kept after a reload, and nothing more is sent
+    await recap.getByRole('button', { name: 'Mati' }).click();
+    await expect(recap.getByRole('button', { name: 'Mati' })).toHaveAttribute('aria-pressed', 'true');
+    await page.reload();
+    await expect(page.getByRole('region', { name: 'Telegram' }).getByRole('group', { name: 'Rekap mingguan' }).getByRole('button', { name: 'Mati' })).toHaveAttribute('aria-pressed', 'true');
+    expect((await page.request.post(`${fake}/recap?chat_id=${tg}`)).ok()).toBeTruthy();
+    expect((await sentTo(page, tg, 2)).length).toBe(2);
+  });
 });

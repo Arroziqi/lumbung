@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"lumbung/services/api/internal/kernel/actor"
@@ -76,6 +77,9 @@ const (
 	OutcomeHelp        = "help"
 	// M10.1.
 	OutcomeAnswered = "answered"
+	// M10.2a.
+	OutcomeRecapOn  = "recap_on"
+	OutcomeRecapOff = "recap_off"
 )
 
 // ChatPerMinute is the message limit per Telegram user (SRS-CHT-011).
@@ -294,6 +298,8 @@ func (uc HandleUpdate) private(ctx context.Context, in Incoming, now time.Time) 
 		return result{outcome: OutcomeIgnored, replies: []Reply{{Method: MethodAnswer, ChatID: in.ChatID, CallbackID: in.CallbackID}}}, nil
 	case !linked:
 		return send(OutcomeUnlinked, chat.NotLinked)
+	case cmd == "/rekap":
+		return uc.recapSwitch(ctx, link, arg, send)
 	}
 	name, err := uc.Users.Name(ctx, link.UserID)
 	if err != nil {
@@ -323,6 +329,25 @@ func (uc HandleUpdate) private(ctx context.Context, in Incoming, now time.Time) 
 		a: actor.Actor{UserID: link.UserID, HouseholdID: h.ID, Role: h.Role, Timezone: loc},
 	}
 	return c.serve(ctx)
+}
+
+// recapSwitch serves /rekap nyala|mati (SRS-RCP-004); /rekap alone explains it.
+func (uc HandleUpdate) recapSwitch(ctx context.Context, link Link, arg string, send func(string, string) (result, error)) (result, error) {
+	var on bool
+	switch strings.ToLower(arg) {
+	case "nyala", "on", "hidup":
+		on = true
+	case "mati", "off":
+	default:
+		return send(OutcomeHelp, chat.RecapStatus)
+	}
+	if err := uc.Links.SetRecap(ctx, link.UserID, on); err != nil {
+		return result{}, err
+	}
+	if on {
+		return send(OutcomeRecapOn, chat.RecapOn)
+	}
+	return send(OutcomeRecapOff, chat.RecapOff)
 }
 
 // linkWith links the sender with a code (SRS-CHN-004, 005; BR-028).

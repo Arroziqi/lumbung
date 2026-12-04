@@ -37,6 +37,7 @@ type Deps struct {
 type Module struct {
 	http     *http.Handlers
 	overview OverviewReader
+	recap    RecapReader
 }
 
 // New constructs the module.
@@ -47,8 +48,11 @@ func New(d Deps) *Module {
 		Weekly:      app.GetWeeklyReport{Deps: core},
 		Monthly:     app.GetMonthlyReport{Deps: core},
 		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
-	}, overview: overview{app.GetDashboard{Deps: core}}}
+	}, overview: overview{app.GetDashboard{Deps: core}}, recap: recap{app.GetWeekRecap{Deps: core}}}
 }
+
+// Recap returns the RecapReader contract for capture's weekly recap (SRS-RCP-005).
+func (m *Module) Recap() RecapReader { return m.recap }
 
 // Overview returns the OverviewReader contract for capture's chat questions (BR-026).
 func (m *Module) Overview() OverviewReader { return m.overview }

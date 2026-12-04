@@ -9,7 +9,7 @@
 | Owned schema / tables | `capture.imports` (imports in progress, 24 h, creator only), `capture.import_records` (summaries of confirmed imports), `capture.telegram_updates` (update log), `capture.outbox` (chat replies), `capture.link_codes` and `capture.channel_links` (Telegram links), `capture.chat_drafts` and `capture.chat_entries` (chat recording); database schema §6a. |
 | Public contract (`contract.go`) | None (nothing depends on capture, ADR-0025). |
 | Published events (`events.go`) | None. |
-| Consumed contracts / events | `ledger.HistoryReader` (snapshot, SRS-PRS-009); `household.Resolver` (membership). `ledger.TransactionWriter.RecordMany` (import confirm, SRS-TRX-017), `Record`, `Get`, `Update` and `Delete` (chat, SRS-TRX-016); `household.Primary` (a chat user's household and role, D2-10); `identity.UserDirectory` (names in bot replies). `reporting.OverviewReader` (chat questions, SRS-CHT-007). |
+| Consumed contracts / events | `ledger.HistoryReader` (snapshot, SRS-PRS-009); `household.Resolver` (membership). `ledger.TransactionWriter.RecordMany` (import confirm, SRS-TRX-017), `Record`, `Get`, `Update` and `Delete` (chat, SRS-TRX-016); `household.Primary` (a chat user's household and role, D2-10); `identity.UserDirectory` (names in bot replies). `reporting.OverviewReader` (chat questions, SRS-CHT-007), `reporting.RecapReader` (weekly recap, SRS-RCP-005). |
 | Invariants | The parser is pure and deterministic (SRS-PRS-002); it follows BR-014..BR-022, BR-029, BR-030 and computes BR-031 price changes from the history snapshot; amounts use kernel `money` (BR-002). Import readers treat files as untrusted: standard library only, values only, ADR-0028 limits (enforced by `internal/archtest`). Ledger stays the only writer of transactions (SRS-DRF-001). |
 | HTTP | `POST /households/{householdId}/entry-drafts/parse` (`parseEntry`, any member, nothing stored, SRS-PRS-008); `POST …/imports` (`startImport`, any member; the body is the file or pasted text), `GET …/imports/{importId}` (`getImport`), `POST …/imports/{importId}/preview` (`previewImport`), `POST …/imports/{importId}/confirm` (`confirmImport`, `Idempotency-Key` required); the import's creator only. `GET`/`DELETE /me/telegram`, `POST /me/telegram/link-code` (the caller's own link, M9.3) |
 | Requirements | SRS-PRS-001..010, SRS-PRC-001; SRS-IMP-001..011; PV-001..PV-039 (`internal/domain/parser/vectors_test.go`); corpus accuracy ≥ 90% (`corpus_test.go`, `contracts/fixtures/entry-corpus.jsonl`). |
@@ -128,3 +128,15 @@ Notes and issues are codes; the Indonesian texts come from the message catalogue
   "…?" only after them.
 - `internal/app/questions.go`: answers from `reporting.OverviewReader` only (week, today,
   month, top categories, recent with the recorder's name); texts in `domain/chat`.
+
+## Weekly recap (M10.2a)
+
+- Job `capture.weekly-recap` (every 5 minutes while chat runs; `internal/app/recap.go`):
+  for each member with the recap on, once this week's Monday 07:00 has passed in the
+  household timezone and `last_recap_week` is before this Monday, claim the week
+  (conditional update, SRS-RCP-003) and queue the recap of the week before through the
+  outbox. Only the current week can be claimed, so a week missed entirely is skipped
+  (D2-11). Figures from `reporting.RecapReader`; text in `domain/chat/recap.go`.
+- `/rekap nyala|mati` in the chat and `PATCH /me/telegram` (`updateTelegramLink`) in
+  Profil switch it (SRS-RCP-004); `GET /me/telegram` returns `recap_enabled`.
+- Tests and E2E trigger the job through the fake Bot API (`POST /recap?chat_id=`, ADR-0029).
