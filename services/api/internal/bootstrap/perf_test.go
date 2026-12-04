@@ -166,6 +166,11 @@ func TestPerf_NFR01(t *testing.T) {
 	measure("dashboard", dashboardP95, func(int) *httptest.ResponseRecorder {
 		return call("GET", "/households/"+hh.ID+"/dashboard", tok, nil)
 	}, 200)
+	// Not an NFR-01 operation: the monthly report with "Harga berubah bulan ini" (BR-031
+	// rule 5 over every item) is held to the dashboard's limit so it cannot regress unseen.
+	measure("monthly report", dashboardP95, func(int) *httptest.ResponseRecorder {
+		return call("GET", "/households/"+hh.ID+"/reports/monthly?period="+today.Format("2006-01"), tok, nil)
+	}, 200)
 	measure("record transaction", recordP95, func(i int) *httptest.ResponseRecorder {
 		return call("POST", "/households/"+hh.ID+"/transactions", tok, map[string]any{
 			"category_id": catIDs[0], "transaction_date": today.Format(time.DateOnly),

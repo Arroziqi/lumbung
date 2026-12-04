@@ -217,3 +217,38 @@ CROSS JOIN LATERAL (
     LIMIT 1
 ) prev
 WHERE cur.household_id = @household_id AND cur.id = ANY(@item_ids::uuid[]);
+
+-- name: PriceChangesInRange :many
+-- BR-031 rule 5 (SRS-TRX-019): for each item name + unit bought in @date_from..@date_to
+-- (ignoring case), its last unit price in the range against its last unit price before
+-- the range, or, for an item first bought in the range, against its first unit price in
+-- the range. Only non-zero changes; the caller orders them.
+WITH seen AS (
+    SELECT lower(i.name) AS name_key, lower(i.unit) AS unit_key, i.name, i.unit, i.unit_price,
+           t.transaction_date, t.created_at, i.position
+    FROM ledger.transaction_items i
+    JOIN ledger.transactions t ON t.id = i.transaction_id AND t.household_id = i.household_id
+    WHERE i.household_id = @household_id AND t.deleted_at IS NULL AND t.transaction_date <= @date_to
+),
+last_in AS (
+    SELECT DISTINCT ON (name_key, unit_key) name_key, unit_key, name, unit, unit_price, transaction_date
+    FROM seen WHERE transaction_date >= @date_from
+    ORDER BY name_key, unit_key, transaction_date DESC, created_at DESC, position DESC
+),
+first_in AS (
+    SELECT DISTINCT ON (name_key, unit_key) name_key, unit_key, unit_price, transaction_date
+    FROM seen WHERE transaction_date >= @date_from
+    ORDER BY name_key, unit_key, transaction_date, created_at, position
+),
+before_range AS (
+    SELECT DISTINCT ON (name_key, unit_key) name_key, unit_key, unit_price, transaction_date
+    FROM seen WHERE transaction_date < @date_from
+    ORDER BY name_key, unit_key, transaction_date DESC, created_at DESC, position DESC
+)
+SELECT l.name, l.unit, l.unit_price AS current_unit_price, l.transaction_date AS current_date,
+       COALESCE(b.unit_price, f.unit_price)::bigint AS previous_unit_price,
+       COALESCE(b.transaction_date, f.transaction_date)::date AS previous_date
+FROM last_in l
+JOIN first_in f ON f.name_key = l.name_key AND f.unit_key = l.unit_key
+LEFT JOIN before_range b ON b.name_key = l.name_key AND b.unit_key = l.unit_key
+WHERE l.unit_price <> COALESCE(b.unit_price, f.unit_price);

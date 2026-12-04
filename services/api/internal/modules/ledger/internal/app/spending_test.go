@@ -2,7 +2,9 @@ package app
 
 import (
 	"context"
+	"strings"
 	"testing"
+	"time"
 
 	"lumbung/services/api/internal/kernel/calendar"
 	"lumbung/services/api/internal/kernel/ids"
@@ -53,5 +55,31 @@ func TestSpending_TopItems_ClampsAndSkipsEmptyRanges(t *testing.T) {
 		if _, err := uc.TopItems(context.Background(), ids.New(), calendar.NewDate(2026, 11, 1), calendar.NewDate(2026, 11, 30), tt.in); err != nil || repo.lastLimit != tt.want {
 			t.Fatalf("limit %d → %d; want %d", tt.in, repo.lastLimit, tt.want)
 		}
+	}
+}
+
+// BR-031 rule 5 ordering: rises first, then by absolute change, then by name.
+func TestSpending_PriceChangesOrder_BR031(t *testing.T) {
+	repo := &txs{changes: []RangePriceChange{
+		{Name: "Telur", Unit: "kg", Previous: 28000, Current: 26000},
+		{Name: "Gula", Unit: "kg", Previous: 14000, Current: 14500},
+		{Name: "Le Mineral", Unit: "pcs", Previous: 25000, Current: 26000},
+		{Name: "Beras", Unit: "kg", Previous: 15000, Current: 14000},
+	}}
+	uc := Spending{Deps: &Deps{Transactions: repo}}
+	d := calendar.NewDate(2026, time.December, 1)
+	got, err := uc.PriceChanges(context.Background(), ids.New(), d, d.AddDays(30))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, r := range got {
+		names = append(names, r.Name)
+	}
+	if strings.Join(names, ",") != "Le Mineral,Gula,Telur,Beras" {
+		t.Fatalf("order %v", names)
+	}
+	if got, _ := uc.PriceChanges(context.Background(), ids.New(), d.AddDays(1), d); got != nil {
+		t.Fatal("from after to")
 	}
 }

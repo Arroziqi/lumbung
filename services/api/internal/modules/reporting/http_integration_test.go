@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http/httptest"
@@ -423,6 +424,7 @@ func TestReporting_ContractCoverage(t *testing.T) {
 	t.Run("weekly", TestWeeklyReport_AC_019)
 	t.Run("weekly matrix", TestWeeklyReport_AuthorizationAndValidation)
 	t.Run("monthly", TestMonthlyReport_US020_US021)
+	t.Run("monthly price changes", TestMonthlyReport_PriceChanges_AC0376)
 	t.Run("monthly matrix", TestMonthlyReport_AuthorizationAndValidation)
 	for _, op := range []string{"getDashboard", "getWeeklyReport", "getMonthlyReport"} {
 		if !contracttest.Covered(op) {
@@ -541,6 +543,14 @@ type monthlyReport struct {
 		Amount      int64
 		TimesBought int `json:"times_bought"`
 	} `json:"top_items"`
+	PriceChanges []struct {
+		Name              string
+		Unit              string
+		PreviousUnitPrice int64  `json:"previous_unit_price"`
+		PreviousDate      string `json:"previous_date"`
+		CurrentUnitPrice  int64  `json:"current_unit_price"`
+		Change            int64
+	} `json:"price_changes"`
 }
 
 func (w world) monthly(t *testing.T, token, period string) monthlyReport {
@@ -648,5 +658,43 @@ func TestMonthlyReport_AuthorizationAndValidation(t *testing.T) {
 		if !strings.Contains(rec.Body.String(), `"field":"period","code":"invalid_format"`) {
 			t.Fatalf("%s: %s", q, rec.Body.String())
 		}
+	}
+}
+
+// AC-037-6, SRS-PRC-004, BR-031 rule 5 through HTTP and PostgreSQL: the month's last
+// unit price against the last one before the month, or against the first one in the
+// month for an item first bought then; same name ignoring case; deleted transactions and
+// unchanged prices left out; rises first, then by absolute change, then by name.
+func TestMonthlyReport_PriceChanges_AC0376(t *testing.T) {
+	w := newWorld(t)
+	e := w.e
+	e.clock.day("2026-11-20")
+	w.spend(t, "Belanja Dapur", "2026-11-12", "Le Mineral", 25_000, "")
+	w.spend(t, "Belanja Dapur", "2026-11-20", "Telur", 28_000, "")
+	w.spend(t, "Belanja Dapur", "2026-11-20", "Beras", 120_000, "")
+	e.clock.day("2026-12-04")
+	w.spend(t, "Belanja Dapur", "2026-12-01", "Gula", 14_000, "")
+	w.spend(t, "Belanja Dapur", "2026-12-02", "le mineral", 26_000, "")
+	w.spend(t, "Belanja Dapur", "2026-12-03", "Telur", 26_000, "")
+	w.spend(t, "Belanja Dapur", "2026-12-03", "Beras", 120_000, "")
+	w.spend(t, "Belanja Dapur", "2026-12-04", "Gula", 15_000, "")
+	gone := w.spend(t, "Belanja Dapur", "2026-12-04", "Telur", 40_000, "")
+	status(t, e.req("DELETE", "/households/"+w.hid+"/transactions/"+gone, w.member, nil, false), 204, "")
+
+	pc := w.monthly(t, w.member, "2026-12").PriceChanges
+	got := make([]string, 0, len(pc))
+	for _, c := range pc {
+		got = append(got, fmt.Sprintf("%s/%s %d(%s)->%d %+d", c.Name, c.Unit, c.PreviousUnitPrice, c.PreviousDate, c.CurrentUnitPrice, c.Change))
+	}
+	want := []string{
+		"Gula/pcs 14000(2026-12-01)->15000 +1000",
+		"le mineral/pcs 25000(2026-11-12)->26000 +1000",
+		"Telur/pcs 28000(2026-11-20)->26000 -2000",
+	}
+	if strings.Join(got, "; ") != strings.Join(want, "; ") {
+		t.Fatalf("price changes:\n got %v\nwant %v", got, want)
+	}
+	if pc := w.monthly(t, w.member, "2026-10").PriceChanges; len(pc) != 0 {
+		t.Fatalf("empty month: %+v", pc)
 	}
 }

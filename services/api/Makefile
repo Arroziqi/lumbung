@@ -47,7 +47,7 @@ cover: ## Tests with coverage + gates of testing strategy §8 (needs TEST_DATABA
 sqlc: ## Regenerate sqlc code from queries and migrations
 	sqlc generate
 
-perf: ## NFR-01 (10k transactions: p95 of dashboard and record), SRS-PRS-007 (parse 50 lines) and SRS-IMP-010 (1 000-row import preview) timing checks (needs TEST_DATABASE_URL; PERF_FACTOR loosens the limits)
+perf: ## NFR-01 (10k transactions: p95 of dashboard, monthly report and record), SRS-PRS-007 (parse 50 lines) and SRS-IMP-010 (1 000-row import preview) timing checks (needs TEST_DATABASE_URL; PERF_FACTOR loosens the limits)
 	@test -n "$(TEST_DATABASE_URL)" || (echo "TEST_DATABASE_URL is not set" && exit 1)
 	PERF=1 go test -count=1 -run 'TestPerf_NFR01|TestParser_Performance50Lines|TestImport_Performance1000Rows' -v ./internal/bootstrap/ ./internal/modules/capture/internal/domain/parser/ ./internal/modules/capture/
 

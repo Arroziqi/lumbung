@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.16.0
+  version: 1.17.0
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1); flexible entry (MVP 2).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -2131,7 +2131,7 @@ components:
             - type: 'null'
     MonthlyReport:
       type: object
-      required: [period, budget_amount, actual_amount, remaining_amount, utilization_percent, category_breakdown, weeks, top_items]
+      required: [period, budget_amount, actual_amount, remaining_amount, utilization_percent, category_breakdown, weeks, top_items, price_changes]
       properties:
         period: { $ref: '#/components/schemas/Period' }
         budget_amount:
@@ -2159,3 +2159,21 @@ components:
           type: array
           maxItems: 10
           items: { $ref: '#/components/schemas/ItemSpending' }
+        price_changes:
+          type: array
+          description: |
+            "Harga berubah bulan ini" (SRS-PRC-004, BR-031 rule 5): per item name + unit bought
+            in the month, the last unit price in the month against the last one before it (or
+            the first one in the month for an item first bought then); only changes, rises
+            first, then by absolute change.
+          items: { $ref: '#/components/schemas/MonthPriceChange' }
+    MonthPriceChange:
+      type: object
+      required: [name, unit, previous_unit_price, previous_date, current_unit_price, change]
+      properties:
+        name: { type: string }
+        unit: { type: string }
+        previous_unit_price: { $ref: '#/components/schemas/Money' }
+        previous_date: { type: string, format: date }
+        current_unit_price: { $ref: '#/components/schemas/Money' }
+        change: { $ref: '#/components/schemas/SignedMoney', description: 'current − previous; never 0.' }

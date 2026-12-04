@@ -32,6 +32,13 @@ func TestGetMonthlyReport(t *testing.T) {
 	if *r.Weeks[2].Target != 200 || r.Weeks[2].Actual != 70 || r.Weeks[1].Target != nil {
 		t.Fatalf("weeks %+v / %+v", r.Weeks[2], r.Weeks[1])
 	}
+	// SRS-PRC-004: price changes of the month, in ledger's order
+	sp.changes = []PriceChange{{Name: "Le Mineral", Unit: "pcs", Previous: 25000, Current: 26000, Change: 1000}}
+	r, err = uc.Execute(context.Background(), a, "2026-11")
+	if err != nil || len(r.PriceChanges) != 1 || sp.priceRange != [2]calendar.Date{date("2026-11-01"), date("2026-11-30")} {
+		t.Fatalf("price changes %+v %v %v", r.PriceChanges, sp.priceRange, err)
+	}
+	sp.changes = nil
 
 	// No budget for the period.
 	r, err = uc.Execute(context.Background(), a, "2026-10")

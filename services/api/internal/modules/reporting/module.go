@@ -82,6 +82,18 @@ func (s spending) ByDay(ctx context.Context, householdID ids.ID, from, to calend
 	return out, nil
 }
 
+func (s spending) PriceChanges(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]app.PriceChange, error) {
+	rows, err := s.r.PriceChanges(ctx, householdID, from, to)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]app.PriceChange, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, app.PriceChange{Name: r.Name, Unit: r.Unit, Previous: r.Previous, PreviousDate: r.PreviousDate, Current: r.Current, Change: r.Change})
+	}
+	return out, nil
+}
+
 func (s spending) ByCategory(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]domain.Share[app.CategoryRef], error) {
 	rows, err := s.r.ActualByCategory(ctx, householdID, from, to)
 	if err != nil {

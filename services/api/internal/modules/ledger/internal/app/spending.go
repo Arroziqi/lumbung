@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"sort"
 	"strings"
 
 	"lumbung/services/api/internal/kernel/calendar"
@@ -72,4 +73,42 @@ func (uc Spending) TopItems(ctx context.Context, householdID ids.ID, from, to ca
 		return nil, nil
 	}
 	return uc.Transactions.TopItems(ctx, householdID, from, to, min(max(limit, 1), maxRecent))
+}
+
+// PriceChanges lists the price changes of items bought in from..to (BR-031 rule 5,
+// SRS-TRX-019): rises first, then by absolute change, then by name. Nothing when from is
+// after to.
+func (uc Spending) PriceChanges(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]RangePriceChange, error) {
+	if from.After(to) {
+		return nil, nil
+	}
+	rows, err := uc.Transactions.PriceChanges(ctx, householdID, from, to)
+	if err != nil {
+		return nil, err
+	}
+	SortPriceChanges(rows)
+	return rows, nil
+}
+
+// SortPriceChanges orders rises first, then by absolute change, then by name and unit.
+func SortPriceChanges(rows []RangePriceChange) {
+	abs := func(v money.IDR) money.IDR {
+		if v < 0 {
+			return -v
+		}
+		return v
+	}
+	sort.SliceStable(rows, func(i, j int) bool {
+		a, b := rows[i].Change(), rows[j].Change()
+		if (a > 0) != (b > 0) {
+			return a > 0
+		}
+		if abs(a) != abs(b) {
+			return abs(a) > abs(b)
+		}
+		if rows[i].Name != rows[j].Name {
+			return rows[i].Name < rows[j].Name
+		}
+		return rows[i].Unit < rows[j].Unit
+	})
 }

@@ -203,3 +203,28 @@ func TestAnswers_US035(t *testing.T) {
 		t.Errorf("recent %q", got)
 	}
 }
+
+// S-20 weekly recap, AC-036-1, AC-036-7, AC-037-7.
+func TestRecapText_BR027(t *testing.T) {
+	target, next := money.IDR(583333), money.IDR(470000)
+	r := Recap{
+		Start: calendar.NewDate(2026, time.November, 30), End: calendar.NewDate(2026, time.December, 6),
+		Actual: 512000, Target: &target, NextTarget: &next,
+		Categories: []NamedAmount{{"Belanja Dapur", 240000}, {"Makan & Minum", 150000}, {"Transportasi", 60000}},
+		PriceRises: []NamedAmount{{"Le Mineral", 1000}, {"Telur", 2000}},
+	}
+	want := "📊 Rekap 30 Nov – 6 Des\nTerpakai Rp512.000 dari target Rp583.333 (sisa Rp71.333) · Sesuai target\n" +
+		"Terbanyak: Belanja Dapur Rp240.000, Makan & Minum Rp150.000, Transportasi Rp60.000\n" +
+		"Harga naik: Le Mineral +Rp1.000, Telur +Rp2.000\nTarget minggu ini: Rp470.000"
+	if got := RecapText(r); got != want {
+		t.Fatalf("recap\n got %q\nwant %q", got, want)
+	}
+	r.Actual, r.Over = 600000, true
+	if got := RecapText(r); !strings.Contains(got, "(lebih Rp16.667) · Di atas target") {
+		t.Fatalf("over %q", got)
+	}
+	got := RecapText(Recap{Start: r.Start, End: r.End, Actual: 0})
+	if got != "📊 Rekap 30 Nov – 6 Des\nTerpakai Rp0 · target tidak dilacak (anggaran belum diatur)\nBelum ada pengeluaran minggu itu.\nTarget minggu ini: tidak dilacak" {
+		t.Fatalf("untracked %q", got)
+	}
+}

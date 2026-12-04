@@ -1564,6 +1564,23 @@ export interface components {
              */
             weeks: components["schemas"]["Week"][];
             top_items: components["schemas"]["ItemSpending"][];
+            /**
+             * @description "Harga berubah bulan ini" (SRS-PRC-004, BR-031 rule 5): per item name + unit bought
+             *     in the month, the last unit price in the month against the last one before it (or
+             *     the first one in the month for an item first bought then); only changes, rises
+             *     first, then by absolute change.
+             */
+            price_changes: components["schemas"]["MonthPriceChange"][];
+        };
+        MonthPriceChange: {
+            name: string;
+            unit: string;
+            previous_unit_price: components["schemas"]["Money"];
+            /** Format: date */
+            previous_date: string;
+            current_unit_price: components["schemas"]["Money"];
+            /** @description current − previous; never 0. */
+            change: components["schemas"]["SignedMoney"];
         };
     };
     responses: {

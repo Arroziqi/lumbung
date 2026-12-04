@@ -72,6 +72,7 @@ func TestChat_WeeklyRecap_US036(t *testing.T) {
 	w.record(t, "Makan & Minum", "2026-12-02", "teh", "pcs", 10000)
 	w.record(t, "Transportasi", "2026-12-03", "bensin", "pcs", 30000)
 	w.record(t, "Hiburan", "2026-12-04", "bioskop", "pcs", 5000)
+	w.record(t, "Makan & Minum", "2026-12-05", "teh", "pcs", 12000) // AC-037-7: teh rose by Rp2.000 in the week
 
 	// linked mid-week: the recap of the week before is caught up within the week (D2-11);
 	// November has no budget, so that week is not tracked (AC-036-7)
@@ -96,8 +97,8 @@ func TestChat_WeeklyRecap_US036(t *testing.T) {
 		}
 		r := got[c][0]
 		for _, want := range []string{
-			"📊 Rekap 30 Nov – 6 Des", "\nTerpakai Rp101.000 dari target Rp", "· Sesuai target",
-			"\nTerbanyak: Belanja Dapur Rp56.000, Transportasi Rp30.000, Makan & Minum Rp10.000", "\nTarget minggu ini: Rp",
+			"📊 Rekap 30 Nov – 6 Des", "\nTerpakai Rp113.000 dari target Rp", "· Sesuai target",
+			"\nTerbanyak: Belanja Dapur Rp56.000, Transportasi Rp30.000, Makan & Minum Rp22.000", "\nHarga naik: teh +Rp2.000\nTarget minggu ini: Rp",
 		} {
 			if !strings.Contains(r, want) {
 				t.Fatalf("chat %d: %q not in %q", c, want, r)

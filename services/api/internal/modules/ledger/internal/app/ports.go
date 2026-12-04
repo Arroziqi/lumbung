@@ -62,6 +62,8 @@ type TransactionRepo interface {
 	Recent(ctx context.Context, householdID ids.ID, upTo calendar.Date, limit int) ([]Summary, error)
 	// TopItems returns up to limit item names (grouped ignoring case) by spend in from..to.
 	TopItems(ctx context.Context, householdID ids.ID, from, to calendar.Date, limit int) ([]ItemSpending, error)
+	// PriceChanges lists BR-031 rule 5 changes of items bought in from..to, unordered.
+	PriceChanges(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]RangePriceChange, error)
 	// History returns the item rows of live transactions since since, newest first (SRS-PRS-009).
 	History(ctx context.Context, householdID ids.ID, since calendar.Date) ([]domain.HistoryRow, error)
 	// LastCategory returns the category of the user's most recent live transaction, or nil.
@@ -76,6 +78,18 @@ type PriceChange struct {
 	PreviousDate calendar.Date
 	Change       money.IDR
 }
+
+// RangePriceChange is an item's price change over a range (BR-031 rule 5).
+type RangePriceChange struct {
+	Name, Unit   string
+	Previous     money.IDR
+	PreviousDate calendar.Date
+	Current      money.IDR
+	CurrentDate  calendar.Date
+}
+
+// Change is Current − Previous (never 0).
+func (c RangePriceChange) Change() money.IDR { return c.Current - c.Previous }
 
 // ItemSpending is the spend on one item name in a range (SRS-RPT-003).
 type ItemSpending struct {

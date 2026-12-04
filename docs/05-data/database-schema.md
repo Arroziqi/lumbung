@@ -2,7 +2,7 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.18.0
+version: 1.19.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
@@ -625,6 +625,7 @@ link codes after 24 hours; imports at `expires_at` (SRS-IMP-011).
 | History snapshot for the entry parser: items of the last 180 days with unit and unit price (SRS-PRS-009) | ledger | `ix_transactions_household_date` + `ix_items_transaction` |
 | Last used category of a user (BR-019 rule 3; newest live transaction by `created_by`) | ledger | `ix_transactions_household_date` (`household_id` prefix; filtered on `created_by`, small per household) |
 | Previous purchase of each item on a page (BR-031, `LATERAL`, same name and unit ignoring case) | ledger | `ix_items_household_name` (`household_id`, `lower(name)`) + `transactions_pkey` |
+| Price changes over a range (BR-031 rule 5, `PriceChangesInRange`: last in range vs last before, or first in range; `DISTINCT ON` name + unit ignoring case) | ledger | household's live items up to the range end (`ix_items_household_name`); the monthly report is measured in `make perf` (10 000 transactions: p95 ≈ 90 ms locally, held to the dashboard's 300 ms) |
 | Segments intersecting range | budgeting | `ix_allocations_household_range` |
 | Resolve membership / get household for member | household | `uq_members_active` |
 | Budget of a period (locked), budgets of a year | budgeting | `uq_monthly_budgets_period` |
@@ -658,6 +659,7 @@ link codes after 24 hours; imports at `expires_at` (SRS-IMP-011).
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.19.0 | 2026-12-04 | Query catalog: ledger price changes over a range (M10.2b, SRS-TRX-019). No schema change. |
 | 1.18.0 | 2026-12-04 | capture migration 0009: `recap_enabled`, `last_recap_week`, recap outcomes (M10.2a, SRS-RCP-001..004). |
 | 1.17.0 | 2026-12-04 | capture migration 0008: `answered` update outcome (M10.1). Ledger `RecentTransactions` also returns `created_by` (no schema change). |
 | 1.16.0 | 2026-12-04 | capture migration 0007: rate-limit and cleanup indexes, new update outcomes; retention rules (M9.4b, SRS-CHT-010, 011). |

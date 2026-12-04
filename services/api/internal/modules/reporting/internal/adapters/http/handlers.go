@@ -218,9 +218,16 @@ func (h *Handlers) monthly(w http.ResponseWriter, r *http.Request) {
 	for _, it := range rep.TopItems {
 		items = append(items, map[string]any{"name": it.Name, "amount": int64(it.Amount), "times_bought": it.Times})
 	}
+	changes := make([]map[string]any, 0, len(rep.PriceChanges))
+	for _, c := range rep.PriceChanges {
+		changes = append(changes, map[string]any{
+			"name": c.Name, "unit": c.Unit, "previous_unit_price": int64(c.Previous), "previous_date": c.PreviousDate.String(),
+			"current_unit_price": int64(c.Current), "change": int64(c.Change),
+		})
+	}
 	httpserver.WriteJSON(w, http.StatusOK, map[string]any{
 		"period": rep.Period.String(), "budget_amount": amount(rep.Month.Budget), "actual_amount": int64(rep.Month.Actual),
 		"remaining_amount": amount(rep.Month.Remaining), "utilization_percent": percent(rep.Month.Utilization),
-		"category_breakdown": shares(rep.Categories), "weeks": weeks, "top_items": items,
+		"category_breakdown": shares(rep.Categories), "weeks": weeks, "top_items": items, "price_changes": changes,
 	})
 }
