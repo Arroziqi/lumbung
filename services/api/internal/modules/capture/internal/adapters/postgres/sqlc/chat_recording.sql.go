@@ -234,6 +234,46 @@ func (q *Queries) OpenChatDraft(ctx context.Context, userID uuid.UUID) (CaptureC
 	return i, err
 }
 
+const recentUpdatesFrom = `-- name: RecentUpdatesFrom :one
+SELECT count(*)::int AS total, (count(*) FILTER (WHERE outcome = 'too_fast'))::int AS warned
+FROM capture.telegram_updates
+WHERE from_id = $1 AND received_at > $2
+`
+
+type RecentUpdatesFromParams struct {
+	FromID pgtype.Int8
+	Since  pgtype.Timestamptz
+}
+
+type RecentUpdatesFromRow struct {
+	Total  int32
+	Warned int32
+}
+
+// Updates of a Telegram user since a time, and how many were answered "terlalu cepat"
+// (SRS-CHT-011).
+func (q *Queries) RecentUpdatesFrom(ctx context.Context, arg RecentUpdatesFromParams) (RecentUpdatesFromRow, error) {
+	row := q.db.QueryRow(ctx, recentUpdatesFrom, arg.FromID, arg.Since)
+	var i RecentUpdatesFromRow
+	err := row.Scan(&i.Total, &i.Warned)
+	return i, err
+}
+
+const retargetReplies = `-- name: RetargetReplies :exec
+UPDATE capture.outbox SET subject_id = $1 WHERE subject_id = $2
+`
+
+type RetargetRepliesParams struct {
+	TransactionID pgtype.UUID
+	DraftID       pgtype.UUID
+}
+
+// A draft recorded: replies to its question now target the transaction (BR-025).
+func (q *Queries) RetargetReplies(ctx context.Context, arg RetargetRepliesParams) error {
+	_, err := q.db.Exec(ctx, retargetReplies, arg.TransactionID, arg.DraftID)
+	return err
+}
+
 const subjectOfMessage = `-- name: SubjectOfMessage :one
 
 SELECT subject_id::uuid FROM capture.outbox
@@ -267,5 +307,19 @@ type UpdateChatDraftFixesParams struct {
 
 func (q *Queries) UpdateChatDraftFixes(ctx context.Context, arg UpdateChatDraftFixesParams) error {
 	_, err := q.db.Exec(ctx, updateChatDraftFixes, arg.Fixes, arg.ID)
+	return err
+}
+
+const updateChatEntrySummary = `-- name: UpdateChatEntrySummary :exec
+UPDATE capture.chat_entries SET summary = $1 WHERE transaction_id = $2
+`
+
+type UpdateChatEntrySummaryParams struct {
+	Summary       string
+	TransactionID uuid.UUID
+}
+
+func (q *Queries) UpdateChatEntrySummary(ctx context.Context, arg UpdateChatEntrySummaryParams) error {
+	_, err := q.db.Exec(ctx, updateChatEntrySummary, arg.Summary, arg.TransactionID)
 	return err
 }

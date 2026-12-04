@@ -14,6 +14,7 @@ import (
 	"lumbung/services/api/internal/kernel/calendar"
 	"lumbung/services/api/internal/kernel/ids"
 	"lumbung/services/api/internal/kernel/money"
+	"lumbung/services/api/internal/kernel/quantity"
 	"lumbung/services/api/internal/modules/capture/internal/domain/chat"
 	"lumbung/services/api/internal/modules/capture/internal/domain/parser"
 )
@@ -71,6 +72,9 @@ type ChatEntry struct {
 type ChatState interface {
 	// SubjectOf is the draft or transaction a sent bot message is about.
 	SubjectOf(ctx context.Context, chatID, messageID int64) (ids.ID, error)
+	// RetargetReplies makes replies about a draft be about its transaction.
+	RetargetReplies(ctx context.Context, draftID, transactionID ids.ID) error
+	UpdateEntrySummary(ctx context.Context, transactionID ids.ID, summary string) error
 	InsertDraft(ctx context.Context, d ChatDraft) error
 	OpenDraft(ctx context.Context, userID ids.ID) (ChatDraft, error)
 	DraftForUpdate(ctx context.Context, id ids.ID) (ChatDraft, error)
@@ -84,18 +88,22 @@ type ChatState interface {
 
 // RecordedTx is what the ledger stored for a chat entry.
 type RecordedTx struct {
-	ID       ids.ID
-	Date     calendar.Date
-	Category string
-	Total    money.IDR
-	Items    []chat.RecordedItem
+	ID         ids.ID
+	Version    int
+	Date       calendar.Date
+	CategoryID ids.ID
+	Category   string
+	Total      money.IDR
+	Items      []chat.RecordedItem
 }
 
-// ChatWriter records and deletes on behalf of the linked member (ledger.TransactionWriter
-// Record and Delete, SRS-TRX-016, adapted in module.go). Errors are apperr errors.
+// ChatWriter records, reads, changes and deletes on behalf of the linked member
+// (ledger.TransactionWriter, SRS-TRX-016, adapted in module.go). Errors are apperr errors.
 type ChatWriter interface {
 	Record(ctx context.Context, a actor.Actor, tx NewTransaction) (RecordedTx, error)
 	Delete(ctx context.Context, a actor.Actor, id ids.ID) error
+	Get(ctx context.Context, a actor.Actor, id ids.ID) (RecordedTx, error)
+	Update(ctx context.Context, a actor.Actor, id ids.ID, version int, tx NewTransaction) (RecordedTx, error)
 }
 
 // convo serves one message or button press of a linked member with a household.
@@ -137,7 +145,11 @@ func (c *convo) serve(ctx context.Context) (result, error) {
 	switch {
 	case c.in.CallbackID != "":
 		return c.button(ctx)
-	case c.in.Media || strings.HasPrefix(strings.TrimSpace(c.in.Text), "/"):
+	case c.in.Media && importable(c.in.FileName, c.in.FileType):
+		return c.text(OutcomeMedia, chat.ImportFile), nil
+	case c.in.Media:
+		return c.text(OutcomeMedia, chat.Media), nil
+	case strings.HasPrefix(strings.TrimSpace(c.in.Text), "/"):
 		return c.text(OutcomeNotUnderstood, chat.NotUnderstood), nil
 	}
 	if cmd, ok := chat.ParseCommand(c.in.Text, c.in.ReplyTo != 0); ok {
@@ -208,6 +220,9 @@ func (c *convo) record(ctx context.Context, d parser.Draft, dr *ChatDraft, editI
 	if dr != nil {
 		id := rec.ID
 		if err := c.uc.State.CloseDraft(ctx, dr.ID, c.now, DraftRecorded, &id); err != nil {
+			return result{}, err
+		}
+		if err := c.uc.State.RetargetReplies(ctx, dr.ID, rec.ID); err != nil {
 			return result{}, err
 		}
 	}
@@ -284,7 +299,7 @@ func (c *convo) correct(ctx context.Context, cmd chat.Command) (result, error) {
 	case e != nil && cmd.Kind == chat.KindCancel:
 		return c.cancel(ctx, e, 0)
 	case e != nil:
-		return c.text(OutcomeNotUnderstood, chat.CorrectionSoon), nil
+		return c.correctEntry(ctx, e, cmd)
 	}
 	return c.text(OutcomeNotUnderstood, chat.NothingToFix), nil
 }
@@ -651,4 +666,104 @@ func recordedView(rec RecordedTx, d parser.Draft) chat.Recorded {
 		}
 	}
 	return v
+}
+
+// importable reports a CSV or spreadsheet document (SRS-CHT-008: pointed to Impor).
+func importable(name, mime string) bool {
+	n := strings.ToLower(name)
+	for _, ext := range []string{".csv", ".xlsx", ".xls", ".tsv"} {
+		if strings.HasSuffix(n, ext) {
+			return true
+		}
+	}
+	return mime == "text/csv" || strings.Contains(mime, "spreadsheet") || strings.Contains(mime, "ms-excel")
+}
+
+// correctEntry applies a correction to a recorded transaction through the ledger's update
+// with its current version; a version conflict is retried once with the fresh version,
+// then reported (SRS-CHT-006, BR-025, AC-031-9).
+func (c *convo) correctEntry(ctx context.Context, e *ChatEntry, cmd chat.Command) (result, error) {
+	if e.Cancelled {
+		return c.text(OutcomeIgnored, chat.AlreadyCancelled), nil
+	}
+	h, err := c.snapshot(ctx, c.ref)
+	if err != nil {
+		return result{}, err
+	}
+	for attempt := 0; ; attempt++ {
+		rec, err := c.uc.Writer.Get(ctx, c.a, e.TransactionID)
+		if ae, ok := apperr.As(err); ok && ae.Kind == apperr.KindNotFound {
+			if err := c.uc.State.CancelEntry(ctx, e.TransactionID, c.now); err != nil {
+				return result{}, err
+			}
+			return c.text(OutcomeIgnored, chat.Deleted), nil
+		}
+		if err != nil {
+			return result{}, err
+		}
+		d := draftOf(rec)
+		if cmd.Kind == chat.KindRemove && len(d.Items) == 1 {
+			return c.text(OutcomeNotUnderstood, chat.LastItemEntry), nil
+		}
+		f, problem := fixOf(d, cmd)
+		if problem != "" {
+			return c.text(OutcomeNotUnderstood, problem), nil
+		}
+		next, ok := parser.Apply(d, f, c.ref, h)
+		if !ok {
+			return c.text(OutcomeNotUnderstood, chat.FixUnreadable), nil
+		}
+		if next.Blocking() { // e.g. an unknown category (AC-031-10): nothing changes
+			cats, name := activeCategories(h), categoryNames(h)
+			problems := make([]chat.Problem, 0, len(next.Issues))
+			for _, is := range next.Issues {
+				problems = append(problems, chat.Describe(next, is, name, cats))
+			}
+			return c.text(OutcomeNotUnderstood, chat.NotChanged(problems)), nil
+		}
+		upd, err := c.uc.Writer.Update(ctx, c.a, e.TransactionID, rec.Version, toNew(next))
+		if ae, ok := apperr.As(err); ok {
+			switch {
+			case ae.Kind == apperr.KindConflict && attempt == 0:
+				continue // changed meanwhile (on the web): once more on the latest version
+			case ae.Kind == apperr.KindForbidden:
+				return c.text(OutcomeRefused, chat.Refused), nil
+			case ae.Kind == apperr.KindNotFound:
+				return c.text(OutcomeIgnored, chat.Deleted), nil
+			case ae.Kind != apperr.KindInternal:
+				return c.text(OutcomeFailed, chat.UpdateFailed), nil
+			}
+		}
+		if err != nil {
+			return result{}, err
+		}
+		view := recordedView(upd, parser.Draft{})
+		if err := c.uc.State.UpdateEntrySummary(ctx, upd.ID, chat.Summary(view)); err != nil {
+			return result{}, err
+		}
+		buttons := [][]Button{{{Text: chat.ButtonCancel, Data: "x:" + upd.ID.String()}}}
+		return c.one(OutcomeCorrected, c.send(chat.CorrectedText(view), buttons, upd.ID)), nil
+	}
+}
+
+// draftOf turns a stored transaction into a draft without issues, so the draft fixes
+// apply to it (BR-025 keeps each item's price basis).
+func draftOf(rec RecordedTx) parser.Draft {
+	d := parser.Draft{Date: rec.Date, Total: rec.Total}
+	cat := rec.CategoryID
+	d.CategoryID = &cat
+	for _, it := range rec.Items {
+		q, err := quantity.Parse(it.Qty)
+		if err != nil {
+			q = quantity.One
+		}
+		x := parser.Item{Name: it.Name, Qty: q, Unit: it.Unit, Basis: it.Basis, HasPrice: true, UnitPrice: it.UnitPrice, Subtotal: it.Subtotal}
+		if it.Basis == parser.BasisUnit {
+			x.Price = it.UnitPrice
+		} else {
+			x.Price = it.Subtotal
+		}
+		d.Items = append(d.Items, x)
+	}
+	return d
 }

@@ -236,6 +236,14 @@ func Incoming(u Update) app.Incoming {
 		if m.ReplyTo != nil {
 			in.ReplyTo = m.ReplyTo.MessageID
 		}
+		if len(m.Document) > 0 {
+			var doc struct {
+				FileName string `json:"file_name"`
+				MimeType string `json:"mime_type"`
+			}
+			_ = json.Unmarshal(m.Document, &doc)
+			in.FileName, in.FileType = doc.FileName, doc.MimeType
+		}
 		in.Media = len(m.Photo) > 0 || len(m.Document) > 0 || len(m.Voice) > 0 || len(m.Audio) > 0 || len(m.Video) > 0 || len(m.Sticker) > 0
 	case u.CallbackQuery != nil:
 		q := u.CallbackQuery

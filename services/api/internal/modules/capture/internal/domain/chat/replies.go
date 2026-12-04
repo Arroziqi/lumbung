@@ -55,9 +55,14 @@ func itemLine(it RecordedItem) string {
 
 // RecordedText is the "Tercatat" reply (S-20 Recorded, with notes, price changes and
 // read-as-thousands lines).
-func RecordedText(r Recorded) string {
+func RecordedText(r Recorded) string { return transactionText("✅ Tercatat", r) }
+
+// CorrectedText is the reply after a correction (S-20 Corrected, BR-025).
+func CorrectedText(r Recorded) string { return transactionText("✏️ Diubah", r) }
+
+func transactionText(head string, r Recorded) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "✅ Tercatat · %d item · %s", len(r.Items), Rp(r.Total))
+	fmt.Fprintf(&b, "%s · %d item · %s", head, len(r.Items), Rp(r.Total))
 	for _, it := range r.Items {
 		b.WriteString("\n" + itemLine(it))
 	}
@@ -211,4 +216,18 @@ func abs(v money.IDR) money.IDR {
 		return -v
 	}
 	return v
+}
+
+// NotChanged answers a correction that would leave a blocking issue (AC-031-10): nothing
+// changes, and the problems are listed with their choices.
+func NotChanged(problems []Problem) string {
+	var b strings.Builder
+	b.WriteString("Belum diubah:")
+	for _, p := range problems {
+		b.WriteString("\n• " + p.Text)
+		if len(p.Choices) > 0 {
+			b.WriteString(" Pilihan: " + strings.Join(p.Choices, ", "))
+		}
+	}
+	return b.String()
 }

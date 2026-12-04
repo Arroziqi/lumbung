@@ -16,37 +16,21 @@ import (
 // Chat recording (M9.4a) end to end: the real poller and modules against the fake Bot
 // API. US-028, US-029, US-030.
 
-// act pushes an update and returns the bot calls it caused (want of them). Delivery is
-// at least once (ADR-0025 rule 5), so an exact repeat of an earlier call is not counted.
+// act pushes an update and returns the bot calls it caused (want of them). The calls of
+// earlier updates must have arrived first (each test waits for its replies).
 func (w chatWorld) act(t *testing.T, in fakebot.Inject, want int) []fakebot.Sent {
 	t.Helper()
 	before := len(w.bot.SentTo(0))
 	w.bot.Push(in)
-	fresh := func() []fakebot.Sent {
-		all := w.bot.SentTo(0)
-		var out []fakebot.Sent
-		for i, s := range all[before:] {
-			dup := false
-			for _, p := range all[:before+i] {
-				if p.Method == s.Method && p.ChatID == s.ChatID && p.Text == s.Text && string(p.ReplyMarkup) == string(s.ReplyMarkup) && p.CallbackID == s.CallbackID && (s.Method != "editMessageText" || p.MessageID == s.MessageID) {
-					dup = true
-				}
-			}
-			if !dup {
-				out = append(out, s)
-			}
-		}
-		return out
-	}
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		if got := fresh(); len(got) >= want {
+		if got := w.bot.SentTo(0); len(got) >= before+want {
 			time.Sleep(20 * time.Millisecond) // nothing more is expected
-			got = fresh()
-			if len(got) != want {
-				t.Fatalf("%+v: %d calls, want %d: %+v", in, len(got), want, got)
+			got = w.bot.SentTo(0)
+			if len(got) != before+want {
+				t.Fatalf("%+v: %d calls, want %d: %+v", in, len(got)-before, want, got[before:])
 			}
-			return got
+			return got[before:]
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -200,7 +184,7 @@ func TestChat_RedeliveredUpdate_AC0286(t *testing.T) {
 	w.record(t, "Makan & Minum", "2026-11-20", "teh", "pcs", 9000)
 	id := w.bot.Push(fakebot.Inject{FromID: 601, Text: "teh 10k"})
 	deadline := time.Now().Add(5 * time.Second)
-	for w.count(t, `SELECT count(*) FROM capture.chat_entries`) == 0 && time.Now().Before(deadline) {
+	for len(w.bot.SentTo(601)) < 2 && time.Now().Before(deadline) { // the link reply and this one
 		time.Sleep(10 * time.Millisecond)
 	}
 	raw, _ := json.Marshal(map[string]any{"update_id": id, "message": map[string]any{
@@ -358,10 +342,9 @@ func TestChat_Cancel_US030(t *testing.T) {
 		t.Fatalf("owner cancel %q", got.Text)
 	}
 
-	// a correction of a recorded transaction waits for M9.4b; nothing changes
-	r = w.tell(t, 601, "gula 15k")
-	if got := w.act(t, fakebot.Inject{FromID: 601, Text: "harga 17k", ReplyTo: r.MessageID}, 1)[0]; got.Text != chat.CorrectionSoon || w.tx(t, txID(t, r)).Total != 15000 {
-		t.Fatalf("correction %q", got.Text)
+	// §4: a member may not correct the owner's transaction either; nothing changes
+	if got := w.act(t, fakebot.Inject{FromID: 601, Text: "harga 31k", ReplyTo: 9001}, 1)[0]; got.Text != chat.Refused || w.tx(t, ani).Total != 30000 {
+		t.Fatalf("member correction %q", got.Text)
 	}
 	// a stranger's button press for a transaction of another household is stale
 	if got := w.act(t, fakebot.Inject{FromID: 601, CallbackData: fmt.Sprintf("x:%s", ids.New()), MessageID: 1}, 1)[0]; got.Text != chat.Stale {
