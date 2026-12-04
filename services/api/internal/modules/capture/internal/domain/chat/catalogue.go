@@ -3,7 +3,10 @@
 // text (no Telegram parse mode), so names never break the formatting.
 package chat
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 const (
 	// NotLinked answers any message from an unlinked Telegram user (SRS-CHN-008).
@@ -20,9 +23,50 @@ const (
 	LinkLimited = "Terlalu sering mencoba. Coba lagi nanti."
 	// Unlinked confirms /putus (SRS-CHN-006).
 	Unlinked = "Akun Telegram kamu sudah diputus dari Lumbung."
-	// ChatSoon answers a linked user's message until recording by chat ships (M9.4).
-	ChatSoon = "Pesan diterima. Mencatat lewat chat segera hadir; sementara catat lewat aplikasi Lumbung."
+	// NotUnderstood answers text with nothing to record.
+	NotUnderstood = "Belum paham. Coba kirim mis. teh 10k atau teh 10k, gula 15k."
+	// TooLong answers entry text over 8 000 characters (SRS-PRS-004).
+	TooLong = "Pesannya terlalu panjang (maks. 8.000 karakter). Kirim dalam beberapa pesan."
+	// Discarded edits a draft question after Buang (AC-029-4).
+	Discarded = "🗑️ Dibuang. Tidak ada yang dicatat."
+	// Expired answers a fix of a draft asked over 24 hours ago (SRS-DRF-006, AC-029-5).
+	Expired = "Draf ini sudah kedaluwarsa (lebih dari 24 jam). Kirim ulang pesannya ya."
+	// AlreadyCancelled answers a second Batalkan or batal (SRS-CHT-005, AC-030-2).
+	AlreadyCancelled = "Sudah dibatalkan."
+	// Refused answers a member cancelling someone else's transaction (SRS-TRX-010, AC-030-4).
+	Refused = "Kamu hanya bisa mengubah catatanmu sendiri. Pemilik rumah tangga bisa mengubah catatan siapa pun."
+	// NothingToFix answers a cancel or correction without a target.
+	NothingToFix = "Belum ada catatan dari chat untuk diubah. Balas pesan Lumbung yang mau diubah."
+	// CorrectionSoon answers a correction of a recorded transaction until M9.4b.
+	CorrectionSoon = "Mengubah catatan lewat chat segera hadir. Untuk sekarang ubah di aplikasi Lumbung, atau balas batal lalu kirim ulang."
+	// Stale answers a button that no longer applies (a closed or changed draft).
+	Stale = "Pilihan ini sudah tidak berlaku."
+	// LastItem answers removing the last item of a draft (BR-025).
+	LastItem = "Itu barang terakhir. Tekan Buang atau balas batal untuk membuang draf ini."
+	// FixUnreadable answers a correction that reads as nothing.
+	FixUnreadable = "Perbaikan belum bisa dibaca. Contoh: harga teh 12k, kategori jajan, tanggal kemarin."
+	// RecordFailed answers a draft the ledger refused (e.g. an archived category).
+	RecordFailed = "Belum bisa dicatat. Periksa kategori dan jumlahnya, lalu kirim ulang."
 )
+
+// Buttons of chat replies (S-20).
+const (
+	ButtonCancel  = "Batalkan"
+	ButtonDiscard = "Buang"
+)
+
+// WhichItem asks which item a price belongs to (BR-025, AC-031-2).
+func WhichItem(names []string) string {
+	return "Harga barang yang mana? " + strings.Join(names, ", ") + ". Balas mis. harga " + names[0] + " 12k."
+}
+
+// ItemNotFound answers a correction naming an item the draft does not have.
+func ItemNotFound(name string) string {
+	return fmt.Sprintf("Barang \"%s\" tidak ada di draf ini.", name)
+}
+
+// Cancelled replaces the recorded reply after Batalkan or batal (S-20).
+func Cancelled(summary string) string { return "↩️ Dibatalkan: " + summary }
 
 // Linked confirms a link (SRS-CHN-004, UX spec S-20 "Linked").
 func Linked(household, name string) string {

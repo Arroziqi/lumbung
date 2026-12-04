@@ -2,7 +2,7 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.12.0
+version: 1.13.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
@@ -122,6 +122,7 @@ no duplicate rollovers); the lock itself is guarded by the changes test.
 | E2E-10 | MVP 2 text entry: `Le Mineral 26k` (price badge ↑1k), `kangkung 10` (read as Rp10.000), `kopi 18k #b` (issue) → Simpan blocked → fix → saved; the S-08 row shows the badge (US-026, US-037) |
 | E2E-11 | MVP 2 pasted receipt: discount folded into ROTI, TOTAL mismatch warning, Lumbung table help; new household picks a category (US-027) |
 | E2E-13 | MVP 2 Telegram link: Profil → **Hubungkan Telegram** → deep link and QR, 10-minute countdown → `/start <code>` through the fake Bot API → the bot confirms and the card switches to linked without a reload → **Putuskan** → linked again → `/putus` (US-024, US-025 AC-025-1) |
+| E2E-14 | MVP 2 chat recording: link → `teh 10k #makan` through the fake Bot API → "Tercatat" with **Batalkan** → the overview's recent list and week card show it → **Batalkan** → the reply is edited to "Dibatalkan" and the overview is empty again (US-028, US-030) |
 | E2E-12 | MVP 2 import: CSV → proposed columns → fix a price, skip a row, join two transactions → Simpan semua → Transaksi filtered to the imported dates → same file again shows the duplicate warning; a WhatsApp export from S-06 opens in Impor (one transaction per message, category picked); a pasted spreadsheet range (US-032..US-034, BR-030) |
 
 Telegram (M9.2, ADR-0029): no test calls Telegram. Go tests start the fake Bot API
@@ -153,6 +154,7 @@ A journey runs once the milestone that builds it lands (ADR-0020 §5). Status
 | E2E-10, E2E-11 | run in full (`capture.spec.ts`, M7.3); the a11y scan adds S-06 text mode and a draft with issues and a price badge, and S-08 with a badge | — |
 | E2E-12 | runs in full (`import.spec.ts`, M8.3, two tests); the a11y scan adds S-19 step 3 with an issue | — |
 | E2E-13 | runs in full (`telegram.spec.ts`, M9.3); the a11y scan adds S-16 with a link code | — |
+| E2E-14 | runs in full (`telegram.spec.ts`, M9.4a) | — |
 
 Feature tests outside the E2E IDs follow the same rule. The AC-011-4 test (`budgeting.spec.ts`)
 needs an earlier and a later week in the current month; the fixed E2E date provides both

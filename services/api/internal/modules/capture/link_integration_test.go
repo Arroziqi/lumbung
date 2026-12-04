@@ -111,7 +111,8 @@ func TestTelegramLink_Flow(t *testing.T) {
 	if got := w.say(t, 501, "Budi", "/start"); got != chat.Welcome("Keluarga Ani", "Budi") {
 		t.Fatalf("welcome: %q", got)
 	}
-	if got := w.say(t, 501, "Budi", "teh 10k"); got != chat.ChatSoon {
+	// no history yet: the bot asks for the category (BR-019 rule 4); recording is tested in chat_integration_test.go
+	if got := w.say(t, 501, "Budi", "teh 10k"); !strings.HasPrefix(got, "Hampir selesai") {
 		t.Fatalf("linked message: %q", got)
 	}
 	var stored int

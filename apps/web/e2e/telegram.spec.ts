@@ -20,6 +20,26 @@ async function tell(page: Page, from: number, text: string) {
   expect(res.ok()).toBeTruthy();
 }
 
+interface Sent {
+  method: string;
+  message_id: number;
+  text: string;
+  reply_markup?: { inline_keyboard: { text: string; callback_data: string }[][] };
+}
+
+/** Every call the bot made to the Telegram user's chat, once there are at least `n`. */
+async function sentTo(page: Page, chat: number, n: number): Promise<Sent[]> {
+  let sent: Sent[] = [];
+  await expect
+    .poll(async () => {
+      const res = await page.request.get(`${fake}/sent?chat_id=${chat}`);
+      sent = ((await res.json()) as { result: Sent[] }).result;
+      return sent.length;
+    })
+    .toBeGreaterThanOrEqual(n);
+  return sent;
+}
+
 /** The bot's last reply to the Telegram user, once there are at least `n`. */
 async function lastReply(page: Page, chat: number, n: number): Promise<string> {
   let text = '';
@@ -83,5 +103,44 @@ test.describe('telegram', () => {
     expect(await lastReply(page, tg, 5)).toBe('Akun Telegram kamu sudah diputus dari Lumbung.');
     await page.reload();
     await expect(page.getByRole('region', { name: 'Telegram' }).getByRole('button', { name: 'Hubungkan Telegram' })).toBeVisible();
+  });
+
+  test('E2E-14 (US-028, US-030): a chat message is recorded, shows on the overview, and Batalkan removes it', async ({ page }, info) => {
+    const tg = telegramUser(info);
+    await register(page, newUser(info, 'chat'));
+    const householdId = await createHousehold(page, 'Keluarga Ani');
+    await page.goto(`/h/${householdId}/settings/profile`);
+    const card = page.getByRole('region', { name: 'Telegram' });
+    await card.getByRole('button', { name: 'Hubungkan Telegram' }).click();
+    const code = new URL((await card.getByRole('link', { name: 'Buka Telegram' }).getAttribute('href')) ?? '').searchParams.get('start');
+    await tell(page, tg, `/start ${code}`);
+    await expect(card).toContainText(`@ani${tg}`, { timeout: 10_000 });
+
+    // AC-028-1: recorded at once (a new household has no history, so the tag names the category)
+    await tell(page, tg, 'teh 10k #makan');
+    const recorded = (await sentTo(page, tg, 2)).at(-1)!;
+    expect(recorded.method).toBe('sendMessage');
+    expect(recorded.text).toContain('Tercatat · 1 item · Rp10.000');
+    expect(recorded.text).toContain('Makan & Minum');
+    const cancel = recorded.reply_markup?.inline_keyboard.flat().find((b) => b.text === 'Batalkan');
+    expect(cancel?.callback_data).toMatch(/^x:/);
+
+    // AC-028-7: the overview shows it like any other transaction
+    await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Ringkasan', exact: true }).click();
+    const recent = page.getByRole('region', { name: 'Transaksi terakhir' });
+    await expect(recent.getByRole('link', { name: /teh/i })).toContainText('Makan & Minum');
+    await expect(page.getByRole('region', { name: /^Minggu ini/ })).toContainText('Rp10.000');
+
+    // AC-030-1: Batalkan edits the reply and the transaction is gone from the web
+    const press = await page.request.post(`${fake}/updates`, {
+      data: { from_id: tg, first_name: 'Ani', username: `ani${tg}`, callback_data: cancel!.callback_data, message_id: recorded.message_id },
+    });
+    expect(press.ok()).toBeTruthy();
+    const edited = (await sentTo(page, tg, 3)).at(-1)!;
+    expect(edited.method).toBe('editMessageText');
+    expect(edited.message_id).toBe(recorded.message_id);
+    expect(edited.text).toBe('↩️ Dibatalkan: teh Rp10.000');
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Belum ada transaksi' })).toBeVisible();
   });
 });

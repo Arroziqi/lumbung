@@ -126,6 +126,8 @@ type Message struct {
 	Audio     json.RawMessage `json:"audio,omitempty"`
 	Video     json.RawMessage `json:"video,omitempty"`
 	Sticker   json.RawMessage `json:"sticker,omitempty"`
+	// ReplyTo is the message this one answers (BR-025 target).
+	ReplyTo *Message `json:"reply_to_message,omitempty"`
 }
 
 // CallbackQuery is a button press.
@@ -179,7 +181,7 @@ func markup(rows [][]app.Button) any {
 
 // Send implements app.ChatChannel: one Bot API call per reply. Errors are app.SendError
 // so the outbox knows whether to retry (ADR-0026 rule 4).
-func (c *Client) Send(ctx context.Context, r app.Reply) error {
+func (c *Client) Send(ctx context.Context, r app.Reply) (int64, error) {
 	var body map[string]any
 	switch r.Method {
 	case app.MethodSend:
@@ -188,24 +190,34 @@ func (c *Client) Send(ctx context.Context, r app.Reply) error {
 		body = map[string]any{"chat_id": r.ChatID, "message_id": r.MessageID, "text": r.Text}
 	case app.MethodAnswer:
 		body = map[string]any{"callback_query_id": r.CallbackID}
+		if r.Text != "" {
+			body["text"] = r.Text
+		}
 	default:
-		return &app.SendError{Permanent: true, Err: fmt.Errorf("telegram: unknown method %q", r.Method)}
+		return 0, &app.SendError{Permanent: true, Err: fmt.Errorf("telegram: unknown method %q", r.Method)}
 	}
 	if m := markup(r.Buttons); m != nil {
 		body["reply_markup"] = m
 	}
-	err := c.call(ctx, r.Method, body, nil)
+	var sent struct {
+		MessageID int64 `json:"message_id"`
+	}
+	var out any
+	if r.Method == app.MethodSend {
+		out = &sent // editMessageText may answer true; answerCallbackQuery does
+	}
+	err := c.call(ctx, r.Method, body, out)
 	if err == nil {
-		return nil
+		return sent.MessageID, nil
 	}
 	var ae *APIError
 	switch {
 	case errors.As(err, &ae) && ae.Code == http.StatusTooManyRequests:
-		return &app.SendError{RetryAfter: ae.RetryAfter, Err: err}
+		return 0, &app.SendError{RetryAfter: ae.RetryAfter, Err: err}
 	case errors.As(err, &ae) && (ae.Code == http.StatusBadRequest || ae.Code == http.StatusForbidden):
-		return &app.SendError{Permanent: true, Err: err} // chat gone, bot blocked, message too old
+		return 0, &app.SendError{Permanent: true, Err: err} // chat gone, bot blocked, message too old
 	default:
-		return &app.SendError{Err: err}
+		return 0, &app.SendError{Err: err}
 	}
 }
 
@@ -220,6 +232,9 @@ func Incoming(u Update) app.Incoming {
 		in.SentAt = time.Unix(m.Date, 0).UTC()
 		if m.From != nil {
 			in.FromID, in.FromName, in.FromHandle = m.From.ID, m.From.FirstName, m.From.Username
+		}
+		if m.ReplyTo != nil {
+			in.ReplyTo = m.ReplyTo.MessageID
 		}
 		in.Media = len(m.Photo) > 0 || len(m.Document) > 0 || len(m.Voice) > 0 || len(m.Audio) > 0 || len(m.Video) > 0 || len(m.Sticker) > 0
 	case u.CallbackQuery != nil:

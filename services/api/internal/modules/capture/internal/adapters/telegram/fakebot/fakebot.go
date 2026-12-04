@@ -182,7 +182,8 @@ func (s *Server) record(w http.ResponseWriter, method string, body map[string]js
 }
 
 // Inject is the body of POST /updates: a text message (chat_type defaults to private,
-// chat_id to from_id) or, with callback_data, a press of a button on message_id.
+// chat_id to from_id) or, with callback_data, a press of a button on message_id;
+// reply_to makes the message a reply.
 type Inject struct {
 	FromID       int64  `json:"from_id"`
 	ChatID       int64  `json:"chat_id"`
@@ -193,6 +194,11 @@ type Inject struct {
 	MessageID    int64  `json:"message_id"`
 	FirstName    string `json:"first_name"`
 	Username     string `json:"username"`
+	// ReplyTo makes the message a reply to that message of the chat (BR-025 targets).
+	ReplyTo int64 `json:"reply_to"`
+	// Date is when the message was sent (Unix seconds; 0 = now), for messages that
+	// waited while the API was off (AC-028-9).
+	Date int64 `json:"date"`
 }
 
 // Push queues an update and returns its update_id.
@@ -211,7 +217,11 @@ func (s *Server) Push(in Inject) int64 {
 	s.nextID++
 	s.nextMsg++
 	from := map[string]any{"id": in.FromID, "is_bot": false, "first_name": in.FirstName, "username": in.Username}
-	msg := map[string]any{"message_id": s.nextMsg, "from": from, "chat": map[string]any{"id": in.ChatID, "type": in.ChatType}, "date": s.now().Unix()}
+	date := in.Date
+	if date == 0 {
+		date = s.now().Unix()
+	}
+	msg := map[string]any{"message_id": s.nextMsg, "from": from, "chat": map[string]any{"id": in.ChatID, "type": in.ChatType}, "date": date}
 	u := map[string]any{"update_id": s.nextID}
 	switch {
 	case in.CallbackData != "":
@@ -222,6 +232,9 @@ func (s *Server) Push(in Inject) int64 {
 		u["message"] = msg
 	default:
 		msg["text"] = in.Text
+		if in.ReplyTo != 0 {
+			msg["reply_to_message"] = map[string]any{"message_id": in.ReplyTo, "chat": map[string]any{"id": in.ChatID, "type": in.ChatType}, "date": s.now().Unix()}
+		}
 		u["message"] = msg
 	}
 	raw, _ := json.Marshal(u)

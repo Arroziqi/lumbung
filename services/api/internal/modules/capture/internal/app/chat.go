@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"time"
 
+	"lumbung/services/api/internal/kernel/actor"
+	"lumbung/services/api/internal/kernel/calendar"
 	"lumbung/services/api/internal/kernel/ids"
 	"lumbung/services/api/internal/modules/capture/internal/domain/chat"
 )
@@ -36,7 +38,10 @@ type Incoming struct {
 	Media       bool   // photo, voice, sticker, document… (SRS-CHT-008)
 	CallbackID  string // a button press
 	CallbackRef string // the button's data
-	SentAt      time.Time
+	// ReplyTo is the message this one replies to (0 = none): a reply to a bot message
+	// targets what that message is about (BR-025).
+	ReplyTo int64
+	SentAt  time.Time
 }
 
 // Update outcomes stored in the update log (SRS-CHT-010).
@@ -50,7 +55,17 @@ const (
 	OutcomeLinkLimited    = "link_limited"
 	OutcomeUnlinkedByUser = "unlinked_by_user"
 	OutcomeNoHousehold    = "no_household"
-	OutcomeReceived       = "received" // a linked user's message (recorded from M9.4)
+	OutcomeReceived       = "received" // /start from a linked user
+	// Chat recording (M9.4a).
+	OutcomeRecorded      = "recorded"
+	OutcomeDraft         = "draft"       // a draft with blocking issues was asked about
+	OutcomeDraftFixed    = "draft_fixed" // a fix applied, issues remain
+	OutcomeDiscarded     = "discarded"
+	OutcomeExpired       = "expired"
+	OutcomeCancelled     = "cancelled"
+	OutcomeRefused       = "refused"
+	OutcomeNotUnderstood = "not_understood"
+	OutcomeFailed        = "failed" // the ledger refused the draft
 )
 
 // UpdateLog is one processed update (SRS-CHT-010). Text is kept only for a linked
@@ -66,7 +81,7 @@ type UpdateLog struct {
 	Outcome    string
 }
 
-// Button is an inline button (Batalkan, Simpan, Buang from M9.4).
+// Button is an inline button (Batalkan, Buang, quick fixes; S-20).
 type Button struct{ Text, Data string }
 
 // Reply methods of the Bot API (ADR-0026 rule 2).
@@ -83,7 +98,10 @@ type Reply struct {
 	MessageID  int64 // edit target
 	Text       string
 	Buttons    [][]Button
-	CallbackID string // answerCallbackQuery
+	CallbackID string // answerCallbackQuery; Text is then the toast, if any
+	// Subject is the draft or transaction the reply is about (zero = none), kept with
+	// the outbox row so a reply to the sent message targets it (BR-025).
+	Subject ids.ID `json:"-"`
 }
 
 // OutboxRow is a queued reply with its delivery state.
@@ -103,7 +121,8 @@ type ChatRepo interface {
 	Enqueue(ctx context.Context, id ids.ID, updateID int64, r Reply, now time.Time) error
 	// Due locks up to limit undelivered rows whose next attempt is due (SKIP LOCKED), oldest first.
 	Due(ctx context.Context, now time.Time, limit int) ([]OutboxRow, error)
-	MarkSent(ctx context.Context, id ids.ID, now time.Time) error
+	// MarkSent marks a row sent with the message ID Telegram returned (0 = none).
+	MarkSent(ctx context.Context, id ids.ID, now time.Time, messageID int64) error
 	Retry(ctx context.Context, id ids.ID, attempts int, next time.Time, lastErr string) error
 	MarkFailed(ctx context.Context, id ids.ID, now time.Time, lastErr string) error
 }
@@ -118,9 +137,10 @@ type SendError struct {
 func (e *SendError) Error() string { return e.Err.Error() }
 func (e *SendError) Unwrap() error { return e.Err }
 
-// ChatChannel sends replies (ADR-0026 rule 1, implemented by adapters/telegram).
+// ChatChannel sends replies (ADR-0026 rule 1, implemented by adapters/telegram). It
+// returns the ID of the message sendMessage created (0 for other methods).
 type ChatChannel interface {
-	Send(ctx context.Context, r Reply) error
+	Send(ctx context.Context, r Reply) (int64, error)
 }
 
 // HandleUpdate processes one update in one transaction (ADR-0025 rule 5): a repeat of
@@ -138,6 +158,10 @@ type HandleUpdate struct {
 	NewID      func() ids.ID
 	// OnboardingURL is the web page that creates or joins a household.
 	OnboardingURL string
+	// Chat recording (M9.4a).
+	State   ChatState
+	History Histories
+	Writer  ChatWriter
 }
 
 // errRepeat marks an update processed before (SRS-CHT-009): its transaction rolls back.
@@ -148,27 +172,23 @@ func (uc HandleUpdate) Execute(ctx context.Context, in Incoming) error {
 	now := uc.Clock.Now()
 	err := uc.UoW.Do(ctx, func(ctx context.Context) error {
 		row := UpdateLog{UpdateID: in.UpdateID, ChatID: in.ChatID, MessageID: in.MessageID, FromID: in.FromID, ReceivedAt: now}
-		send := func(text string) []Reply { return []Reply{{Method: MethodSend, ChatID: in.ChatID, Text: text}} }
 		var replies []Reply
-		var err error
 		switch {
-		case in.CallbackID != "":
-			// No buttons exist before M9.4; answer so the client stops its spinner.
-			row.Outcome = OutcomeIgnored
-			replies = []Reply{{Method: MethodAnswer, ChatID: in.ChatID, CallbackID: in.CallbackID}}
 		case in.ChatID == 0:
 			row.Outcome = OutcomeIgnored // an update kind not asked for
+		case !in.Private && in.CallbackID != "":
+			row.Outcome = OutcomeIgnored
+			replies = []Reply{{Method: MethodAnswer, ChatID: in.ChatID, CallbackID: in.CallbackID}}
 		case !in.Private:
 			row.Outcome = OutcomePrivateOnly
-			replies = send(chat.PrivateOnly)
+			replies = []Reply{{Method: MethodSend, ChatID: in.ChatID, Text: chat.PrivateOnly}}
 		default:
-			var text string
-			row.Outcome, text, err = uc.private(ctx, in, now)
+			res, err := uc.private(ctx, in, now)
 			if err != nil {
 				return err
 			}
-			replies = send(text)
-			if row.Outcome == OutcomeReceived {
+			row.Outcome, replies = res.outcome, res.replies
+			if res.keepText && in.Text != "" {
 				t := in.Text
 				row.Text = &t
 			}
@@ -193,39 +213,75 @@ func (uc HandleUpdate) Execute(ctx context.Context, in Incoming) error {
 	return err
 }
 
-// private serves a private chat message and returns the outcome and the reply.
-func (uc HandleUpdate) private(ctx context.Context, in Incoming, now time.Time) (string, string, error) {
+// result is what one update produced: the logged outcome, the replies, and whether the
+// message text is kept in the update log (a linked user's message, SRS-CHT-010).
+type result struct {
+	outcome  string
+	replies  []Reply
+	keepText bool
+}
+
+// private serves a private chat message or button press.
+func (uc HandleUpdate) private(ctx context.Context, in Incoming, now time.Time) (result, error) {
+	send := func(outcome, text string) (result, error) {
+		r := result{outcome: outcome, replies: []Reply{{Method: MethodSend, ChatID: in.ChatID, Text: text}}}
+		if in.CallbackID != "" {
+			r.replies = append([]Reply{{Method: MethodAnswer, ChatID: in.ChatID, CallbackID: in.CallbackID}}, r.replies...)
+		}
+		return r, nil
+	}
 	cmd, arg := command(in.Text)
+	if in.CallbackID != "" {
+		cmd, arg = "", ""
+	}
 	link, err := uc.Links.ByTelegram(ctx, in.FromID)
 	linked := err == nil
 	if err != nil && !errors.Is(err, ErrNotFound) {
-		return "", "", err
+		return result{}, err
 	}
 	switch {
 	case cmd == "/start" && arg != "":
-		return uc.linkWith(ctx, in, arg, now)
+		outcome, text, err := uc.linkWith(ctx, in, arg, now)
+		if err != nil {
+			return result{}, err
+		}
+		return send(outcome, text)
 	case cmd == "/putus" && linked:
 		if err := uc.Links.DeleteByTelegram(ctx, in.FromID); err != nil {
-			return "", "", err
+			return result{}, err
 		}
-		return OutcomeUnlinkedByUser, chat.Unlinked, nil
+		return send(OutcomeUnlinkedByUser, chat.Unlinked)
+	case !linked && in.CallbackID != "":
+		return result{outcome: OutcomeIgnored, replies: []Reply{{Method: MethodAnswer, ChatID: in.ChatID, CallbackID: in.CallbackID}}}, nil
 	case !linked:
-		return OutcomeUnlinked, chat.NotLinked, nil
+		return send(OutcomeUnlinked, chat.NotLinked)
 	}
 	name, err := uc.Users.Name(ctx, link.UserID)
 	if err != nil {
-		return "", "", err
+		return result{}, err
 	}
 	h, ok, err := uc.Households.Primary(ctx, link.UserID)
 	switch {
 	case err != nil:
-		return "", "", err
+		return result{}, err
 	case !ok:
-		return OutcomeNoHousehold, chat.NoHousehold(name, uc.OnboardingURL), nil
+		return send(OutcomeNoHousehold, chat.NoHousehold(name, uc.OnboardingURL))
 	case cmd == "/start":
-		return OutcomeReceived, chat.Welcome(h.Name, name), nil
+		return send(OutcomeReceived, chat.Welcome(h.Name, name))
 	}
-	return OutcomeReceived, chat.ChatSoon, nil
+	loc, err := time.LoadLocation(h.Timezone)
+	if err != nil || h.Timezone == "" {
+		loc = time.UTC
+	}
+	sent := in.SentAt
+	if sent.IsZero() {
+		sent = now
+	}
+	c := &convo{
+		uc: uc, in: in, now: now, ref: calendar.Today(sent, loc),
+		a: actor.Actor{UserID: link.UserID, HouseholdID: h.ID, Role: h.Role, Timezone: loc},
+	}
+	return c.serve(ctx)
 }
 
 // linkWith links the sender with a code (SRS-CHN-004, 005; BR-028).
@@ -299,10 +355,10 @@ func (uc DeliverReplies) Execute(ctx context.Context) (int, error) {
 				}
 				continue
 			}
-			err := uc.Channel.Send(ctx, row.Reply)
+			msgID, err := uc.Channel.Send(ctx, row.Reply)
 			if err == nil {
 				sent++
-				if err := uc.Repo.MarkSent(ctx, row.ID, now); err != nil {
+				if err := uc.Repo.MarkSent(ctx, row.ID, now, msgID); err != nil {
 					return err
 				}
 				continue

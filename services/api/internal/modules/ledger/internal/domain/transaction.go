@@ -25,6 +25,9 @@ const (
 
 	BasisUnit  = "unit"
 	BasisTotal = "total"
+
+	// SourceTelegram marks a transaction recorded by chat (SRS-TRX-015).
+	SourceTelegram = "telegram"
 )
 
 // MinDate is the earliest transaction date (SRS-TRX-003).
