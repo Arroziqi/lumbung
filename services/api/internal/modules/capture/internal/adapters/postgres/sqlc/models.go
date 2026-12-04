@@ -15,6 +15,8 @@ type CaptureChannelLink struct {
 	TelegramName     string
 	TelegramUsername pgtype.Text
 	LinkedAt         pgtype.Timestamptz
+	RecapEnabled     bool
+	LastRecapWeek    pgtype.Date
 }
 
 type CaptureChatDraft struct {

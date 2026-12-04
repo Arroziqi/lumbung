@@ -34,7 +34,7 @@ func TestApp_TelegramFake(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(app.Jobs.Names(), ","); got != "capture.cleanup,capture.reply-retry" {
+	if got := strings.Join(app.Jobs.Names(), ","); got != "capture.cleanup,capture.reply-retry,capture.weekly-recap" {
 		t.Fatalf("jobs %q", got)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

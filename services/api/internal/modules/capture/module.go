@@ -56,7 +56,9 @@ type Deps struct {
 	Households household.Primary
 	// Overview answers chat questions (M10.1, BR-026); nil leaves them unanswered.
 	Overview reporting.OverviewReader
-	Users    identity.UserDirectory
+	// Recaps computes the weekly recap (M10.2a); nil turns the recap job off.
+	Recaps reporting.RecapReader
+	Users  identity.UserDirectory
 	// WebBaseURL builds the onboarding link in bot replies (SRS-CHN-009).
 	WebBaseURL string
 }
@@ -80,6 +82,7 @@ type Module struct {
 	poller  *telegram.Poller
 	deliver app.DeliverReplies
 	cleanup app.Cleanup
+	recap   *app.SendRecaps
 	fake    *fakebot.Server
 }
 
@@ -158,6 +161,7 @@ func (m *Module) chat(d Deps) {
 	m.http.TelegramStatus = app.GetTelegramStatus{Links: links}
 	m.http.CreateLinkCode = app.CreateLinkCode{Links: links, UoW: d.UoW, Clock: d.Clock}
 	m.http.Unlink = app.Unlink{Links: links}
+	m.http.SetRecap = app.SetRecap{Links: links, Status: m.http.TelegramStatus}
 	if c.Token == "" {
 		d.Log.Warn("TELEGRAM_BOT_TOKEN not set: chat disabled")
 		return
@@ -166,6 +170,7 @@ func (m *Module) chat(d Deps) {
 	bot := telegram.NewClient(c.APIBase, c.Token)
 	me := &botUser{get: bot.GetMe}
 	m.http.TelegramStatus.Bot, m.http.CreateLinkCode.Bot = me, me
+	m.http.SetRecap.Status = m.http.TelegramStatus
 	m.deliver = app.DeliverReplies{Repo: repo, Channel: bot, UoW: d.UoW, Clock: d.Clock, Log: d.Log}
 	handle := app.HandleUpdate{
 		Repo: repo, Links: links, Households: primary{d.Households}, Users: names{d.Users}, UoW: d.UoW, Clock: d.Clock, NewID: ids.New,
@@ -175,11 +180,34 @@ func (m *Module) chat(d Deps) {
 	if d.Overview != nil {
 		handle.Overview = overviews{d.Overview}
 	}
+	if d.Recaps != nil {
+		m.recap = &app.SendRecaps{
+			Links: links, Households: primary{d.Households}, Recaps: recaps{d.Recaps}, Repo: repo,
+			Clock: d.Clock, NewID: ids.New, Log: d.Log,
+		}
+		if c.Fake {
+			m.fake.OnRecap(func(ctx context.Context, telegramUserID int64) (int, error) {
+				var n int
+				err := d.UoW.Do(ctx, func(ctx context.Context) error {
+					var err error
+					n, err = m.recap.ExecuteFor(ctx, telegramUserID)
+					return err
+				})
+				if err == nil {
+					_, err = m.deliver.Execute(ctx)
+				}
+				return n, err
+			})
+		}
+	}
 	m.poller = &telegram.Poller{Bot: bot, Lock: d.UoW, Handle: handle.Execute, Last: repo.LastUpdateID, Deliver: m.deliver.Execute, Log: d.Log}
 	if c.Fake {
 		m.poller.Timeout = fakebot.MaxWait
 	}
 }
+
+// RecapEvery is how often due weekly recaps are looked for (ADR-0027 rule 2).
+const RecapEvery = 5 * time.Minute
 
 // CleanupEvery is the interval of the retention job (SRS-CHT-010, SRS-IMP-011).
 const CleanupEvery = time.Hour
@@ -193,10 +221,17 @@ func (m *Module) Jobs() []jobs.Job {
 	if m.poller == nil {
 		return out
 	}
-	return append(out, jobs.Job{Name: "capture.reply-retry", Every: ReplyRetryEvery, Run: func(ctx context.Context) error {
+	out = append(out, jobs.Job{Name: "capture.reply-retry", Every: ReplyRetryEvery, Run: func(ctx context.Context) error {
 		_, err := m.deliver.Execute(ctx)
 		return err
 	}})
+	if m.recap != nil {
+		out = append(out, jobs.Job{Name: "capture.weekly-recap", Every: RecapEvery, Run: func(ctx context.Context) error {
+			_, err := m.recap.Execute(ctx)
+			return err
+		}})
+	}
+	return out
 }
 
 // Background starts the Telegram poller (one per database, ADR-0026 rule 3); wait
@@ -358,6 +393,21 @@ func (o overviews) Overview(ctx context.Context, a actor.Actor) (app.Overview, e
 	}
 	for _, r := range v.Recent {
 		out.Recent = append(out.Recent, app.RecentTx{Date: r.Date, Title: r.Title, Total: r.Total, CreatedBy: r.CreatedBy})
+	}
+	return out, nil
+}
+
+// recaps adapts reporting.RecapReader to app.Recaps (SRS-RCP-005).
+type recaps struct{ r reporting.RecapReader }
+
+func (x recaps) WeekRecap(ctx context.Context, a actor.Actor, weekStart calendar.Date) (chat.Recap, error) {
+	v, err := x.r.WeekRecap(ctx, a, weekStart)
+	if err != nil {
+		return chat.Recap{}, err
+	}
+	out := chat.Recap{Start: v.Start, End: v.End, Actual: v.Actual, Target: v.Target, Over: v.Over, NextTarget: v.NextTarget}
+	for _, c := range v.Categories {
+		out.Categories = append(out.Categories, chat.NamedAmount{Name: c.Name, Amount: c.Amount})
 	}
 	return out, nil
 }

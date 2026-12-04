@@ -11,6 +11,7 @@ import (
 	"lumbung/services/api/internal/modules/capture"
 	"lumbung/services/api/internal/modules/capture/internal/adapters/telegram/fakebot"
 	"lumbung/services/api/internal/modules/capture/internal/domain/chat"
+	"lumbung/services/api/internal/platform/clock"
 	"lumbung/services/api/internal/platform/contracttest"
 )
 
@@ -18,18 +19,25 @@ import (
 type chatWorld struct {
 	world
 	bot *fakebot.Server
+	clk clock.Clock
 }
 
 func newChatWorld(t *testing.T) chatWorld {
 	t.Helper()
+	return newChatWorldAt(t, fixed{})
+}
+
+// newChatWorldAt is newChatWorld with the modules' clock.
+func newChatWorldAt(t *testing.T, clk clock.Clock) chatWorld {
+	t.Helper()
 	bot := fakebot.New(fixed{}.Now)
 	srv := httptest.NewServer(bot.Handler())
 	t.Cleanup(srv.Close)
-	e := newChatEnv(t, capture.ChatConfig{Token: "t", APIBase: srv.URL})
+	e := newChatEnvAt(t, capture.ChatConfig{Token: "t", APIBase: srv.URL}, clk)
 	ctx, cancel := context.WithCancel(context.Background())
 	wait := e.capt.Background(ctx)
 	t.Cleanup(func() { cancel(); wait() })
-	return chatWorld{world: worldOf(t, e), bot: bot}
+	return chatWorld{world: worldOf(t, e), bot: bot, clk: clk}
 }
 
 // say sends the bot a message from a Telegram user and returns the bot's reply.
@@ -73,7 +81,7 @@ func (w chatWorld) code(t *testing.T, token string) string {
 	if err != nil || u.Host != "t.me" || u.Path != "/"+fakebot.Username || u.Query().Get("start") != c.Code || len(c.Code) != 22 {
 		t.Fatalf("deep link %+v", c)
 	}
-	if exp, _ := time.Parse(time.RFC3339, c.ExpiresAt); !exp.Equal((fixed{}).Now().Add(10 * time.Minute)) {
+	if exp, _ := time.Parse(time.RFC3339, c.ExpiresAt); !exp.Equal(w.clk.Now().Add(10 * time.Minute)) {
 		t.Fatalf("expires %s (SRS-CHN-002: 10 minutes)", c.ExpiresAt)
 	}
 	return c.Code
@@ -233,4 +241,12 @@ func TestTelegramLink_Authorization(t *testing.T) {
 			t.Fatalf("%s %s as member: %d", c.method, c.path, rec.Code)
 		}
 	}
+	// updateTelegramLink: anonymous 401; a signed-in user without a link 404 (SRS-RCP-004)
+	body := map[string]any{"recap_enabled": false}
+	rec := w.e.req("PATCH", "/me/telegram", "", body, true)
+	status(t, rec, 401, "unauthenticated")
+	contracttest.Row(t, "PATCH", "/me/telegram", "anonymous /me/telegram", rec.Code)
+	rec = w.e.req("PATCH", "/me/telegram", w.member, body, true)
+	status(t, rec, 404, "")
+	contracttest.Row(t, "PATCH", "/me/telegram", "not linked", rec.Code)
 }

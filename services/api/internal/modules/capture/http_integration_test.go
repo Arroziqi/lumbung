@@ -55,6 +55,12 @@ func newEnv(t *testing.T) *env {
 // newChatEnv is newEnv with the Telegram channel configured (M9.3 link tests).
 func newChatEnv(t *testing.T, chat capture.ChatConfig) *env {
 	t.Helper()
+	return newChatEnvAt(t, chat, fixed{})
+}
+
+// newChatEnvAt is newChatEnv with the modules' clock (the weekly recap moves it).
+func newChatEnvAt(t *testing.T, chat capture.ChatConfig, clk clock.Clock) *env {
+	t.Helper()
 	pool := dbtest.New(t, identity.Migrations(), household.Migrations(), ledger.Migrations(), budgeting.Migrations(), capture.Migrations())
 	keys, err := auth.NewKeyring(auth.GenerateKey(), "")
 	if err != nil {
@@ -63,7 +69,6 @@ func newChatEnv(t *testing.T, chat capture.ChatConfig) *env {
 	e := &env{t: t, pool: pool, tokens: auth.NewTokens(keys, clock.System{})}
 	bus := events.NewBus()
 	uow := database.NewUnitOfWork(pool)
-	clk := fixed{}
 	ident := identity.New(identity.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Limiter: ratelimit.New(clock.System{})})
 	house := household.New(household.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Users: ident.Directory(), Limiter: ratelimit.New(clock.System{}), WebBaseURL: "http://web.test"})
 	led := ledger.New(ledger.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), Users: ident.Directory()})
@@ -72,7 +77,7 @@ func newChatEnv(t *testing.T, chat capture.ChatConfig) *env {
 	bud.Subscribe(bus)
 	capt := capture.New(capture.Deps{
 		UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), History: led.History(), Writer: led.Writer(),
-		Households: house.Primary(), Users: ident.Directory(), Overview: rep.Overview(), WebBaseURL: "http://web.test", Chat: chat,
+		Households: house.Primary(), Users: ident.Directory(), Overview: rep.Overview(), Recaps: rep.Recap(), WebBaseURL: "http://web.test", Chat: chat,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	e.capt = capt
@@ -328,7 +333,7 @@ func TestCapture_ContractCoverage(t *testing.T) {
 	t.Run("telegram matrix", TestTelegramLink_Authorization)
 	t.Run("telegram flow", TestTelegramLink_Flow)
 	t.Run("telegram unavailable", TestTelegramLink_Unavailable)
-	for _, op := range []string{"parseEntry", "startImport", "getImport", "previewImport", "confirmImport", "getTelegramLink", "createTelegramLinkCode", "unlinkTelegram"} {
+	for _, op := range []string{"parseEntry", "startImport", "getImport", "previewImport", "confirmImport", "getTelegramLink", "createTelegramLinkCode", "unlinkTelegram", "updateTelegramLink"} {
 		if !contracttest.Covered(op) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}

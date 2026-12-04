@@ -2,7 +2,7 @@
 id: SRS-MVP2
 title: Software Requirements Specification — MVP 2
 status: Accepted
-version: 1.7.0
+version: 1.8.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [PRD-MVP2, SRS-MVP1, GOV-OPEN-QUESTIONS]
@@ -151,7 +151,7 @@ stays the only source of report figures (P4).
 | ID | Requirement | Priority | Source |
 | -- | ----------- | -------- | ------ |
 | SRS-RCP-001 | Each linked member with the recap on MUST receive one recap per week, for the week that ended on the Sunday before (BR-027). | Must | FR-21 |
-| SRS-RCP-002 | The recap MUST be due at Monday 07:00 in the household timezone. If the API is not running then, it MUST be sent once at the next start within the same Monday–Sunday week, and skipped after that (D2-11). | Must | D2-11 |
+| SRS-RCP-002 | The recap MUST be due at Monday 07:00 in the household timezone. If the API is not running then, it MUST be sent once at the next start within the same Monday–Sunday week, and skipped after that (D2-11). A member linked (or switched on) later in a week gets the recap of the week before at the next check of that week, by the same rule. | Must | D2-11 |
 | SRS-RCP-003 | The system MUST record per member the last week a recap was sent, so a recap is never sent twice (also with several API instances). | Must | D2-11, NFR-13 |
 | SRS-RCP-004 | The member MUST be able to turn the recap off and on with `/rekap mati`, `/rekap nyala` and in Profil. Default: on. | Must | FR-21 |
 | SRS-RCP-005 | Figures in the recap MUST come from reporting's public contract (P4). | Must | FR-21 |
@@ -674,6 +674,7 @@ fixed here first, then the code.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.8.0 | 2026-12-04 | SRS-RCP-002: a member linked or switched on mid-week gets the ended week's recap at the next check of that week (M10.2a). |
 | 1.7.0 | 2026-12-04 | BR-026: question phrases before corrections (`kategori bulan ini`), unknown `…?` after (M10.1). |
 | 1.6.0 | 2026-12-04 | §5: retention of chat drafts (7 days after the question), replies and chat entries (30 days); the rate limit counts processed time (M9.4b). |
 | 1.5.0 | 2026-12-03 | BR-025: targets include the open draft; recognition of corrections (a bare `name amount` only as a reply; dated entries stay entries) (M9.4a). |

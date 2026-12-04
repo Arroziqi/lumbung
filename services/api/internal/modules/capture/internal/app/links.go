@@ -29,6 +29,7 @@ type Link struct {
 	Name           string // Telegram first name (display)
 	Username       string // without @, may be empty
 	LinkedAt       time.Time
+	RecapEnabled   bool // weekly recap (SRS-RCP-004)
 }
 
 // LinkRepo stores link codes and links (capture schema).
@@ -47,6 +48,8 @@ type LinkRepo interface {
 	DeleteByUser(ctx context.Context, userID ids.ID) error
 	DeleteByTelegram(ctx context.Context, telegramUserID int64) error
 	CountStartsSince(ctx context.Context, telegramUserID int64, since time.Time) (int, error)
+	// SetRecap turns the user's recap on or off; ErrNotFound when not linked.
+	SetRecap(ctx context.Context, userID ids.ID, enabled bool) error
 }
 
 // HouseholdRef is the household a chat user acts in (household.Primary, D2-10).
@@ -175,4 +178,21 @@ func command(text string) (string, string) {
 	cmd, arg, _ := strings.Cut(text, " ")
 	cmd, _, _ = strings.Cut(cmd, "@")
 	return strings.ToLower(cmd), strings.TrimSpace(arg)
+}
+
+// SetRecap turns the caller's weekly recap on or off from Profil (SRS-RCP-004) and
+// returns the status; 404 when not linked.
+type SetRecap struct {
+	Links  LinkRepo
+	Status GetTelegramStatus
+}
+
+// Execute switches the recap.
+func (uc SetRecap) Execute(ctx context.Context, userID ids.ID, enabled bool) (TelegramStatus, error) {
+	if err := uc.Links.SetRecap(ctx, userID, enabled); errors.Is(err, ErrNotFound) {
+		return TelegramStatus{}, apperr.NotFound()
+	} else if err != nil {
+		return TelegramStatus{}, err
+	}
+	return uc.Status.Execute(ctx, userID)
 }

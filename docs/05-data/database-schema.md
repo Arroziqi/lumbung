@@ -2,7 +2,7 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.17.0
+version: 1.18.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
@@ -600,7 +600,11 @@ Migration `0007_chat_limits_cleanup.sql` (M9.4b) adds `ix_telegram_updates_from_
 (rate limit, SRS-CHT-011), `ix_telegram_updates_text_received`, `ix_chat_drafts_asked`,
 `ix_chat_entries_recorded` and `ix_outbox_created` (cleanup), and the outcomes
 `corrected`, `too_fast`, `rate_limited`, `media`, `help`. Migration
-`0008_chat_answered_outcome.sql` (M10.1) adds `answered` (BR-026).
+`0008_chat_answered_outcome.sql` (M10.1) adds `answered` (BR-026). Migration
+`0009_weekly_recap.sql` (M10.2a) adds `channel_links.recap_enabled` (default true,
+SRS-RCP-004), `channel_links.last_recap_week` (the Monday of the week of the member's last
+recap, claimed with `UPDATE … WHERE last_recap_week IS NULL OR last_recap_week < @week`,
+SRS-RCP-003) and the outcomes `recap_on`, `recap_off`. Relinking keeps both columns.
 
 Retention (job `capture.cleanup`, hourly, SRS-CHT-010): update-log texts, delivered or
 failed outbox rows and chat entries after 30 days; chat drafts 7 days after the question;
@@ -647,12 +651,14 @@ link codes after 24 hours; imports at `expires_at` (SRS-IMP-011).
 | Open draft of a user (locked) | capture | `uq_chat_drafts_open` |
 | Last chat entry of a user in a household (`batal` without a reply) | capture | `ix_chat_entries_user_recent` |
 | Updates of a Telegram user in the last minute (SRS-CHT-011) | capture | `ix_telegram_updates_from_received` |
+| Members with the recap on; claim a recap week (SRS-RCP-001, 003) | capture | `channel_links` (seq scan, one row per linked member) / `pk_channel_links` |
 | Cleanup: old texts, replies, drafts, entries, codes | capture | `ix_telegram_updates_text_received`, `ix_outbox_created`, `ix_chat_drafts_asked`, `ix_chat_entries_recorded`, `ix_link_codes_user_created` (seq scan, small) |
 
 ## 8. Change log
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.18.0 | 2026-12-04 | capture migration 0009: `recap_enabled`, `last_recap_week`, recap outcomes (M10.2a, SRS-RCP-001..004). |
 | 1.17.0 | 2026-12-04 | capture migration 0008: `answered` update outcome (M10.1). Ledger `RecentTransactions` also returns `created_by` (no schema change). |
 | 1.16.0 | 2026-12-04 | capture migration 0007: rate-limit and cleanup indexes, new update outcomes; retention rules (M9.4b, SRS-CHT-010, 011). |
 | 1.15.0 | 2026-12-03 | capture migration 0006: `chat_drafts`, `chat_entries`, outbox `subject_id` and `sent_message_id`, wider update outcomes (M9.4a, SRS-CHT-003..005, SRS-DRF-006, BR-025); query catalog rows. |

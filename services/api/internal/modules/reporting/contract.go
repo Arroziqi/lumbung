@@ -109,3 +109,38 @@ func (o overview) Overview(ctx context.Context, a actor.Actor) (Overview, error)
 	}
 	return out, nil
 }
+
+// WeekRecap is the weekly recap of a member's household (BR-027, SRS-RCP-005).
+type WeekRecap struct {
+	Start, End calendar.Date
+	Actual     money.IDR
+	Target     *money.IDR // nil: the week is not tracked (no budget)
+	Difference *money.IDR // target − actual
+	Over       bool
+	// Categories are the week's top 3 categories.
+	Categories []CategoryAmount
+	// NextTarget is the target of the week after (the current week); nil when untracked.
+	NextTarget *money.IDR
+}
+
+// RecapReader computes a week's recap for a member.
+type RecapReader interface {
+	WeekRecap(ctx context.Context, a actor.Actor, weekStart calendar.Date) (WeekRecap, error)
+}
+
+type recap struct{ uc app.GetWeekRecap }
+
+func (r recap) WeekRecap(ctx context.Context, a actor.Actor, weekStart calendar.Date) (WeekRecap, error) {
+	x, err := r.uc.Execute(ctx, a, weekStart)
+	if err != nil {
+		return WeekRecap{}, err
+	}
+	out := WeekRecap{
+		Start: x.Week.Start, End: x.Week.End, Actual: x.Week.Actual, Target: x.Week.Target,
+		Difference: x.Week.Difference, Over: x.Week.Over, NextTarget: x.Next.Target,
+	}
+	for _, c := range x.Categories {
+		out.Categories = append(out.Categories, CategoryAmount{Name: c.Category.Name, Amount: c.Amount})
+	}
+	return out, nil
+}

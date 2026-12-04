@@ -29,6 +29,15 @@ export function useCreateLinkCode() {
   });
 }
 
+/** updateTelegramLink (SRS-RCP-004): the weekly recap switch; the response is the status. */
+export function useSetRecap() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (recap_enabled: boolean) => unwrap(await api.PATCH('/me/telegram', { body: { recap_enabled } })),
+    onSuccess: (status) => qc.setQueryData(telegramKeys.status, status),
+  });
+}
+
 /** unlinkTelegram (SRS-CHN-006). */
 export function useUnlinkTelegram() {
   const qc = useQueryClient();

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"lumbung/services/api/internal/kernel/calendar"
 	"lumbung/services/api/internal/kernel/ids"
 	"lumbung/services/api/internal/modules/capture/internal/adapters/postgres/sqlc"
 	"lumbung/services/api/internal/modules/capture/internal/app"
@@ -56,11 +57,14 @@ func (r *Links) UseCode(ctx context.Context, sum [32]byte, now time.Time) (ids.I
 	return id, notFound(err)
 }
 
-func toLink(row sqlc.CaptureChannelLink, err error) (app.Link, error) {
+func toLink(row sqlc.GetChannelLinkByUserRow, err error) (app.Link, error) {
 	if err != nil {
 		return app.Link{}, notFound(err)
 	}
-	return app.Link{UserID: row.UserID, TelegramUserID: row.TelegramUserID, Name: row.TelegramName, Username: row.TelegramUsername.String, LinkedAt: row.LinkedAt.Time}, nil
+	return app.Link{
+		UserID: row.UserID, TelegramUserID: row.TelegramUserID, Name: row.TelegramName, Username: row.TelegramUsername.String,
+		LinkedAt: row.LinkedAt.Time, RecapEnabled: row.RecapEnabled,
+	}, nil
 }
 
 // ByUser returns the user's link.
@@ -70,7 +74,42 @@ func (r *Links) ByUser(ctx context.Context, userID ids.ID) (app.Link, error) {
 
 // ByTelegram returns the link of a Telegram user.
 func (r *Links) ByTelegram(ctx context.Context, telegramUserID int64) (app.Link, error) {
-	return toLink(r.q(ctx).GetChannelLinkByTelegram(ctx, telegramUserID))
+	x, err := r.q(ctx).GetChannelLinkByTelegram(ctx, telegramUserID)
+	return toLink(sqlc.GetChannelLinkByUserRow(x), err)
+}
+
+// SetRecap turns a member's weekly recap on or off; ErrNotFound when not linked.
+func (r *Links) SetRecap(ctx context.Context, userID ids.ID, enabled bool) error {
+	n, err := r.q(ctx).SetRecapEnabled(ctx, sqlc.SetRecapEnabledParams{UserID: userID, RecapEnabled: enabled})
+	if err == nil && n == 0 {
+		return app.ErrNotFound
+	}
+	return err
+}
+
+// RecapLinks lists members with the recap on (SRS-RCP-001).
+func (r *Links) RecapLinks(ctx context.Context) ([]app.RecapLink, error) {
+	rows, err := r.q(ctx).RecapLinks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]app.RecapLink, 0, len(rows))
+	for _, x := range rows {
+		l := app.RecapLink{UserID: x.UserID, TelegramUserID: x.TelegramUserID}
+		if x.LastRecapWeek.Valid {
+			w := fromDate(x.LastRecapWeek)
+			l.LastWeek = &w
+		}
+		out = append(out, l)
+	}
+	return out, nil
+}
+
+// ClaimRecapWeek records the week of a member's recap; false when already claimed
+// (SRS-RCP-003).
+func (r *Links) ClaimRecapWeek(ctx context.Context, userID ids.ID, week calendar.Date) (bool, error) {
+	n, err := r.q(ctx).ClaimRecapWeek(ctx, sqlc.ClaimRecapWeekParams{UserID: userID, Week: date(week)})
+	return n == 1, err
 }
 
 // ErrTelegramTaken is a Telegram user linked to someone else (a concurrent link).

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.15.0
+  version: 1.16.0
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1); flexible entry (MVP 2).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -209,6 +209,27 @@ paths:
       responses:
         '204': { description: Unlinked (or nothing was linked). }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+    patch:
+      tags: [capture]
+      operationId: updateTelegramLink
+      summary: Turn the caller's weekly recap on or off (SRS-RCP-004)
+      description: |
+        Any signed-in user with a linked Telegram account (404 otherwise). The same switch as
+        `/rekap nyala` and `/rekap mati` in the chat. Returns the status like `getTelegramLink`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTelegramLinkRequest' }
+      responses:
+        '200':
+          description: Updated status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TelegramStatus' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
 
   /me/telegram/link-code:
     post:
@@ -1866,11 +1887,18 @@ components:
             - type: 'null'
     TelegramLink:
       type: object
-      required: [name, username, linked_at]
+      required: [name, username, linked_at, recap_enabled]
       properties:
         name: { type: string, description: Telegram first name. }
         username: { type: [string, 'null'], description: 'Telegram username without @.' }
         linked_at: { type: string, format: date-time }
+        recap_enabled: { type: boolean, description: 'Weekly recap every Monday 07:00 household time (SRS-RCP-004); default true.' }
+    UpdateTelegramLinkRequest:
+      type: object
+      required: [recap_enabled]
+      additionalProperties: false
+      properties:
+        recap_enabled: { type: boolean }
     TelegramLinkCode:
       type: object
       required: [code, deep_link, expires_at]

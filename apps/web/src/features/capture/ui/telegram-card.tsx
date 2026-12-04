@@ -7,7 +7,7 @@ import { ApiError } from '@/shared/api/problem';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Notice } from '@/shared/ui/notice';
-import { useCreateLinkCode, useTelegramStatus, useUnlinkTelegram, type TelegramLinkCode } from '../api/telegram';
+import { useCreateLinkCode, useSetRecap, useTelegramStatus, useUnlinkTelegram, type TelegramLinkCode } from '../api/telegram';
 import { remaining } from '../model/telegram';
 
 const dateFmt = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -15,7 +15,8 @@ const dateFmt = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short
 /**
  * S-16 Telegram card (UX spec MVP 2 §3.2, US-024): not linked → **Hubungkan Telegram**;
  * code shown → **Buka Telegram**, its QR code, a 10-minute countdown and **Buat kode
- * baru**, polling until the link appears; linked → name, date and **Putuskan**. Hidden
+ * baru**, polling until the link appears; linked → name, date, **Putuskan** and the
+ * **Rekap mingguan** switch (SRS-RCP-004). Hidden
  * when chat is not configured (SRS-CHN-011).
  */
 export function TelegramCard() {
@@ -30,6 +31,7 @@ export function TelegramCard() {
   const status = useTelegramStatus(code !== null && left > 0);
   const create = useCreateLinkCode();
   const unlink = useUnlinkTelegram();
+  const recap = useSetRecap();
   const link = status.data?.link ?? null;
 
   useEffect(() => {
@@ -76,6 +78,20 @@ export function TelegramCard() {
         <div>
           <Button type="button" variant="danger" size="sm" onClick={() => setConfirming(true)}>{t('unlink')}</Button>
         </div>
+        <fieldset className="grid gap-1.5 border-t border-border pt-3">
+          <legend className="text-label text-text">{t('recap')}</legend>
+          <div role="group" aria-label={t('recap')} className="flex rounded-sm bg-surface-muted p-1">
+            {([true, false] as const).map((on) => (
+              <button key={String(on)} type="button" aria-pressed={link.recap_enabled === on} disabled={recap.isPending}
+                onClick={() => { if (link.recap_enabled !== on) recap.mutate(on); }}
+                className="min-h-11 flex-1 rounded-xs text-body-sm text-text-muted aria-pressed:bg-surface aria-pressed:font-semibold aria-pressed:text-text aria-pressed:shadow-1 focus-visible:outline-2 focus-visible:outline-focus-ring">
+                {t(on ? 'recapOn' : 'recapOff')}
+              </button>
+            ))}
+          </div>
+          <p className="text-caption text-text-muted">{t('recapLead')}</p>
+          {recap.isError ? <Notice tone="danger">{t('recapFailed')}</Notice> : null}
+        </fieldset>
         <ConfirmDialog open={confirming} title={t('unlinkTitle')} confirmLabel={t('unlink')} cancelLabel={t('cancel')} danger busy={unlink.isPending}
           onCancel={() => setConfirming(false)}
           onConfirm={() => unlink.mutate(undefined, { onSettled: () => setConfirming(false) })}>

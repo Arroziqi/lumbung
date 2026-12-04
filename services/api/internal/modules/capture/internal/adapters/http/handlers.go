@@ -25,6 +25,7 @@ type Handlers struct {
 	TelegramStatus app.GetTelegramStatus
 	CreateLinkCode app.CreateLinkCode
 	Unlink         app.Unlink
+	SetRecap       app.SetRecap
 	RequireAuth    func(http.Handler) http.Handler
 	RequireMember  func(http.Handler) http.Handler
 }
@@ -34,6 +35,7 @@ func (h *Handlers) Routes(r chi.Router) {
 	u := r.With(h.RequireAuth)
 	u.Get("/me/telegram", h.getTelegramLink)
 	u.Delete("/me/telegram", h.unlinkTelegram)
+	u.Patch("/me/telegram", h.updateTelegramLink)
 	u.Post("/me/telegram/link-code", h.createTelegramLinkCode)
 	m := r.With(h.RequireAuth, h.RequireMember)
 	m.Post("/households/{householdId}/entry-drafts/parse", h.parse)

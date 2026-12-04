@@ -7,7 +7,7 @@
 | ---- | ----- |
 | Purpose | Read-only dashboard and weekly/monthly reports (US-018..US-021). |
 | Owned schema / tables | none — reporting stores nothing; every figure is computed on read |
-| Public contract (`contract.go`) | `OverviewReader.Overview` — the dashboard as of today for a member (today's spending, month budget/actual/remaining, current week target/actual/remaining, top 5 categories, last 5 transactions with their recorder), computed by the same `GetDashboard` use case; capture's chat questions (BR-026, SRS-CHT-007) |
+| Public contract (`contract.go`) | `OverviewReader.Overview` — the dashboard as of today for a member (today's spending, month budget/actual/remaining, current week target/actual/remaining, top 5 categories, last 5 transactions with their recorder), computed by the same `GetDashboard` use case; capture's chat questions (BR-026, SRS-CHT-007). `RecapReader.WeekRecap` — an ended week as in the weekly report (actual, target, difference, over), its top 3 categories and the next week's target (BR-027, SRS-RCP-005) |
 | Published events (`events.go`) | none |
 | Consumed contracts / events | `household.Resolver` (membership and household timezone on every route), `ledger.SpendingReader` (`ActualByDay` once per request, `ActualByCategory`, `TopItems`), `ledger.TransactionReader.Recent`, `budgeting.BudgetReader.Budget` (reconciles first, ADR-0007). No events. |
 | Invariants | Integer IDR only; percents are integer tenths with one decimal, half away from zero, null when the divisor is 0 (SRS-RPT-004, 005); deleted transactions never count (SRS-RPT-006); "today" is the household's (BR-005); no direct table access (SRS-RPT-007) |

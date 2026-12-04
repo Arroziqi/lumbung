@@ -12,6 +12,25 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const claimRecapWeek = `-- name: ClaimRecapWeek :execrows
+UPDATE capture.channel_links SET last_recap_week = $1
+WHERE user_id = $2 AND recap_enabled AND (last_recap_week IS NULL OR last_recap_week < $1)
+`
+
+type ClaimRecapWeekParams struct {
+	Week   pgtype.Date
+	UserID uuid.UUID
+}
+
+// SRS-RCP-003: claims the week once; a concurrent or repeated run gets 0 rows.
+func (q *Queries) ClaimRecapWeek(ctx context.Context, arg ClaimRecapWeekParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimRecapWeek, arg.Week, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countLinkCodesSince = `-- name: CountLinkCodesSince :one
 SELECT count(*) FROM capture.link_codes WHERE user_id = $1 AND created_at > $2
 `
@@ -94,37 +113,57 @@ func (q *Queries) DeleteChannelLinkByUser(ctx context.Context, userID uuid.UUID)
 }
 
 const getChannelLinkByTelegram = `-- name: GetChannelLinkByTelegram :one
-SELECT user_id, telegram_user_id, telegram_name, telegram_username, linked_at
+SELECT user_id, telegram_user_id, telegram_name, telegram_username, linked_at, recap_enabled
 FROM capture.channel_links WHERE telegram_user_id = $1
 `
 
-func (q *Queries) GetChannelLinkByTelegram(ctx context.Context, telegramUserID int64) (CaptureChannelLink, error) {
+type GetChannelLinkByTelegramRow struct {
+	UserID           uuid.UUID
+	TelegramUserID   int64
+	TelegramName     string
+	TelegramUsername pgtype.Text
+	LinkedAt         pgtype.Timestamptz
+	RecapEnabled     bool
+}
+
+func (q *Queries) GetChannelLinkByTelegram(ctx context.Context, telegramUserID int64) (GetChannelLinkByTelegramRow, error) {
 	row := q.db.QueryRow(ctx, getChannelLinkByTelegram, telegramUserID)
-	var i CaptureChannelLink
+	var i GetChannelLinkByTelegramRow
 	err := row.Scan(
 		&i.UserID,
 		&i.TelegramUserID,
 		&i.TelegramName,
 		&i.TelegramUsername,
 		&i.LinkedAt,
+		&i.RecapEnabled,
 	)
 	return i, err
 }
 
 const getChannelLinkByUser = `-- name: GetChannelLinkByUser :one
-SELECT user_id, telegram_user_id, telegram_name, telegram_username, linked_at
+SELECT user_id, telegram_user_id, telegram_name, telegram_username, linked_at, recap_enabled
 FROM capture.channel_links WHERE user_id = $1
 `
 
-func (q *Queries) GetChannelLinkByUser(ctx context.Context, userID uuid.UUID) (CaptureChannelLink, error) {
+type GetChannelLinkByUserRow struct {
+	UserID           uuid.UUID
+	TelegramUserID   int64
+	TelegramName     string
+	TelegramUsername pgtype.Text
+	LinkedAt         pgtype.Timestamptz
+	RecapEnabled     bool
+}
+
+func (q *Queries) GetChannelLinkByUser(ctx context.Context, userID uuid.UUID) (GetChannelLinkByUserRow, error) {
 	row := q.db.QueryRow(ctx, getChannelLinkByUser, userID)
-	var i CaptureChannelLink
+	var i GetChannelLinkByUserRow
 	err := row.Scan(
 		&i.UserID,
 		&i.TelegramUserID,
 		&i.TelegramName,
 		&i.TelegramUsername,
 		&i.LinkedAt,
+		&i.RecapEnabled,
 	)
 	return i, err
 }
@@ -147,6 +186,38 @@ func (q *Queries) PeekLinkCode(ctx context.Context, arg PeekLinkCodeParams) (uui
 	return user_id, err
 }
 
+const recapLinks = `-- name: RecapLinks :many
+SELECT user_id, telegram_user_id, last_recap_week FROM capture.channel_links
+WHERE recap_enabled ORDER BY user_id
+`
+
+type RecapLinksRow struct {
+	UserID         uuid.UUID
+	TelegramUserID int64
+	LastRecapWeek  pgtype.Date
+}
+
+// Members with the recap on and their last recap week (SRS-RCP-001).
+func (q *Queries) RecapLinks(ctx context.Context) ([]RecapLinksRow, error) {
+	rows, err := q.db.Query(ctx, recapLinks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecapLinksRow
+	for rows.Next() {
+		var i RecapLinksRow
+		if err := rows.Scan(&i.UserID, &i.TelegramUserID, &i.LastRecapWeek); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const revokeUnusedLinkCodes = `-- name: RevokeUnusedLinkCodes :exec
 UPDATE capture.link_codes SET revoked_at = $1
 WHERE user_id = $2 AND used_at IS NULL AND revoked_at IS NULL
@@ -162,6 +233,24 @@ type RevokeUnusedLinkCodesParams struct {
 func (q *Queries) RevokeUnusedLinkCodes(ctx context.Context, arg RevokeUnusedLinkCodesParams) error {
 	_, err := q.db.Exec(ctx, revokeUnusedLinkCodes, arg.Now, arg.UserID)
 	return err
+}
+
+const setRecapEnabled = `-- name: SetRecapEnabled :execrows
+UPDATE capture.channel_links SET recap_enabled = $1 WHERE user_id = $2
+`
+
+type SetRecapEnabledParams struct {
+	RecapEnabled bool
+	UserID       uuid.UUID
+}
+
+// SRS-RCP-004: /rekap nyala|mati and Profil.
+func (q *Queries) SetRecapEnabled(ctx context.Context, arg SetRecapEnabledParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setRecapEnabled, arg.RecapEnabled, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const upsertChannelLink = `-- name: UpsertChannelLink :exec
