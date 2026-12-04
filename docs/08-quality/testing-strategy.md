@@ -2,7 +2,7 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.14.0
+version: 1.15.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
@@ -66,6 +66,13 @@ For every household-scoped operation in the OpenAPI file, a test runs as:
 anonymous (401), non-member (404), member (allowed or 403 per SRS §4), owner (allowed),
 creator vs non-creator for transaction modification. A CI check fails if an operation
 has no authorization test (operation IDs are enumerated from the contract).
+
+Chat paths (MVP 2, SRS MVP 2 §4) are not in the contract. `TestChat_AuthorizationMatrix_SRS4`
+(`capture/chat_authz_integration_test.go`, M11.1) lists them with the roles §4 gives them
+(owner, member, a linked user without a household, an unlinked Telegram user): record,
+question, cancel and correct own, cancel and correct others', button presses, the recap
+switch and unlink. It runs each row through the real poller and the fake Bot API and
+fails when a listed row was not exercised (verified by deleting one).
 
 How it is enforced (`internal/platform/contracttest`, M5.1):
 
