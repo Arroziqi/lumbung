@@ -8,8 +8,8 @@ ON CONFLICT (update_id) DO NOTHING;
 SELECT COALESCE(max(update_id), 0)::bigint FROM capture.telegram_updates;
 
 -- name: EnqueueReply :exec
-INSERT INTO capture.outbox (id, update_id, method, chat_id, payload, created_at, next_attempt_at)
-VALUES (@id, @update_id, @method, @chat_id, @payload, @created_at, @created_at);
+INSERT INTO capture.outbox (id, update_id, method, chat_id, payload, created_at, next_attempt_at, subject_id)
+VALUES (@id, @update_id, @method, @chat_id, @payload, @created_at, @created_at, sqlc.narg('subject_id'));
 
 -- name: DueReplies :many
 -- Uses ix_outbox_due; SKIP LOCKED lets the poller and the retry job deliver side by side.
@@ -21,7 +21,7 @@ LIMIT @lim
 FOR UPDATE SKIP LOCKED;
 
 -- name: MarkReplySent :exec
-UPDATE capture.outbox SET sent_at = @now, attempts = attempts + 1 WHERE id = @id;
+UPDATE capture.outbox SET sent_at = @now, attempts = attempts + 1, sent_message_id = sqlc.narg('sent_message_id') WHERE id = @id;
 
 -- name: RetryReply :exec
 UPDATE capture.outbox SET attempts = @attempts, next_attempt_at = @next_attempt_at, last_error = @last_error WHERE id = @id;

@@ -53,17 +53,20 @@ func TestClient_Methods(t *testing.T) {
 		{Method: app.MethodEdit, ChatID: 77, MessageID: 5, Text: "↩️ Dibatalkan"},
 		{Method: app.MethodAnswer, ChatID: 77, CallbackID: "cb1"},
 	} {
-		if err := c.Send(ctx, r); err != nil {
+		if _, err := c.Send(ctx, r); err != nil {
 			t.Fatalf("%s: %v", r.Method, err)
 		}
 	}
-	sent := f.SentTo(0) // answerCallbackQuery has no chat_id
+	if id, err := c.Send(ctx, app.Reply{Method: app.MethodSend, ChatID: 77, Text: "x"}); err != nil || id == 0 {
+		t.Fatalf("sendMessage returns its message_id: %d %v", id, err)
+	}
+	sent := f.SentTo(0)[:3] // answerCallbackQuery has no chat_id
 	if len(sent) != 3 || sent[0].Text != "✅ Tercatat" || !strings.Contains(string(sent[0].ReplyMarkup), `"callback_data":"batal:1"`) ||
 		sent[1].MessageID != 5 || sent[2].Method != app.MethodAnswer {
 		t.Fatalf("sent %+v", sent)
 	}
 	var se *app.SendError
-	if err := c.Send(ctx, app.Reply{Method: "sendPhoto"}); !errors.As(err, &se) || !se.Permanent {
+	if _, err := c.Send(ctx, app.Reply{Method: "sendPhoto"}); !errors.As(err, &se) || !se.Permanent {
 		t.Fatalf("unknown method: %v", err)
 	}
 }
@@ -76,15 +79,15 @@ func TestClient_Errors(t *testing.T) {
 	var se *app.SendError
 
 	f.Fail(app.MethodSend, http.StatusTooManyRequests, 7, 1)
-	if err := c.Send(ctx, reply); !errors.As(err, &se) || se.Permanent || se.RetryAfter != 7*time.Second {
+	if _, err := c.Send(ctx, reply); !errors.As(err, &se) || se.Permanent || se.RetryAfter != 7*time.Second {
 		t.Fatalf("429: %v", err)
 	}
 	f.Fail(app.MethodSend, http.StatusForbidden, 0, 1)
-	if err := c.Send(ctx, reply); !errors.As(err, &se) || !se.Permanent {
+	if _, err := c.Send(ctx, reply); !errors.As(err, &se) || !se.Permanent {
 		t.Fatalf("403: %v", err)
 	}
 	f.Fail(app.MethodSend, http.StatusBadGateway, 0, 1)
-	if err := c.Send(ctx, reply); !errors.As(err, &se) || se.Permanent || se.RetryAfter != 0 {
+	if _, err := c.Send(ctx, reply); !errors.As(err, &se) || se.Permanent || se.RetryAfter != 0 {
 		t.Fatalf("502: %v", err)
 	}
 	f.Fail("getUpdates", http.StatusUnauthorized, 0, 1)
@@ -104,7 +107,7 @@ func TestClient_Errors(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	srv.Close()
 	down := NewClient(srv.URL, token)
-	err := down.Send(ctx, reply)
+	_, err := down.Send(ctx, reply)
 	if err == nil || strings.Contains(err.Error(), token) || strings.Contains(err.Error(), "SECRET") {
 		t.Fatalf("network error leaks the token or is nil: %v", err)
 	}

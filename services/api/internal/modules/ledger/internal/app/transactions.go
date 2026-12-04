@@ -29,6 +29,8 @@ type RecordCmd struct {
 	CategoryID string
 	Header     domain.HeaderInput
 	Items      []domain.ItemInput
+	// Source is the channel (SRS-TRX-015): "" or "web" for HTTP, "telegram" for chat.
+	Source string
 }
 
 // RecordTransaction records an expense (US-009, US-010, SRS-TRX-001..006, 012, 013).
@@ -64,7 +66,7 @@ func (uc RecordTransaction) Execute(ctx context.Context, a actor.Actor, cmd Reco
 	t := domain.Transaction{
 		ID: ids.New(), HouseholdID: a.HouseholdID, CategoryID: categoryID, Date: header.Date,
 		Description: header.Description, Notes: header.Notes, Total: total, Items: items, Version: 1,
-		CreatedBy: a.UserID, UpdatedBy: a.UserID, CreatedAt: now, UpdatedAt: now,
+		CreatedBy: a.UserID, UpdatedBy: a.UserID, CreatedAt: now, UpdatedAt: now, Source: cmd.Source,
 	}
 	for i := range t.Items {
 		t.Items[i].ID = ids.New()

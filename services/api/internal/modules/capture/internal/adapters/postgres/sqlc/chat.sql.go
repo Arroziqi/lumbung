@@ -60,8 +60,8 @@ func (q *Queries) DueReplies(ctx context.Context, arg DueRepliesParams) ([]DueRe
 }
 
 const enqueueReply = `-- name: EnqueueReply :exec
-INSERT INTO capture.outbox (id, update_id, method, chat_id, payload, created_at, next_attempt_at)
-VALUES ($1, $2, $3, $4, $5, $6, $6)
+INSERT INTO capture.outbox (id, update_id, method, chat_id, payload, created_at, next_attempt_at, subject_id)
+VALUES ($1, $2, $3, $4, $5, $6, $6, $7)
 `
 
 type EnqueueReplyParams struct {
@@ -71,6 +71,7 @@ type EnqueueReplyParams struct {
 	ChatID    int64
 	Payload   []byte
 	CreatedAt pgtype.Timestamptz
+	SubjectID pgtype.UUID
 }
 
 func (q *Queries) EnqueueReply(ctx context.Context, arg EnqueueReplyParams) error {
@@ -81,6 +82,7 @@ func (q *Queries) EnqueueReply(ctx context.Context, arg EnqueueReplyParams) erro
 		arg.ChatID,
 		arg.Payload,
 		arg.CreatedAt,
+		arg.SubjectID,
 	)
 	return err
 }
@@ -145,16 +147,17 @@ func (q *Queries) MarkReplyFailed(ctx context.Context, arg MarkReplyFailedParams
 }
 
 const markReplySent = `-- name: MarkReplySent :exec
-UPDATE capture.outbox SET sent_at = $1, attempts = attempts + 1 WHERE id = $2
+UPDATE capture.outbox SET sent_at = $1, attempts = attempts + 1, sent_message_id = $2 WHERE id = $3
 `
 
 type MarkReplySentParams struct {
-	Now pgtype.Timestamptz
-	ID  uuid.UUID
+	Now           pgtype.Timestamptz
+	SentMessageID pgtype.Int8
+	ID            uuid.UUID
 }
 
 func (q *Queries) MarkReplySent(ctx context.Context, arg MarkReplySentParams) error {
-	_, err := q.db.Exec(ctx, markReplySent, arg.Now, arg.ID)
+	_, err := q.db.Exec(ctx, markReplySent, arg.Now, arg.SentMessageID, arg.ID)
 	return err
 }
 

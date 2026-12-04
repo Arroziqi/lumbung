@@ -12,7 +12,6 @@ import (
 	"lumbung/services/api/internal/kernel/money"
 	"lumbung/services/api/internal/kernel/quantity"
 	"lumbung/services/api/internal/modules/capture/internal/domain/importing"
-	"lumbung/services/api/internal/modules/capture/internal/domain/parser"
 )
 
 // MaxDescription is the ledger's description limit (SRS-TRX-002).
@@ -156,22 +155,7 @@ func plan(p importing.Preview) ([]NewTransaction, ImportRecord) {
 	txs := make([]NewTransaction, 0, len(p.Groups))
 	for i, g := range p.Groups {
 		d := g.Draft
-		desc := d.Description
-		if r := []rune(desc); len(r) > MaxDescription {
-			desc = string(r[:MaxDescription])
-		}
-		tx := NewTransaction{CategoryID: *d.CategoryID, Date: d.Date, Description: desc}
-		for _, it := range d.Items {
-			price := it.Price
-			x := NewItem{Name: it.Name, Quantity: it.Qty, Unit: it.Unit}
-			if it.Basis == parser.BasisTotal {
-				x.LineTotal = &price
-			} else {
-				x.UnitPrice = &price
-			}
-			tx.Items = append(tx.Items, x)
-		}
-		txs = append(txs, tx)
+		txs = append(txs, toNew(d))
 		rec.RowCount += len(g.Rows)
 		if i == 0 || d.Date.After(rec.DateTo) {
 			rec.DateTo = d.Date

@@ -53,6 +53,7 @@ func (r *Chat) Enqueue(ctx context.Context, id ids.ID, updateID int64, reply app
 	}
 	return r.q(ctx).EnqueueReply(ctx, sqlc.EnqueueReplyParams{
 		ID: id, UpdateID: i8(updateID), Method: reply.Method, ChatID: reply.ChatID, Payload: payload, CreatedAt: ts(now),
+		SubjectID: uid(reply.Subject),
 	})
 }
 
@@ -74,8 +75,8 @@ func (r *Chat) Due(ctx context.Context, now time.Time, limit int) ([]app.OutboxR
 }
 
 // MarkSent records a delivered reply.
-func (r *Chat) MarkSent(ctx context.Context, id ids.ID, now time.Time) error {
-	return r.q(ctx).MarkReplySent(ctx, sqlc.MarkReplySentParams{ID: id, Now: ts(now)})
+func (r *Chat) MarkSent(ctx context.Context, id ids.ID, now time.Time, messageID int64) error {
+	return r.q(ctx).MarkReplySent(ctx, sqlc.MarkReplySentParams{ID: id, Now: ts(now), SentMessageID: i8(messageID)})
 }
 
 // Retry schedules the next attempt.

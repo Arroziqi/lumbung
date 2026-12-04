@@ -17,6 +17,34 @@ type CaptureChannelLink struct {
 	LinkedAt         pgtype.Timestamptz
 }
 
+type CaptureChatDraft struct {
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	HouseholdID   uuid.UUID
+	ChatID        int64
+	UpdateID      int64
+	Text          string
+	RefDate       pgtype.Date
+	Fixes         []byte
+	Rev           int32
+	AskedAt       pgtype.Timestamptz
+	ExpiresAt     pgtype.Timestamptz
+	ClosedAt      pgtype.Timestamptz
+	Outcome       pgtype.Text
+	TransactionID pgtype.UUID
+}
+
+type CaptureChatEntry struct {
+	TransactionID uuid.UUID
+	HouseholdID   uuid.UUID
+	UserID        uuid.UUID
+	ChatID        int64
+	UpdateID      int64
+	Summary       string
+	RecordedAt    pgtype.Timestamptz
+	CancelledAt   pgtype.Timestamptz
+}
+
 type CaptureImport struct {
 	ID            uuid.UUID
 	HouseholdID   uuid.UUID
@@ -65,6 +93,8 @@ type CaptureOutbox struct {
 	SentAt        pgtype.Timestamptz
 	FailedAt      pgtype.Timestamptz
 	LastError     pgtype.Text
+	SubjectID     pgtype.UUID
+	SentMessageID pgtype.Int8
 }
 
 type CaptureTelegramUpdate struct {

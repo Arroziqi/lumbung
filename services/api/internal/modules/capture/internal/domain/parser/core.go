@@ -706,39 +706,57 @@ func (s *state) finish() {
 	}
 }
 
-// category resolves the transaction category (BR-019).
-func (s *state) category() {
+// resolveTag applies BR-019 rule 1 to a `#tag` or `kategori <name>`: an active category
+// whose name matches exactly ignoring case, spaces and `&`, else by a unique prefix.
+// A category ID (a quick-fix button) matches that category when it is active. Without a
+// match, choices lists the IDs of the prefix matches.
+func resolveTag(tag string, cats []Category) (id ids.ID, choices []string, ok bool) {
 	norm := func(x string) string {
 		return strings.NewReplacer(" ", "", "&", "").Replace(strings.ToLower(x))
 	}
-	if len(s.tags) > 0 {
-		tag := norm(s.tags[len(s.tags)-1])
-		var exact, prefix []Category
-		for _, c := range s.h.Categories {
-			if c.Archived {
-				continue
-			}
-			n := norm(c.Name)
-			if n == tag {
-				exact = append(exact, c)
-			}
-			if strings.HasPrefix(n, tag) {
-				prefix = append(prefix, c)
+	if byID, err := ids.Parse(strings.TrimSpace(tag)); err == nil {
+		for _, c := range cats {
+			if c.ID == byID && !c.Archived {
+				return c.ID, nil, true
 			}
 		}
-		switch {
-		case len(exact) == 1:
-			id := exact[0].ID
+		return ids.ID{}, nil, false
+	}
+	t := norm(tag)
+	var exact, prefix []Category
+	for _, c := range cats {
+		if c.Archived {
+			continue
+		}
+		n := norm(c.Name)
+		if n == t {
+			exact = append(exact, c)
+		}
+		if strings.HasPrefix(n, t) {
+			prefix = append(prefix, c)
+		}
+	}
+	switch {
+	case len(exact) == 1:
+		return exact[0].ID, nil, true
+	case len(prefix) == 1:
+		return prefix[0].ID, nil, true
+	}
+	choices = make([]string, 0, len(prefix))
+	for _, c := range prefix {
+		choices = append(choices, c.ID.String())
+	}
+	return ids.ID{}, choices, false
+}
+
+// category resolves the transaction category (BR-019).
+func (s *state) category() {
+	if len(s.tags) > 0 {
+		tag := s.tags[len(s.tags)-1]
+		if id, choices, ok := resolveTag(tag, s.h.Categories); ok {
 			s.d.CategoryID = &id
-		case len(prefix) == 1:
-			id := prefix[0].ID
-			s.d.CategoryID = &id
-		default:
-			ch := make([]string, 0, len(prefix))
-			for _, c := range prefix {
-				ch = append(ch, c.ID.String())
-			}
-			s.issue(IssueUnknownCategory, -1, "category", ch, s.tags[len(s.tags)-1], 0)
+		} else {
+			s.issue(IssueUnknownCategory, -1, "category", choices, tag, 0)
 		}
 		return
 	}

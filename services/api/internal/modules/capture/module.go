@@ -24,6 +24,7 @@ import (
 	"lumbung/services/api/internal/modules/capture/internal/adapters/telegram/fakebot"
 	"lumbung/services/api/internal/modules/capture/internal/adapters/xlsx"
 	"lumbung/services/api/internal/modules/capture/internal/app"
+	"lumbung/services/api/internal/modules/capture/internal/domain/chat"
 	"lumbung/services/api/internal/modules/capture/internal/domain/parser"
 	"lumbung/services/api/internal/modules/capture/internal/domain/sheet"
 	"lumbung/services/api/internal/modules/household"
@@ -126,8 +127,8 @@ func (b *botUser) Username(ctx context.Context) (string, error) {
 type primary struct{ p household.Primary }
 
 func (p primary) Primary(ctx context.Context, userID ids.ID) (app.HouseholdRef, bool, error) {
-	h, _, ok, err := p.p.PrimaryHousehold(ctx, userID)
-	return app.HouseholdRef{ID: h.ID, Name: h.Name, Timezone: h.Timezone}, ok, err
+	h, role, ok, err := p.p.PrimaryHousehold(ctx, userID)
+	return app.HouseholdRef{ID: h.ID, Name: h.Name, Timezone: h.Timezone, Role: role}, ok, err
 }
 
 // names adapts identity.UserDirectory to app.Users.
@@ -164,6 +165,7 @@ func (m *Module) chat(d Deps) {
 	handle := app.HandleUpdate{
 		Repo: repo, Links: links, Households: primary{d.Households}, Users: names{d.Users}, UoW: d.UoW, Clock: d.Clock, NewID: ids.New,
 		OnboardingURL: strings.TrimRight(d.WebBaseURL, "/") + "/onboarding",
+		State:         repo, History: histories{d.History}, Writer: writer{d.Writer},
 	}
 	m.poller = &telegram.Poller{Bot: bot, Lock: d.UoW, Handle: handle.Execute, Last: repo.LastUpdateID, Deliver: m.deliver.Execute, Log: d.Log}
 	if c.Fake {
@@ -286,4 +288,28 @@ func (w writer) RecordMany(ctx context.Context, a actor.Actor, txs []app.NewTran
 		in[i] = x
 	}
 	return w.w.RecordMany(ctx, a, in)
+}
+
+func (w writer) Record(ctx context.Context, a actor.Actor, t app.NewTransaction) (app.RecordedTx, error) {
+	x := ledger.NewTransaction{CategoryID: t.CategoryID, Date: t.Date, Description: t.Description}
+	for _, it := range t.Items {
+		x.Items = append(x.Items, ledger.NewItem{Name: it.Name, Quantity: it.Quantity.String(), Unit: it.Unit, UnitPrice: it.UnitPrice, LineTotal: it.LineTotal})
+	}
+	rec, err := w.w.Record(ctx, a, x)
+	if err != nil {
+		return app.RecordedTx{}, err
+	}
+	out := app.RecordedTx{ID: rec.ID, Date: rec.Date, Category: rec.Category.Name, Total: rec.Total}
+	for _, it := range rec.Items {
+		ri := chat.RecordedItem{Name: it.Name, Qty: it.Quantity, Unit: it.Unit, Basis: it.Basis, UnitPrice: it.UnitPrice, Subtotal: it.Subtotal}
+		if it.PriceChange != nil {
+			ri.Previous, ri.Change = it.PriceChange.Previous, it.PriceChange.Change
+		}
+		out.Items = append(out.Items, ri)
+	}
+	return out, nil
+}
+
+func (w writer) Delete(ctx context.Context, a actor.Actor, id ids.ID) error {
+	return w.w.Delete(ctx, a, id)
 }

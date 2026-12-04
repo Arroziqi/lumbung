@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"lumbung/services/api/internal/kernel/actor"
 	"lumbung/services/api/internal/kernel/apperr"
 	"lumbung/services/api/internal/kernel/ids"
 )
@@ -53,6 +54,7 @@ type HouseholdRef struct {
 	ID       ids.ID
 	Name     string
 	Timezone string
+	Role     actor.Role // the user's role there (owners may cancel others' entries)
 }
 
 // Households picks a user's household for chat (household.Primary, adapted in module.go).

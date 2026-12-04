@@ -2,7 +2,7 @@
 id: SRS-MVP2
 title: Software Requirements Specification — MVP 2
 status: Accepted
-version: 1.4.0
+version: 1.5.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [PRD-MVP2, SRS-MVP1, GOV-OPEN-QUESTIONS]
@@ -434,9 +434,16 @@ Blocking issues stop recording (SRS-DRF-002); warnings are shown and do not stop
 | Same import content | SHA-256 of the content per household | warning only (SRS-IMP-008) |
 
 ### BR-025 Chat corrections
-**Target:** the transaction the replied-to bot message is about; without a reply, the
-sender's most recent live transaction created by chat. A target the sender may not
-change (SRS-TRX-010) gets a refusal reply.
+**Target:** the draft or transaction the replied-to bot message is about; without a
+reply, the sender's open chat draft (SRS-CHT-004), else the sender's most recent
+transaction created by chat (a cancelled one answers "sudah dibatalkan"). A target the
+sender may not change (SRS-TRX-010) gets a refusal reply. A correction of a draft fixes
+the draft (and records it once nothing blocks it); `batal` on a draft discards it.
+
+**Recognition:** a message is a cancel or correction when it is one of the forms below
+on its own line. The bare `teh 25k` form is a correction only as a reply to a bot
+message, because the same words are entry text otherwise; `tanggal …`/`tgl …` with a
+written amount (`tgl 30 bakso 25k`) is entry text.
 
 | Message (examples) | Effect |
 | ------------------ | ------ |
@@ -665,6 +672,7 @@ fixed here first, then the code.
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.5.0 | 2026-12-03 | BR-025: targets include the open draft; recognition of corrections (a bare `name amount` only as a reply; dated entries stay entries) (M9.4a). |
 | 1.4.0 | 2026-12-03 | SRS-CHT-004 and BR-024: a fixed chat draft is recorded at once and the question edited into the recorded reply; no **Simpan** button, quick-fix buttons instead (Product Owner, M9.4a). |
 | 1.3.1 | 2026-12-03 | §6 `confirmImport` named (contract 1.14.0, M8.2b). |
 | 1.3.0 | 2026-12-03 | M8.2a: BR-022 rule 6 numbers in table cells read as written (D2-16) and XLSX number and error cells; SRS-IMP-011 interim deletion; §4 an import is its creator's; §6 import operations named (contract 1.13.0). |

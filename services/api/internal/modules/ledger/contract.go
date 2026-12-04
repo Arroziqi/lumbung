@@ -217,35 +217,104 @@ type TransactionWriter interface {
 	// one TransactionRecorded per transaction after commit (SRS-TRX-017). It returns
 	// the new IDs in input order. Called inside the caller's unit of work, it joins it.
 	RecordMany(ctx context.Context, a actor.Actor, inputs []NewTransaction) ([]ids.ID, error)
+	// Record records one transaction with source = telegram (SRS-TRX-015, 016; chat,
+	// ADR-0025 rule 5). Called inside the caller's unit of work, it joins it; the event
+	// is published after that commit. Errors are apperr errors without a prefix.
+	Record(ctx context.Context, a actor.Actor, input NewTransaction) (RecordedTransaction, error)
+	// Delete soft-deletes a transaction with MVP 1 rules (SRS-TRX-009, 010): apperr
+	// NotFound when it is unknown, another household's or already deleted; Forbidden
+	// when the actor is neither its creator nor an owner.
+	Delete(ctx context.Context, a actor.Actor, id ids.ID) error
 }
 
-type writer struct{ many app.RecordMany }
+// RecordedItem is one stored item with the amounts the ledger computed (BR-002).
+type RecordedItem struct {
+	Name      string
+	Quantity  string // decimal as stored, e.g. "0.5"
+	Unit      string
+	Basis     string // "unit" or "total"
+	UnitPrice money.IDR
+	Subtotal  money.IDR
+	// PriceChange compares with the item's last purchase (BR-031); nil when none.
+	PriceChange *PriceChange
+}
+
+// PriceChange is an item's change against its last purchase (BR-031).
+type PriceChange struct {
+	Previous     money.IDR
+	PreviousDate calendar.Date
+	Change       money.IDR
+}
+
+// RecordedTransaction is what Record stored.
+type RecordedTransaction struct {
+	ID       ids.ID
+	Date     calendar.Date
+	Category CategoryRef
+	Total    money.IDR
+	Items    []RecordedItem
+}
+
+type writer struct {
+	many   app.RecordMany
+	one    app.RecordTransaction
+	delete app.DeleteTransaction
+}
+
+func recordCmd(in NewTransaction) app.RecordCmd {
+	cmd := app.RecordCmd{CategoryID: in.CategoryID.String(), Header: domain.HeaderInput{Date: in.Date.String()}}
+	if in.Description != "" {
+		desc := in.Description
+		cmd.Header.Description = &desc
+	}
+	for _, it := range in.Items {
+		x := domain.ItemInput{Name: it.Name, Quantity: it.Quantity}
+		if it.Unit != "" {
+			u := it.Unit
+			x.Unit = &u
+		}
+		if it.UnitPrice != nil {
+			v := it.UnitPrice.Int64()
+			x.UnitPrice = &v
+		}
+		if it.LineTotal != nil {
+			v := it.LineTotal.Int64()
+			x.LineTotal = &v
+		}
+		cmd.Items = append(cmd.Items, x)
+	}
+	return cmd
+}
 
 func (w writer) RecordMany(ctx context.Context, a actor.Actor, inputs []NewTransaction) ([]ids.ID, error) {
 	cmds := make([]app.RecordCmd, len(inputs))
 	for i, in := range inputs {
-		cmd := app.RecordCmd{CategoryID: in.CategoryID.String(), Header: domain.HeaderInput{Date: in.Date.String()}}
-		if in.Description != "" {
-			desc := in.Description
-			cmd.Header.Description = &desc
-		}
-		for _, it := range in.Items {
-			x := domain.ItemInput{Name: it.Name, Quantity: it.Quantity}
-			if it.Unit != "" {
-				u := it.Unit
-				x.Unit = &u
-			}
-			if it.UnitPrice != nil {
-				v := it.UnitPrice.Int64()
-				x.UnitPrice = &v
-			}
-			if it.LineTotal != nil {
-				v := it.LineTotal.Int64()
-				x.LineTotal = &v
-			}
-			cmd.Items = append(cmd.Items, x)
-		}
-		cmds[i] = cmd
+		cmds[i] = recordCmd(in)
 	}
 	return w.many.Execute(ctx, a, cmds)
+}
+
+func (w writer) Record(ctx context.Context, a actor.Actor, input NewTransaction) (RecordedTransaction, error) {
+	cmd := recordCmd(input)
+	cmd.Source = domain.SourceTelegram
+	v, err := w.one.Execute(ctx, a, cmd)
+	if err != nil {
+		return RecordedTransaction{}, err
+	}
+	out := RecordedTransaction{
+		ID: v.ID, Date: v.Date, Total: v.Total,
+		Category: CategoryRef{ID: v.Category.ID, Name: v.Category.Name, Icon: v.Category.Icon, Color: v.Category.Color, Archived: v.Category.Archived()},
+	}
+	for _, it := range v.Items {
+		ri := RecordedItem{Name: it.Name, Quantity: it.Quantity.String(), Unit: it.Unit, Basis: it.PriceBasis, UnitPrice: it.UnitPrice, Subtotal: it.Subtotal}
+		if pc, ok := v.PriceChanges[it.ID]; ok {
+			ri.PriceChange = &PriceChange{Previous: pc.Previous, PreviousDate: pc.PreviousDate, Change: pc.Change}
+		}
+		out.Items = append(out.Items, ri)
+	}
+	return out, nil
+}
+
+func (w writer) Delete(ctx context.Context, a actor.Actor, id ids.ID) error {
+	return w.delete.Execute(ctx, a, id)
 }

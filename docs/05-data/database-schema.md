@@ -2,7 +2,7 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.14.0
+version: 1.15.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
@@ -546,6 +546,56 @@ per Telegram user per hour) counts the update log. A code that names someone els
 linked Telegram account is refused without being used. Old codes are removed by the
 cleanup job (M9.4b).
 
+```sql
+-- capture: chat recording (M9.4a; SRS-CHT-003..005, SRS-DRF-006, BR-024, BR-025)
+CREATE TABLE capture.chat_drafts (
+    id             UUID        NOT NULL,
+    user_id        UUID        NOT NULL,
+    household_id   UUID        NOT NULL,
+    chat_id        BIGINT      NOT NULL,
+    update_id      BIGINT      NOT NULL,
+    text           TEXT        NOT NULL,
+    ref_date       DATE        NOT NULL,   -- the day the message was sent (BR-018)
+    fixes          JSONB       NOT NULL DEFAULT '[]',
+    rev            INTEGER     NOT NULL DEFAULT 1,
+    asked_at       TIMESTAMPTZ NOT NULL,
+    expires_at     TIMESTAMPTZ NOT NULL,   -- asked_at + 24 h (SRS-DRF-006)
+    closed_at      TIMESTAMPTZ,
+    outcome        TEXT,                   -- recorded | discarded | superseded | expired
+    transaction_id UUID,                   -- when recorded
+    CONSTRAINT pk_chat_drafts PRIMARY KEY (id)
+    -- + ck_chat_drafts_expiry, _rev, _outcome (closed ⇔ outcome), _recorded (recorded ⇔ transaction)
+);
+CREATE UNIQUE INDEX uq_chat_drafts_open ON capture.chat_drafts (user_id) WHERE closed_at IS NULL;
+
+CREATE TABLE capture.chat_entries (
+    transaction_id UUID        NOT NULL,   -- ledger transaction recorded by chat
+    household_id   UUID        NOT NULL,
+    user_id        UUID        NOT NULL,
+    chat_id        BIGINT      NOT NULL,
+    update_id      BIGINT      NOT NULL,
+    summary        TEXT        NOT NULL,   -- for the "Dibatalkan" reply
+    recorded_at    TIMESTAMPTZ NOT NULL,
+    cancelled_at   TIMESTAMPTZ,
+    CONSTRAINT pk_chat_entries PRIMARY KEY (transaction_id)
+);
+CREATE INDEX ix_chat_entries_user_recent ON capture.chat_entries (user_id, recorded_at DESC, update_id DESC);
+
+ALTER TABLE capture.outbox
+    ADD COLUMN subject_id      UUID,       -- the draft or transaction the reply is about
+    ADD COLUMN sent_message_id BIGINT;     -- message_id Telegram returned
+CREATE INDEX ix_outbox_sent_message ON capture.outbox (chat_id, sent_message_id) WHERE sent_message_id IS NOT NULL;
+CREATE INDEX ix_outbox_subject ON capture.outbox (subject_id) WHERE subject_id IS NOT NULL;
+```
+
+Migration `0006_create_chat_drafts_entries.sql` (also widens `ck_telegram_updates_outcome`
+with `recorded`, `draft`, `draft_fixed`, `discarded`, `expired`, `cancelled`, `refused`,
+`not_understood`, `failed`). A chat draft is stored as its text, reference date and the
+fixes applied so far, and parsed again on every use (no parser output is stored); at
+most one is open per user and a new entry supersedes it. A reply to a bot message
+targets the outbox row's `subject_id` found by `(chat_id, sent_message_id)` (BR-025).
+Drafts and entries are removed with the message text by the cleanup job (M9.4b).
+
 ## 7. Query catalog (main reads)
 
 | Query | Module | Index used |
@@ -583,11 +633,15 @@ cleanup job (M9.4b).
 | Code by hash (peek, use) | capture | `pk_link_codes` |
 | Link by user / by Telegram user | capture | `pk_channel_links` / `uq_channel_links_telegram` |
 | /start attempts of a Telegram user in the last hour (BR-028) | capture | `telegram_updates` filtered on `from_id` (small; an index is added if it grows) |
+| Subject of a replied-to bot message (BR-025) | capture | `ix_outbox_sent_message` |
+| Open draft of a user (locked) | capture | `uq_chat_drafts_open` |
+| Last chat entry of a user in a household (`batal` without a reply) | capture | `ix_chat_entries_user_recent` |
 
 ## 8. Change log
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.15.0 | 2026-12-03 | capture migration 0006: `chat_drafts`, `chat_entries`, outbox `subject_id` and `sent_message_id`, wider update outcomes (M9.4a, SRS-CHT-003..005, SRS-DRF-006, BR-025); query catalog rows. |
 | 1.14.0 | 2026-12-03 | capture migration 0005: `link_codes`, `channel_links`, wider update outcomes (M9.3, SRS-CHN-001..006, BR-028); query catalog rows. |
 | 1.13.0 | 2026-12-03 | capture migration 0004: `telegram_updates`, `outbox` (M9.2, ADR-0025 rule 5, SRS-CHT-009/010); query catalog rows. |
 | 1.12.0 | 2026-12-03 | capture migration 0003: `import_records` (M8.2b, SRS-IMP-007, 008, BR-024); confirmation locking note; query catalog rows. |

@@ -6,10 +6,10 @@
 | Item | Value |
 | ---- | ----- |
 | Purpose | Turn chat messages, free text, pasted tables and spreadsheet files into expenses recorded by the ledger (MVP 2, ADR-0025). |
-| Owned schema / tables | `capture.imports` (imports in progress, 24 h, creator only), `capture.import_records` (summaries of confirmed imports), `capture.telegram_updates` (update log), `capture.outbox` (chat replies), `capture.link_codes` and `capture.channel_links` (Telegram links); database schema §6a. Chat drafts arrive in M9.4. |
+| Owned schema / tables | `capture.imports` (imports in progress, 24 h, creator only), `capture.import_records` (summaries of confirmed imports), `capture.telegram_updates` (update log), `capture.outbox` (chat replies), `capture.link_codes` and `capture.channel_links` (Telegram links), `capture.chat_drafts` and `capture.chat_entries` (chat recording); database schema §6a. |
 | Public contract (`contract.go`) | None (nothing depends on capture, ADR-0025). |
 | Published events (`events.go`) | None. |
-| Consumed contracts / events | `ledger.HistoryReader` (snapshot, SRS-PRS-009); `household.Resolver` (membership). `ledger.TransactionWriter.RecordMany` (import confirm, SRS-TRX-017); `household.Primary` (a chat user's household, D2-10); `identity.UserDirectory` (names in bot replies). Later: `Record`/`Update`/`Delete` (M9), identity, reporting. |
+| Consumed contracts / events | `ledger.HistoryReader` (snapshot, SRS-PRS-009); `household.Resolver` (membership). `ledger.TransactionWriter.RecordMany` (import confirm, SRS-TRX-017), `Record` and `Delete` (chat, SRS-TRX-016); `household.Primary` (a chat user's household and role, D2-10); `identity.UserDirectory` (names in bot replies). Later: `Update` (M9.4b corrections), reporting (M10). |
 | Invariants | The parser is pure and deterministic (SRS-PRS-002); it follows BR-014..BR-022, BR-029, BR-030 and computes BR-031 price changes from the history snapshot; amounts use kernel `money` (BR-002). Import readers treat files as untrusted: standard library only, values only, ADR-0028 limits (enforced by `internal/archtest`). Ledger stays the only writer of transactions (SRS-DRF-001). |
 | HTTP | `POST /households/{householdId}/entry-drafts/parse` (`parseEntry`, any member, nothing stored, SRS-PRS-008); `POST …/imports` (`startImport`, any member; the body is the file or pasted text), `GET …/imports/{importId}` (`getImport`), `POST …/imports/{importId}/preview` (`previewImport`), `POST …/imports/{importId}/confirm` (`confirmImport`, `Idempotency-Key` required); the import's creator only. `GET`/`DELETE /me/telegram`, `POST /me/telegram/link-code` (the caller's own link, M9.3) |
 | Requirements | SRS-PRS-001..010, SRS-PRC-001; SRS-IMP-001..011; PV-001..PV-039 (`internal/domain/parser/vectors_test.go`); corpus accuracy ≥ 90% (`corpus_test.go`, `contracts/fixtures/entry-corpus.jsonl`). |
@@ -84,3 +84,22 @@ Notes and issues are codes; the Indonesian texts come from the message catalogue
   and the household check per message (D2-10, SRS-CHN-009). A repeated update rolls its
   transaction back, so a link or unlink never happens twice.
 - `internal/adapters/postgres/links.go`; bot copy in `internal/domain/chat`.
+
+## Chat recording (M9.4a)
+
+- `internal/app/chat_record.go`: a linked member's message is classified (SRS-CHT-002):
+  a button, a command, a cancel or correction (`domain/chat.ParseCommand`, BR-025; a
+  bare `name amount` only as a reply), otherwise entry text. Entry text is parsed into
+  one transaction; without blocking issues it is recorded at once through
+  `ledger.TransactionWriter.Record` in the update's unit of work and answered with
+  **Batalkan** (SRS-CHT-003); otherwise it becomes a draft and the bot asks, with
+  quick-fix buttons and **Buang** (SRS-CHT-004). A typed correction or a button fixes the
+  draft (`domain/parser.Apply`); as soon as nothing blocks it, it is recorded. Drafts
+  expire after 24 h (SRS-DRF-006). **Batalkan** and `batal` delete through
+  `TransactionWriter.Delete` (creator or owner, SRS-CHT-005).
+- Targets (BR-025): a reply targets what the replied-to bot message is about (outbox
+  `subject_id` + `sent_message_id`); without a reply, the open draft, else the sender's
+  last chat entry. Corrections of recorded transactions answer "segera hadir" until M9.4b.
+- Buttons: `x:<transaction>` Batalkan, `b:<draft>` Buang, `f:<draft>:<rev>:<issue>:<choice>`
+  a quick fix (a stale revision is refused).
+- `internal/adapters/postgres/chat_state.go`; bot copy and formats in `internal/domain/chat`.
