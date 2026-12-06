@@ -173,6 +173,21 @@ func MonthFigures(budget *money.IDR, actual money.IDR) Month {
 	return m
 }
 
+// Savings is a period's income against its spending (SRS-INC-006).
+type Savings struct {
+	Income   money.IDR
+	Spending money.IDR
+	Net      money.IDR // income − spending; negative when spending is larger
+	Rate     *Tenths   // net ÷ income × 100, one decimal; nil when income is 0
+}
+
+// SavingsFigures computes SRS-INC-006: net = income − spending, rate = net ÷ income × 100
+// rounded half away from zero to one decimal, nil when there is no income.
+func SavingsFigures(income, spending money.IDR) Savings {
+	net := income - spending
+	return Savings{Income: income, Spending: spending, Net: net, Rate: Percent(net, income)}
+}
+
 // Share is one category's part of a period's spending (SRS-RPT-005).
 type Share[C any] struct {
 	Category C

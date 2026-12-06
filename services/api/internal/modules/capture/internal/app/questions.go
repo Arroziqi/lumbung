@@ -23,6 +23,8 @@ type Overview struct {
 	Week        chat.WeekFigures
 	Categories  []chat.NamedAmount
 	Recent      []RecentTx
+	// Savings are the period's income figures to today (SRS-INC-006).
+	Savings chat.Savings
 }
 
 // RecentTx is one recent transaction with its recorder.
@@ -55,6 +57,8 @@ func (c *convo) answer(ctx context.Context, ask string) (result, error) {
 		text = chat.WeekAnswer(w)
 	case chat.AskToday:
 		text = chat.TodayAnswer(ov.Today)
+	case chat.AskIncome:
+		text = chat.SavingsAnswer(ov.Savings)
 	case chat.AskMonth:
 		text = chat.MonthAnswer(ov.MonthPeriod, ov.MonthBudget, ov.MonthActual)
 	case chat.AskCategories:

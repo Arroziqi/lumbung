@@ -53,9 +53,10 @@ const (
 	Help = "Cara pakai Lumbung di Telegram:\n" +
 		"• Catat: teh 10k · teh 10k, gula 15k · bakso 25k kemarin · kopi 18k #makan\n" +
 		"• Tempel struk atau tabel juga bisa.\n" +
+		"• Pemasukan: +5jt gaji · +500k #usaha\n" +
 		"• Batalkan: tekan Batalkan, atau balas batal.\n" +
 		"• Ubah (balas pesan Lumbung, atau langsung untuk catatan terakhir): harga teh 12k · kategori jajan · tanggal kemarin · tambah es batu 5k · hapus teh · ganti teh jadi teh botol\n" +
-		"• Tanya: sisa minggu ini · hari ini habis berapa · bulan ini habis berapa · kategori bulan ini · transaksi terakhir\n" +
+		"• Tanya: sisa minggu ini · hari ini habis berapa · bulan ini habis berapa · kategori bulan ini · transaksi terakhir · sisa uang\n" +
 		"• /putus memutus akun Telegram dari Lumbung."
 	// Stale answers a button that no longer applies (a closed or changed draft).
 	Stale = "Pilihan ini sudah tidak berlaku."
@@ -71,6 +72,18 @@ const (
 const (
 	ButtonCancel  = "Batalkan"
 	ButtonDiscard = "Buang"
+	ButtonIncome  = "Pemasukan"
+	ButtonExpense = "Pengeluaran"
+)
+
+// Income by chat (BR-036).
+const (
+	// IncomeFutureDate answers income dated after today (SRS-TRX-003).
+	IncomeFutureDate = "Tanggal pemasukan tidak boleh setelah hari ini. Kirim ulang dengan tanggal yang benar."
+	// NoIncomeCategory answers income when the household has no active income category.
+	NoIncomeCategory = "Belum ada kategori pemasukan yang aktif. Tambahkan di Pengaturan › Kategori › Pemasukan."
+	// IncomeItemCommand answers an item command on an income (BR-036 rule 3).
+	IncomeItemCommand = "Pemasukan tidak punya barang. Yang bisa diubah: harga 5jt, kategori gaji, tanggal kemarin, atau batal."
 )
 
 // WhichItem asks which item a price belongs to (BR-025, AC-031-2).

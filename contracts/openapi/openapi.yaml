@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.19.0
+  version: 1.20.0
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1); flexible entry (MVP 2).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -1196,6 +1196,10 @@ paths:
         - `recent_transactions`: the 5 latest transactions dated on or before `as_of`
           (newest date, then newest recorded).
         - `pace` per SRS-RPT-008.
+        - `savings` (SRS-INC-006, MVP 3): `income_amount` = income dated from the first day
+          of the period to `as_of`; `spending_amount` = `month.actual_amount`;
+          `net_amount` = income − spending (negative when spending is larger);
+          `savings_rate_percent` = net ÷ income × 100 (1 decimal, null when income is 0).
         Percents have one decimal, rounded half away from zero. Deleted transactions never
         count (SRS-RPT-006). Field codes for `date`: `invalid_format`, `date_in_future`,
         `date_too_old` (before 2000-01-01).
@@ -2102,7 +2106,7 @@ components:
         title: { type: string, description: Description or first item name. }
     Dashboard:
       type: object
-      required: [as_of, period, month, pace, current_week, previous_week_actual, week_change, category_breakdown, recent_transactions]
+      required: [as_of, period, month, pace, current_week, previous_week_actual, week_change, category_breakdown, recent_transactions, savings]
       properties:
         as_of: { type: string, format: date }
         period: { $ref: '#/components/schemas/Period' }
@@ -2133,6 +2137,16 @@ components:
           type: array
           maxItems: 5
           items: { $ref: '#/components/schemas/TransactionSummary' }
+        savings: { $ref: '#/components/schemas/Savings' }
+    Savings:
+      type: object
+      description: Income against spending in a budget period up to a date (SRS-INC-006).
+      required: [income_amount, spending_amount, net_amount, savings_rate_percent]
+      properties:
+        income_amount: { $ref: '#/components/schemas/Money' }
+        spending_amount: { $ref: '#/components/schemas/Money' }
+        net_amount: { $ref: '#/components/schemas/SignedMoney' }
+        savings_rate_percent: { type: [number, 'null'], description: 'net ÷ income × 100, 1 decimal; null when income is 0.' }
     MonthPace:
       type: object
       description: Cumulative spending vs even budget pace (SRS-RPT-008).

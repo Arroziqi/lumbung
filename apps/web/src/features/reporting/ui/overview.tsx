@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { CategoryIcon } from '@/features/ledger';
+import { CategoryIcon, openIncomeEntry } from '@/features/ledger';
 import { cn } from '@/shared/lib/cn';
 import { formatIDR } from '@/shared/lib/money';
 import { Button } from '@/shared/ui/button';
+import { Icon } from '@/shared/ui/icon';
 import { Notice } from '@/shared/ui/notice';
 import { useDashboard, type Dashboard, type Week } from '../api/dashboard';
 import { formatDate, formatDay, formatMonthName, formatPercent, formatWeek, monthProgress, paceVerdict } from '../model/format';
@@ -61,6 +62,7 @@ export function Overview({ householdId, householdName, isOwner }: Props) {
         <div className="grid items-start gap-4 md:grid-cols-2">
           <WeekCard week={d.current_week} />
           <PaceCard d={d} householdId={householdId} isOwner={isOwner} />
+          <SavingsCard d={d} householdId={householdId} />
         </div>
         {empty ? null : (
           <div className="grid items-start gap-4 md:grid-cols-2">
@@ -201,6 +203,51 @@ function PaceCard({ d, householdId, isOwner }: { d: Dashboard; householdId: stri
       {insight}
       <PaceChart pace={p} budget={budget} />
       {footer}
+    </section>
+  );
+}
+
+/**
+ * Pemasukan & sisa (UX spec MVP 3 §3.1; SRS-INC-006, US-041): the server's income,
+ * spending, net and savings rate of the period. Without income, sisa is "—" and the rate
+ * is not shown (AC-041-3), with "Catat pemasukan".
+ */
+function SavingsCard({ d, householdId }: { d: Dashboard; householdId: string }) {
+  const t = useTranslations('reporting.savings');
+  const s = d.savings;
+  const none = s.income_amount === 0 || s.savings_rate_percent === null;
+  const row = (label: string, value: ReactNode) => (
+    <div className="flex items-baseline justify-between gap-2">
+      <dt className="text-body-sm text-text-muted">{label}</dt>
+      <dd className="text-label tabular-nums text-text">{value}</dd>
+    </div>
+  );
+  return (
+    <section className={card} aria-labelledby="savings-title">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="savings-title" className="text-heading text-text">{t('title')}</h2>
+        {none ? null : <Link href={`/h/${householdId}/transactions?type=income`} className="text-body-sm font-semibold text-primary-text hover:underline">{t('view')}</Link>}
+      </div>
+      {none ? (
+        <>
+          <dl className="grid gap-1" aria-label={t('title')}>
+            {row(t('spending'), formatIDR(s.spending_amount))}
+            {row(t('net'), '—')}
+          </dl>
+          <p className="text-body-sm text-text-muted">{t('empty')}</p>
+          <Button className="w-fit" size="sm" variant="secondary" onClick={openIncomeEntry}>
+            <Icon name="plus" />
+            {t('record')}
+          </Button>
+        </>
+      ) : (
+        <dl className="grid gap-1" aria-label={t('title')}>
+          {row(t('income'), <span className="text-income-text">+{formatIDR(s.income_amount)}</span>)}
+          {row(t('spending'), formatIDR(s.spending_amount))}
+          {row(t('net'), <strong className={cn('text-heading', s.net_amount < 0 && 'text-danger-text')}>{formatIDR(s.net_amount)}</strong>)}
+          {row(t('rate'), `${formatPercent(s.savings_rate_percent as number)}%`)}
+        </dl>
+      )}
     </section>
   );
 }

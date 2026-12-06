@@ -27,6 +27,8 @@ type Dashboard struct {
 	WeekChange   domain.Change
 	Categories   []domain.Share[CategoryRef]
 	Recent       []TransactionSummary
+	// Savings is the period's income and spending to as_of (SRS-INC-006).
+	Savings domain.Savings
 }
 
 // GetDashboard composes the overview (any member; US-018).
@@ -103,6 +105,10 @@ func (uc GetDashboard) Execute(ctx context.Context, a actor.Actor, date string) 
 	}
 
 	monthActual := actual(p.First(), asOf)
+	income, err := uc.Income.Income(ctx, a.HouseholdID, p.First(), asOf)
+	if err != nil {
+		return Dashboard{}, err
+	}
 	week := domain.WeekView(ws, budgets, td, actual)
 	previous := actual(prev, ws.AddDays(-1))
 	return Dashboard{
@@ -114,6 +120,7 @@ func (uc GetDashboard) Execute(ctx context.Context, a actor.Actor, date string) 
 		WeekChange:   domain.WeekChange(week.Actual, previous),
 		Categories:   domain.Breakdown(cats, monthActual),
 		Recent:       recent,
+		Savings:      domain.SavingsFigures(income, monthActual),
 	}, nil
 }
 

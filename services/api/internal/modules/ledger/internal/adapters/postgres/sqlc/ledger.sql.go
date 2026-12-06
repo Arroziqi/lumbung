@@ -466,6 +466,27 @@ func (q *Queries) HistoryRows(ctx context.Context, arg HistoryRowsParams) ([]His
 	return items, nil
 }
 
+const incomeTotal = `-- name: IncomeTotal :one
+SELECT COALESCE(sum(total_amount), 0)::bigint AS total
+FROM ledger.transactions
+WHERE household_id = $1 AND deleted_at IS NULL AND type = 'income'
+  AND transaction_date BETWEEN $2 AND $3
+`
+
+type IncomeTotalParams struct {
+	HouseholdID uuid.UUID
+	FromDate    pgtype.Date
+	ToDate      pgtype.Date
+}
+
+// IncomeReader (SRS-INC-006): Σ total_amount of live income dated from..to.
+func (q *Queries) IncomeTotal(ctx context.Context, arg IncomeTotalParams) (int64, error) {
+	row := q.db.QueryRow(ctx, incomeTotal, arg.HouseholdID, arg.FromDate, arg.ToDate)
+	var total int64
+	err := row.Scan(&total)
+	return total, err
+}
+
 const insertItem = `-- name: InsertItem :exec
 INSERT INTO ledger.transaction_items (id, transaction_id, household_id, position, name, quantity, unit, price_basis, unit_price, subtotal, created_at)
 VALUES ($1, $2, $3, $4, $5, ($6::text)::numeric, $7, $8, $9, $10, $11)
@@ -611,6 +632,39 @@ type LastCategoryOfParams struct {
 // BR-019 rule 3: the category of the user's most recently recorded live transaction.
 func (q *Queries) LastCategoryOf(ctx context.Context, arg LastCategoryOfParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, lastCategoryOf, arg.HouseholdID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var category_id uuid.UUID
+		if err := rows.Scan(&category_id); err != nil {
+			return nil, err
+		}
+		items = append(items, category_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lastIncomeCategoryOf = `-- name: LastIncomeCategoryOf :many
+SELECT category_id FROM ledger.transactions
+WHERE household_id = $1 AND created_by = $2 AND deleted_at IS NULL AND type = 'income'
+ORDER BY created_at DESC, id DESC
+LIMIT 1
+`
+
+type LastIncomeCategoryOfParams struct {
+	HouseholdID uuid.UUID
+	UserID      uuid.UUID
+}
+
+// BR-036 rule 1: the category of the user's most recently recorded live income.
+func (q *Queries) LastIncomeCategoryOf(ctx context.Context, arg LastIncomeCategoryOfParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lastIncomeCategoryOf, arg.HouseholdID, arg.UserID)
 	if err != nil {
 		return nil, err
 	}

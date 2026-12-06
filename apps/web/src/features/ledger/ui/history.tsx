@@ -52,6 +52,13 @@ export function HistoryPage({ householdId, timeZone }: { householdId: string; ti
       for (const k of ['imported', 'from', 'to']) url.searchParams.delete(k);
       window.history.replaceState(null, '', url.pathname + url.search);
     }
+    // S-05 "Pemasukan & sisa" links here with ?type=income (MVP 3).
+    const kind = url.searchParams.get('type');
+    if (kind === 'income' || kind === 'expense') {
+      setType(kind);
+      url.searchParams.delete('type');
+      window.history.replaceState(null, '', url.pathname + url.search);
+    }
   }, [t]);
   const badRange = range === 'custom' && custom.from && custom.to && custom.from > custom.to;
   const query = useDeferredValue(q);

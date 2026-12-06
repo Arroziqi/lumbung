@@ -553,6 +553,16 @@
       "tipActual": "Realisasi {amount}",
       "tipPlan": "Rencana {amount}"
     },
+    "savings": {
+      "title": "Pemasukan & sisa",
+      "view": "Lihat",
+      "income": "Pemasukan",
+      "spending": "Pengeluaran",
+      "net": "Sisa",
+      "rate": "Rasio sisa",
+      "empty": "Belum ada pemasukan periode ini.",
+      "record": "Catat pemasukan"
+    },
     "recent": {
       "title": "Transaksi terakhir",
       "all": "Lihat semua",

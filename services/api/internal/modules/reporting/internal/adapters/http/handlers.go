@@ -143,6 +143,10 @@ func toDashboard(d app.Dashboard) map[string]any {
 		"week_change":          change(d.WeekChange),
 		"category_breakdown":   shares(d.Categories),
 		"recent_transactions":  recent,
+		"savings": map[string]any{
+			"income_amount": int64(d.Savings.Income), "spending_amount": int64(d.Savings.Spending),
+			"net_amount": int64(d.Savings.Net), "savings_rate_percent": percent(d.Savings.Rate),
+		},
 	}
 }
 

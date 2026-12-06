@@ -54,6 +54,12 @@ type Spending interface {
 	PriceChanges(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]PriceChange, error)
 }
 
+// Income reads income (ledger IncomeReader, SRS-INC-006).
+type Income interface {
+	// Income returns the total income dated from..to.
+	Income(ctx context.Context, householdID ids.ID, from, to calendar.Date) (money.IDR, error)
+}
+
 // ItemSpending is the spend on one item name (contract ItemSpending).
 type ItemSpending struct {
 	Name   string
@@ -78,6 +84,7 @@ type Clock interface{ Now() time.Time }
 // Deps are the ports shared by the use cases.
 type Deps struct {
 	Spending     Spending
+	Income       Income
 	Transactions Transactions
 	Budgets      Budgets
 	Clock        Clock

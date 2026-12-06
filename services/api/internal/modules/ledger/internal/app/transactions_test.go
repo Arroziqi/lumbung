@@ -161,6 +161,25 @@ func (s *txs) LastCategory(_ context.Context, hid, user ids.ID) (*ids.ID, error)
 	}
 	return nil, nil
 }
+func (s *txs) LastIncomeCategory(_ context.Context, hid, user ids.ID) (*ids.ID, error) {
+	live := s.live(hid)
+	for i := len(live) - 1; i >= 0; i-- {
+		if live[i].CreatedBy == user && live[i].IsIncome() {
+			id := live[i].CategoryID
+			return &id, nil
+		}
+	}
+	return nil, nil
+}
+func (s *txs) IncomeTotal(_ context.Context, hid ids.ID, from, to calendar.Date) (money.IDR, error) {
+	var sum money.IDR
+	for _, t := range s.live(hid) {
+		if t.IsIncome() && !t.Date.Before(from) && !t.Date.After(to) {
+			sum += t.Total
+		}
+	}
+	return sum, nil
+}
 func (s *txs) PreviousPrices(_ context.Context, hid ids.ID, itemIDs []ids.ID) (map[ids.ID]domain.PricePoint, error) {
 	out := map[ids.ID]domain.PricePoint{}
 	live := s.live(hid)

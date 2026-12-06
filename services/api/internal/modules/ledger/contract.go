@@ -39,6 +39,17 @@ type SpendingReader interface {
 	PriceChanges(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]RangePriceChange, error)
 }
 
+// IncomeReader is the only way other modules read income (SRS-INC-006): Σ total_amount
+// of live income transactions with from ≤ date ≤ to. Spending figures never include it
+// (SRS-INC-004).
+type IncomeReader interface {
+	Income(ctx context.Context, householdID ids.ID, from, to calendar.Date) (money.IDR, error)
+}
+
+func (s spending) Income(ctx context.Context, householdID ids.ID, from, to calendar.Date) (money.IDR, error) {
+	return s.uc.Income(ctx, householdID, from, to)
+}
+
 // RangePriceChange is an item's price change over a range (BR-031 rule 5).
 type RangePriceChange struct {
 	Name, Unit   string
@@ -200,11 +211,33 @@ type HistoryReader interface {
 	// Duplicate finds the latest live transaction on day with the same total and the
 	// same item names ignoring case (BR-021 possible_duplicate); nil when none.
 	Duplicate(ctx context.Context, householdID ids.ID, day calendar.Date, total money.IDR, names []string) (*TransactionSummary, error)
+	// Income gives the income categories (archived ones marked) and the member's last
+	// used income category, for income by chat (BR-036 rule 1).
+	Income(ctx context.Context, householdID, userID ids.ID) (IncomeSnapshot, error)
+}
+
+// IncomeSnapshot is what the chat needs to choose an income category (BR-036 rule 1).
+type IncomeSnapshot struct {
+	Categories   []HistoryCategory
+	LastCategory *ids.ID
 }
 
 type history struct {
 	uc       app.HistorySnapshot
+	income   app.IncomeHistory
 	spending app.Spending
+}
+
+func (h history) Income(ctx context.Context, householdID, userID ids.ID) (IncomeSnapshot, error) {
+	s, err := h.income.Execute(ctx, householdID, userID)
+	if err != nil {
+		return IncomeSnapshot{}, err
+	}
+	out := IncomeSnapshot{LastCategory: s.LastCategory}
+	for _, c := range s.Categories {
+		out.Categories = append(out.Categories, HistoryCategory{ID: c.ID, Name: c.Name, Archived: c.Archived()})
+	}
+	return out, nil
 }
 
 func (h history) Duplicate(ctx context.Context, householdID ids.ID, day calendar.Date, total money.IDR, names []string) (*TransactionSummary, error) {
@@ -275,6 +308,22 @@ type TransactionWriter interface {
 	// update rules, SRS-TRX-005..008, 010; the description is kept). apperr Conflict
 	// `version_conflict` when it changed meanwhile (SRS-CHT-006 retries once).
 	Update(ctx context.Context, a actor.Actor, id ids.ID, version int, input NewTransaction) (RecordedTransaction, error)
+	// RecordIncome records income with source = telegram (SRS-INC-001, 005; BR-036): any
+	// member, an active income category; joins the caller's unit of work. Errors are
+	// apperr errors without a prefix.
+	RecordIncome(ctx context.Context, a actor.Actor, input NewIncome) (RecordedTransaction, error)
+	// UpdateIncome replaces the category, date and amount of an income at version (MVP 1
+	// update rules, SRS-INC-003; the description is kept), for corrections by chat
+	// (BR-036 rule 3). apperr Conflict `version_conflict` when it changed meanwhile.
+	UpdateIncome(ctx context.Context, a actor.Actor, id ids.ID, version int, input NewIncome) (RecordedTransaction, error)
+}
+
+// NewIncome is income another module records on behalf of a member (SRS-INC-001).
+type NewIncome struct {
+	CategoryID  ids.ID
+	Date        calendar.Date
+	Description string // "" = none
+	Amount      money.IDR
 }
 
 // RecordedItem is one stored item with the amounts the ledger computed (BR-002).
@@ -298,6 +347,8 @@ type PriceChange struct {
 
 // RecordedTransaction is a stored transaction as capture reads it.
 type RecordedTransaction struct {
+	// Income marks an income transaction (no items, SRS-INC-001).
+	Income   bool
 	ID       ids.ID
 	Version  int
 	Date     calendar.Date
@@ -307,6 +358,7 @@ type RecordedTransaction struct {
 }
 
 type writer struct {
+	income app.RecordIncome
 	many   app.RecordMany
 	one    app.RecordTransaction
 	delete app.DeleteTransaction
@@ -359,7 +411,7 @@ func (w writer) Record(ctx context.Context, a actor.Actor, input NewTransaction)
 
 func recorded(v app.TransactionView) RecordedTransaction {
 	out := RecordedTransaction{
-		ID: v.ID, Version: v.Version, Date: v.Date, Total: v.Total,
+		ID: v.ID, Version: v.Version, Date: v.Date, Total: v.Total, Income: v.IsIncome(),
 		Category: CategoryRef{ID: v.Category.ID, Name: v.Category.Name, Icon: v.Category.Icon, Color: v.Category.Color, Archived: v.Category.Archived()},
 	}
 	for _, it := range v.Items {
@@ -392,4 +444,26 @@ func (w writer) Update(ctx context.Context, a actor.Actor, id ids.ID, version in
 
 func (w writer) Delete(ctx context.Context, a actor.Actor, id ids.ID) error {
 	return w.delete.Execute(ctx, a, id)
+}
+
+func (w writer) RecordIncome(ctx context.Context, a actor.Actor, input NewIncome) (RecordedTransaction, error) {
+	cmd := app.IncomeCmd{CategoryID: input.CategoryID.String(), Header: domain.HeaderInput{Date: input.Date.String()}, Amount: input.Amount.Int64(), Source: domain.SourceTelegram}
+	if input.Description != "" {
+		desc := input.Description
+		cmd.Header.Description = &desc
+	}
+	v, err := w.income.Execute(ctx, a, cmd)
+	if err != nil {
+		return RecordedTransaction{}, err
+	}
+	return recorded(v), nil
+}
+
+func (w writer) UpdateIncome(ctx context.Context, a actor.Actor, id ids.ID, version int, input NewIncome) (RecordedTransaction, error) {
+	cat, date, amount := input.CategoryID.String(), input.Date.String(), input.Amount.Int64()
+	v, err := w.update.Execute(ctx, a, id, app.UpdateCmd{Version: &version, CategoryID: &cat, Date: &date, Amount: &amount})
+	if err != nil {
+		return RecordedTransaction{}, err
+	}
+	return recorded(v), nil
 }

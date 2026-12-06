@@ -55,6 +55,12 @@ func (f *fakeSpending) TopItems(_ context.Context, _ ids.ID, from, to calendar.D
 	return []ItemSpending{{Name: "Beras", Amount: 300, Times: 2}}, nil
 }
 
+type fakeIncome struct{ v money.IDR }
+
+func (f fakeIncome) Income(context.Context, ids.ID, calendar.Date, calendar.Date) (money.IDR, error) {
+	return f.v, nil
+}
+
 type fakeTx struct {
 	upTo  calendar.Date
 	limit int
@@ -92,7 +98,7 @@ func setup(now string) (GetDashboard, *fakeSpending, *fakeTx, *fakeBudgets, acto
 	tx := &fakeTx{}
 	bud := &fakeBudgets{have: map[calendar.Period]domain.Budget{}}
 	a := actor.Actor{UserID: ids.New(), HouseholdID: ids.New(), Role: actor.RoleMember, Timezone: jkt}
-	return GetDashboard{Deps: &Deps{Spending: sp, Transactions: tx, Budgets: bud, Clock: fixed(t)}}, sp, tx, bud, a
+	return GetDashboard{Deps: &Deps{Spending: sp, Income: fakeIncome{}, Transactions: tx, Budgets: bud, Clock: fixed(t)}}, sp, tx, bud, a
 }
 
 func TestGetDashboard_TodayInTheHouseholdTimezone(t *testing.T) {

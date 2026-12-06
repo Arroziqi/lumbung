@@ -35,3 +35,25 @@ func (uc HistorySnapshot) Execute(ctx context.Context, householdID, userID ids.I
 	}
 	return Snapshot{Items: domain.BuildHistory(rows), Categories: cats, LastCategory: last}, nil
 }
+
+// IncomeSnapshot is what the chat needs to record income (BR-036 rule 1).
+type IncomeSnapshot struct {
+	Categories   []domain.Category // income categories, archived ones marked
+	LastCategory *ids.ID           // the member's last used income category
+}
+
+// IncomeHistory reads the household's income categories and the member's last used one.
+type IncomeHistory struct{ *Deps }
+
+// Execute reads the snapshot; it changes nothing.
+func (uc IncomeHistory) Execute(ctx context.Context, householdID, userID ids.ID) (IncomeSnapshot, error) {
+	cats, err := uc.Categories.List(ctx, householdID, true, domain.KindIncome)
+	if err != nil {
+		return IncomeSnapshot{}, err
+	}
+	last, err := uc.Transactions.LastIncomeCategory(ctx, householdID, userID)
+	if err != nil {
+		return IncomeSnapshot{}, err
+	}
+	return IncomeSnapshot{Categories: cats, LastCategory: last}, nil
+}

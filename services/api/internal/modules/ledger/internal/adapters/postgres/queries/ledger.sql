@@ -196,6 +196,20 @@ JOIN ledger.transactions t ON t.id = i.transaction_id AND t.household_id = i.hou
 WHERE i.household_id = @household_id AND t.deleted_at IS NULL AND t.transaction_date >= @since
 ORDER BY t.transaction_date DESC, t.created_at DESC, i.position;
 
+-- name: IncomeTotal :one
+-- IncomeReader (SRS-INC-006): Σ total_amount of live income dated from..to.
+SELECT COALESCE(sum(total_amount), 0)::bigint AS total
+FROM ledger.transactions
+WHERE household_id = @household_id AND deleted_at IS NULL AND type = 'income'
+  AND transaction_date BETWEEN @from_date AND @to_date;
+
+-- name: LastIncomeCategoryOf :many
+-- BR-036 rule 1: the category of the user's most recently recorded live income.
+SELECT category_id FROM ledger.transactions
+WHERE household_id = @household_id AND created_by = @user_id AND deleted_at IS NULL AND type = 'income'
+ORDER BY created_at DESC, id DESC
+LIMIT 1;
+
 -- name: LastCategoryOf :many
 -- BR-019 rule 3: the category of the user's most recently recorded live transaction.
 SELECT category_id FROM ledger.transactions

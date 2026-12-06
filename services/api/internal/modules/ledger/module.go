@@ -42,6 +42,7 @@ type Module struct {
 	http     *http.Handlers
 	seed     app.SeedDefaults
 	spending SpendingReader
+	income   IncomeReader
 	recent   TransactionReader
 	history  HistoryReader
 	writer   TransactionWriter
@@ -64,9 +65,9 @@ func New(d Deps) *Module {
 		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
 	}
 	return &Module{
-		http: h, seed: app.SeedDefaults{Deps: core}, spending: spending{app.Spending{Deps: core}},
-		recent: transactions{app.RecentTransactions{Deps: core}}, history: history{uc: app.HistorySnapshot{Deps: core}, spending: app.Spending{Deps: core}},
-		writer: writer{many: app.RecordMany{Deps: core}, one: app.RecordTransaction{Deps: core}, delete: app.DeleteTransaction{Deps: core}, get: app.GetTransaction{Deps: core}, update: app.UpdateTransaction{Deps: core}},
+		http: h, seed: app.SeedDefaults{Deps: core}, spending: spending{app.Spending{Deps: core}}, income: spending{app.Spending{Deps: core}},
+		recent: transactions{app.RecentTransactions{Deps: core}}, history: history{uc: app.HistorySnapshot{Deps: core}, income: app.IncomeHistory{Deps: core}, spending: app.Spending{Deps: core}},
+		writer: writer{income: app.RecordIncome{Deps: core}, many: app.RecordMany{Deps: core}, one: app.RecordTransaction{Deps: core}, delete: app.DeleteTransaction{Deps: core}, get: app.GetTransaction{Deps: core}, update: app.UpdateTransaction{Deps: core}},
 	}
 }
 
@@ -75,6 +76,9 @@ func (m *Module) History() HistoryReader { return m.history }
 
 // Writer returns the TransactionWriter contract for capture (SRS-TRX-016, 017).
 func (m *Module) Writer() TransactionWriter { return m.writer }
+
+// Income returns the IncomeReader contract for reporting (SRS-INC-006).
+func (m *Module) Income() IncomeReader { return m.income }
 
 // Spending returns the SpendingReader contract for budgeting and reporting.
 func (m *Module) Spending() SpendingReader { return m.spending }

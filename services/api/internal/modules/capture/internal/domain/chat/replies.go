@@ -236,3 +236,48 @@ func NotChanged(problems []Problem) string {
 	}
 	return b.String()
 }
+
+// IncomeRecorded is a recorded income as the reply shows it (BR-036, S-20).
+type IncomeRecorded struct {
+	Amount   money.IDR
+	Category string
+	Date     calendar.Date
+	// Bare is the bare number read as thousands (BR-014, D2-13); 0 = none.
+	Bare     money.IDR
+	LastUsed bool // BR-036 rule 1: the member's last used income category
+}
+
+func incomeText(head string, r IncomeRecorded) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s · %s · %s · %s", head, Rp(r.Amount), r.Category, Date(r.Date))
+	if r.Bare != 0 {
+		fmt.Fprintf(&b, "\nℹ️ %d dibaca %s", r.Bare.Int64(), Rp(r.Amount))
+	}
+	if r.LastUsed {
+		b.WriteString("\nℹ️ kategori terakhir dipakai — balas kategori … untuk mengubah")
+	}
+	return b.String()
+}
+
+// IncomeRecordedText is the "Pemasukan tercatat" reply (AC-039-1, AC-039-5).
+func IncomeRecordedText(r IncomeRecorded) string { return incomeText("✅ Pemasukan tercatat", r) }
+
+// IncomeCorrectedText is the reply after an income correction (BR-036 rule 3).
+func IncomeCorrectedText(r IncomeRecorded) string { return incomeText("✏️ Pemasukan diubah", r) }
+
+// IncomeSummary names an income in one line for the "Dibatalkan" reply.
+func IncomeSummary(r IncomeRecorded) string {
+	return fmt.Sprintf("pemasukan %s · %s", Rp(r.Amount), r.Category)
+}
+
+// IncomeQuestion asks whether income words are income (BR-036 rule 2, AC-039-2).
+func IncomeQuestion(text string) string { return "Ini pemasukan? " + text }
+
+// IncomeUnknownCategory answers a #tag matching no active income category.
+func IncomeUnknownCategory(tag string, names []string) string {
+	s := fmt.Sprintf("Kategori pemasukan \"%s\" tidak ada.", tag)
+	if len(names) > 0 {
+		s += " Pilihan: " + strings.Join(names, ", ") + ". Kirim ulang mis. +5jt #" + strings.ToLower(strings.Fields(names[0])[0]) + "."
+	}
+	return s
+}

@@ -165,7 +165,7 @@ A journey runs once the milestone that builds it lands (ADR-0020 §5). Status
 | E2E-13 | runs in full (`telegram.spec.ts`, M9.3); the a11y scan adds S-16 with a link code | — |
 | E2E-14 | runs in full (`telegram.spec.ts`, M9.4a) | — |
 | E2E-15 | runs in full (`telegram.spec.ts`, M10.2a); the a11y scan adds S-16 with the recap switch | — |
-| E2E-16 | runs in full (`income.spec.ts`, M12.1) | — |
+| E2E-16 | runs in full (`income.spec.ts`, M12.1); M12.2 adds E2E-16b: S-05 **Pemasukan & sisa** empty state (sisa "—", no rate) → **Catat pemasukan** → `7,5jt` Gaji → Rp7.500.000 / Rp1.950.000 / Rp5.550.000 / 74,0% → **Lihat** filters Transaksi to income (US-041) | — |
 
 Feature tests outside the E2E IDs follow the same rule. The AC-011-4 test (`budgeting.spec.ts`)
 needs an earlier and a later week in the current month; the fixed E2E date provides both
