@@ -18,18 +18,21 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | ---- | -- | -------- | ------ | ------- |
 | 1 | GOV-CONSTITUTION | [Constitution](00-governance/constitution.md) | Accepted | 1.0.1 |
 | — | GOV-DOC-STANDARDS | [Documentation standards](00-governance/documentation-standards.md) | Accepted | 1.2.0 |
-| — | GOV-OPEN-QUESTIONS | [Open questions](00-governance/open-questions.md) | Accepted | 1.9.0 |
+| — | GOV-OPEN-QUESTIONS | [Open questions](00-governance/open-questions.md) | Accepted | 1.12.0 |
 | 2 | ADR-INDEX | [Architecture decisions](03-architecture/adr/README.md) | Accepted | 1.5.0 |
-| 3 | PRODUCT-VISION | [Vision and roadmap](01-product/vision-and-roadmap.md) | Accepted | 1.2.0 |
+| 3 | PRODUCT-VISION | [Vision and roadmap](01-product/vision-and-roadmap.md) | Accepted | 1.3.0 |
 | 3 | PRD-MVP1 | [PRD — MVP 1](01-product/prd-mvp1.md) | Accepted | 1.4.0 |
 | 3 | PRD-MVP2 | [PRD — MVP 2](01-product/prd-mvp2.md) | Accepted | 1.2.0 |
-| 3 | GLOSSARY | [Glossary](01-product/glossary.md) | Accepted | 1.5.0 |
+| 3 | PRD-MVP3 | [PRD — MVP 3](01-product/prd-mvp3.md) | Accepted | 1.0.0 |
+| 3 | GLOSSARY | [Glossary](01-product/glossary.md) | Accepted | 1.6.0 |
 | 4 | SRS-MVP1 | [SRS — MVP 1](02-requirements/srs-mvp1.md) | Accepted | 1.6.0 |
 | 4 | SRS-MVP2 | [SRS — MVP 2](02-requirements/srs-mvp2.md) | Accepted | 1.3.1 |
+| 4 | SRS-MVP3 | [SRS — MVP 3](02-requirements/srs-mvp3.md) | Accepted | 1.0.0 |
 | 4 | US-MVP1 | [User stories — MVP 1](02-requirements/user-stories-mvp1.md) | Accepted | 1.4.0 |
 | 4 | US-MVP2 | [User stories — MVP 2](02-requirements/user-stories-mvp2.md) | Accepted | 1.1.0 |
+| 4 | US-MVP3 | [User stories — MVP 3](02-requirements/user-stories-mvp3.md) | Accepted | 1.0.0 |
 | 5 | DOMAIN-MODEL | [Domain model](04-domain/domain-model.md) | Living | 1.3.0 |
-| 5 | BUDGET-ENGINE | [Budget engine](04-domain/budget-engine.md) | Accepted | 1.0.2 |
+| 5 | BUDGET-ENGINE | [Budget engine](04-domain/budget-engine.md) | Accepted | 1.1.0 |
 | 6 | API-CONTRACT | [OpenAPI contract](../contracts/openapi/openapi.yaml) | Living | 1.12.0 |
 | 6 | DB-SCHEMA | [Database schema](05-data/database-schema.md) | Living | 1.14.0 |
 | 7 | ARCH-OVERVIEW | [System overview](03-architecture/system-overview.md) | Accepted | 1.3.0 |
@@ -40,6 +43,7 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 7 | API-GUIDELINES | [API guidelines](06-api/api-guidelines.md) | Accepted | 1.4.0 |
 | 7 | UX-SPEC | [UX specification](07-design/ux-specification.md) | Accepted | 1.1.1 |
 | 7 | UX-SPEC-MVP2 | [UX specification — MVP 2 additions](07-design/ux-specification-mvp2.md) | Accepted | 1.2.1 |
+| 7 | UX-SPEC-MVP3 | [UX specification — MVP 3 additions](07-design/ux-specification-mvp3.md) | Accepted | 1.0.0 |
 | 7 | DESIGN-SYSTEM | [Design system](07-design/design-system.md) | Accepted | 1.4.0 |
 | 7 | DESIGN | [Design tokens + prototype](../design/README.md) | Accepted | 2.2.0 |
 | 7 | TEST-STRATEGY | [Testing strategy](08-quality/testing-strategy.md) | Accepted | 1.12.0 |
@@ -48,7 +52,8 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 7 | MANUAL-TESTS | [Manual test scenarios](08-quality/manual-test-scenarios.md) | Living | 1.8.0 |
 | 7 | ENG-STANDARDS | [Engineering standards](09-engineering/engineering-standards.md) | Accepted | 1.1.0 |
 | 7 | DELIVERY-PLAN | [Delivery plan](09-engineering/delivery-plan.md) | Accepted | 1.15.1 |
-| 7 | DELIVERY-PLAN-MVP2 | [Delivery plan — MVP 2](09-engineering/delivery-plan-mvp2.md) | Accepted | 1.10.0 |
+| 7 | DELIVERY-PLAN-MVP2 | [Delivery plan — MVP 2](09-engineering/delivery-plan-mvp2.md) | Accepted | 1.20.0 |
+| 7 | DELIVERY-PLAN-MVP3 | [Delivery plan — MVP 3](09-engineering/delivery-plan-mvp3.md) | Accepted | 1.0.0 |
 | 7 | DEPLOYMENT | [Deployment runbook](09-engineering/deployment.md) | Living | 1.3.0 |
 
 Agent operating manual: [`AGENTS.md`](../AGENTS.md). Skills: [`.agents/skills/`](../.agents/skills/README.md).

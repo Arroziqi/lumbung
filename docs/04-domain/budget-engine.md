@@ -2,9 +2,9 @@
 id: BUDGET-ENGINE
 title: Budget Engine Specification
 status: Accepted
-version: 1.0.2
+version: 1.1.0
 owner: Tech Lead
-last_updated: 2026-12-01
+last_updated: 2026-12-06
 related: [SRS-MVP1, ADR-0007, DOMAIN-MODEL]
 ---
 
@@ -31,7 +31,7 @@ flowchart LR
 
 | Concept | Definition |
 | ------- | ---------- |
-| Period | Calendar month `[first, last]`. |
+| Period | Calendar month `[first, last]`. From MVP 3 the household's budget period (BR-032, §9); with start day 1 it is the calendar month. |
 | Week | Monday..Sunday; ID = its Monday (`week_start`). |
 | Segment | `[max(week_start, period.first), min(week_start+6, period.last)]`. `days = end − start + 1` (1..7). |
 | Status | `closed`: `end < today`; `current`: `start ≤ today ≤ end`; `planned`: `start > today`. |
@@ -197,3 +197,41 @@ S6 Nov 30 [1 d]). **Dec 2026** starts Tuesday (segments: 1–6 [6], 7–13, 14�
   testable without a database.
 - Persisted rows: `weekly_allocations` (current state) and
   `weekly_allocation_revisions` (history). See database schema.
+
+## 9. Budget periods (MVP 3 — ADR-0031)
+
+From MVP 3 a period is the household's **budget period** (SRS MVP 3 BR-032, BR-033)
+instead of the calendar month. Everything in §1–§8 holds with "month" read as "budget
+period"; with start day 1 nothing changes (TV-001..TV-012 stay as they are).
+
+```
+period_of(date, s):                       # s = start day 1..28, no pending change applies
+  start ← date with day s if date.day ≥ s, else (month − 1) with day s
+  end   ← (start + 1 month) − 1 day
+  return [start, end]
+
+segments(period) is §2 with period.first = start and period.last = end.
+```
+
+Start-day change (BR-033): a change from `s1` to `s2` made in period P creates, unless
+P.end + 1 already has day `s2`, a **transition period** `[P.end + 1, next s2 date − 1]`
+(1..31 days), then `s2` periods. The transition period is stored (it is not derivable
+from one start day); regular periods are derived. Budgets, allocations and revisions are
+keyed by the period's start date. Past periods are never recomputed.
+
+A week that spans two periods has one segment in each (as at month ends); its target is
+the sum of the segment targets (§5).
+
+### 9.1 Golden test vectors (budget periods)
+
+Calendar facts: 2026-11-25 is a Wednesday, 2026-12-25 a Friday, 2027-01-01 a Friday.
+
+| ID | Setup | Action | Expected |
+| -- | ----- | ------ | -------- |
+| TV-013 | Start day 25 | segments(25 Nov – 24 Des 2026) | Nov 25–29 [5], Nov 30–Dec 6 [7], Dec 7–13 [7], Dec 14–20 [7], Dec 21–24 [4]; Σ 30 |
+| TV-014 | TV-013; today 2026-11-20 | Create 25 Nov – 24 Des = (a) 3.000.000, (b) 2.000.000 | (a) 500.000, 700.000, 700.000, 700.000, 400.000. (b) 333.333, 466.667, 466.667, 466.667, 266.666 (largest remainder, ties by start) |
+| TV-015 | TV-014(a); 25 Des 2026 – 24 Jan 2027 = 3.100.000 (segments [3,7,7,7,7], Σ 31) | Read the week of 2026-12-21 | Segments Dec 21–24 = 400.000 and Dec 25–27 = 300.000; week target 700.000 |
+| TV-016 | Start day 1; today 2026-12-09 (period 1–31 Des) | Change to 25 | 1–31 Des unchanged; transition 1–24 Jan 2027 (segments [3,7,7,7]); suggested budget 2.400.000 (3.000.000 × 24 ÷ 30); with 2.400.000: 300.000, 700.000, 700.000, 700.000; next period 25 Jan – 24 Feb 2027 |
+| TV-017 | TV-016 | On 2026-12-20 change back to 1 | The pending change is replaced; no transition period; next period 1–31 Jan 2027 |
+| TV-018 | Start day 25; today 2026-12-09 (period 25 Nov – 24 Des) | Change to 1 | Transition 25–31 Des 2026 (segments [3,4]); suggested 700.000 (3.000.000 × 7 ÷ 30); with 700.000: 300.000, 400.000; next period 1–31 Jan 2027 |
+

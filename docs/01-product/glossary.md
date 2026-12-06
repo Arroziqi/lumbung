@@ -2,9 +2,9 @@
 id: GLOSSARY
 title: Glossary (Ubiquitous Language)
 status: Accepted
-version: 1.5.0
+version: 1.6.0
 owner: Product Owner
-last_updated: 2026-12-03
+last_updated: 2026-12-06
 ---
 
 # Glossary
@@ -38,6 +38,19 @@ UI labels (Bahasa Indonesia) are shown for reference; the English term is used i
 | `channel link` | Hubungkan Telegram | Link between one chat account and one user, made with a one-time code (MVP 2). | capture |
 | `weekly recap` | Rekap mingguan | Monday chat message with last week's actual, target and top categories (MVP 2). | capture |
 | `price change` | Harga naik / Harga turun | Difference between an item's unit price and its previous purchase (same name and unit), shown as a badge such as `↑2k` (MVP 2, BR-031). | ledger / reporting |
+| `income` | Pemasukan | Money coming into the household: a transaction with `type = income` and no items; never counted as spending (MVP 3, SRS-INC-*). | ledger |
+| `income category` | Kategori pemasukan | A category with `kind = income` (Gaji, Usaha, Lainnya by default); separate from expense categories (MVP 3). | ledger |
+| `budget period` | Periode anggaran | The household's budget month, starting on its start day 1–28; the calendar month when the start day is 1 (MVP 3, BR-032). | budgeting |
+| `transition period` | Periode transisi | The one period between the old and the new start day after a change (MVP 3, BR-033). | budgeting |
+| `forecast` | Perkiraan akhir periode | Expected spending at the end of the current period (MVP 3, BR-034). | reporting |
+| `insight` | Temuan | A rule-based finding with its numbers and one suggestion (MVP 3, BR-035). | reporting |
+| `recipe` | Resep | A dish with servings and ingredients (name, quantity, unit) (MVP 3). | planning |
+| `meal plan` | Rencana masak / Menu | Dishes planned per date and meal (MVP 3). | planning |
+| `meal` | Waktu makan | Sarapan, makan siang or makan malam (MVP 3, D3-09). | planning |
+| `shopping list` | Daftar belanja | Lines to buy for a date range, from the meal plan or added by hand, ticked by recorded purchases (MVP 3, BR-037). | planning |
+| `shopping plan` | Rencana belanja bulanan | Per period, items with a planned amount and how many times they are bought (MVP 3). | planning |
+| `store section` | Seksi toko | A household-defined place to buy (Pasar, Minimarket, Buah, Lainnya) grouping shopping lines (MVP 3). | planning |
+| `reminder` | Pengingat | A chat message sent on a schedule or when a target is crossed, switched per member (MVP 3, BR-038). | capture |
 | `pace` | Laju pengeluaran | Cumulative actual of the month compared with the budget spread evenly by day. | reporting |
 | `price basis` | — | Whether the user entered `unit` price or the line `total`. | ledger |
 | `subtotal` | Subtotal | Authoritative amount of one item (integer IDR). | ledger |

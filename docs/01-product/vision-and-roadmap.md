@@ -2,9 +2,9 @@
 id: PRODUCT-VISION
 title: Product Vision and Roadmap
 status: Accepted
-version: 1.2.0
+version: 1.3.0
 owner: Product Owner
-last_updated: 2026-12-03
+last_updated: 2026-12-06
 related: [PRD-MVP1, GOV-CONSTITUTION]
 ---
 
@@ -56,8 +56,8 @@ later MVPs is indicative and will get its own PRD when it becomes the current MV
 ```mermaid
 flowchart LR
   M1["MVP 1<br/>Household Expense Tracker<br/>(web)"] --> M2["MVP 2<br/>Conversational Assistant<br/>(WhatsApp / Telegram)"]
-  M2 --> M3["MVP 3<br/>Financial Intelligence<br/>(income, insights, forecasts)"]
-  M3 --> M4["MVP 4<br/>Household Workspace<br/>(meal plan, groceries, reminders)"]
+  M2 --> M3["MVP 3<br/>Financial Intelligence + Household Planning<br/>(income, insights, forecasts, meals, shopping, chat reminders)"]
+  M3 --> M4["MVP 4<br/>Household Workspace<br/>(what MVP 3 leaves out)"]
   M4 --> M5["MVP 5+<br/>Personal Life Assistant"]
 ```
 
@@ -88,14 +88,22 @@ Goal: record by chatting, e.g. `ayam setengah kilo 24k`, `teh 10k`.
 - Likely architectural additions: idempotency keys, transactional outbox, a
   `conversation` module, possibly the first extracted service (channel gateway).
 
-### MVP 3 — Financial Intelligence
+### MVP 3 — Financial Intelligence and Household Planning (planning, 2026-12-06)
 
-- Income tracking (`ledger` transaction `type = income`).
-- Advanced dashboard: trends, patterns, forecasts.
-- Rule-based then AI-assisted insights and saving recommendations.
+- Income tracking (`ledger` transaction `type = income`), shown against spending.
+- Trends, a month-end forecast, rule-based insights and saving tips (no AI, D3-02).
 - Custom budget period start (e.g. payday on the 25th) — deferred here by OQ-02.
+- Meal plan per day, recipes, shopping list and the monthly shopping plan — moved here
+  from MVP 4 by the Product Owner on 2026-12-06.
+- Reminders by Telegram chat instead of a mobile app (D3-05).
+
+Detailed scope: [PRD MVP 3](prd-mvp3.md) (draft).
 
 ### MVP 4 — Household Workspace
+
+Meal planning, shopping and chat reminders moved to MVP 3 (2026-12-06). What remains
+here is decided after MVP 3: for example pantry stock, meal budgets per category, and a
+mobile app if chat reminders are not enough. The original list is kept for reference:
 
 - Weekly meal planner (Monday: menu A, Tuesday: menu B…).
 - Recipes with ingredients; generated shopping list of unbought ingredients with
@@ -140,4 +148,5 @@ external integrations. Prioritized by real usage.
 | 1.0.0 | 2026-11-24 | Consolidated from brainstorming sessions. |
 | 1.0.1 | 2026-11-25 | OQ-02 reference updated; brand name to be recorded here at Phase 1 start (OQ-05). |
 | 1.1.0 | 2026-11-25 | Product name Lumbung recorded. |
+| 1.3.0 | 2026-12-06 | MVP 3 now includes household planning (meals, shopping, chat reminders) from MVP 4; link to PRD MVP 3 draft. |
 | 1.2.0 | 2026-12-03 | MVP 4: monthly shopping plan with per-item allocations and purchase counts (from the Product Owner's notes). |

@@ -2,9 +2,9 @@
 id: GOV-OPEN-QUESTIONS
 title: Open Questions
 status: Accepted
-version: 1.9.0
+version: 1.12.0
 owner: Product Owner
-last_updated: 2026-12-03
+last_updated: 2026-12-06
 ---
 
 # Open Questions
@@ -38,6 +38,14 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-19 | Save chat entries without confirmation | Resolved 2026-12-02 | (a) save at once when nothing is uncertain, with Batalkan; ask otherwise |
 | OQ-20 | Bare numbers below 1 000 in entry text (`teh 10`) | Resolved 2026-12-03 | (b) read as thousands with a note; decided from the corpus (11 of 26 cases drop the `k`) |
 | OQ-21 | Where the real-message corpus is kept | Resolved 2026-12-02 | (b) a cleaned copy in the private repository: store, place and personal names replaced; item names, quantities and prices kept |
+| OQ-22 | Payday budget period: start day and switching | Resolved 2026-12-06 | (a)+(c) start day 1–28; a change applies from the next period, with one transition period |
+| OQ-23 | Meal plan granularity | Resolved 2026-12-06 | (b) per meal: sarapan, makan siang, makan malam, each optional |
+| OQ-24 | Income by chat | Resolved 2026-12-06 | (c) `+` prefix records income; income words ask first |
+| OQ-25 | Shopping list and stock | Resolved 2026-12-06 | (a)+(d) no pantry stock; household-defined store sections with defaults |
+| OQ-26 | Forecast method | Resolved 2026-12-06 | (c) spending so far + 3-period daily average for the days left, one-offs once |
+| OQ-27 | Roles and notification defaults | Resolved 2026-12-06 | the proposal: members record and plan; owner manages period, income categories, recipes, sections; reminders off except the recap |
+| OQ-28 | MVP 3 phases | Resolved 2026-12-06 | (a) 3a income + period → 3b trends, forecast, insights → 3c meals and shopping → 3d reminders |
+| OQ-29 | Navigation with Dapur (six destinations) | Resolved 2026-12-06 | (a) bar: Ringkasan, Transaksi, Dapur, Anggaran, Laporan; Pengaturan in the avatar menu |
 
 ---
 
@@ -330,3 +338,92 @@ resolved before the named phase. Resolved questions stay here as a record.
   store and personal names add risk without adding coverage. CI can then guard
   accuracy on every change.
 - **Resolution (2026-12-02, Product Owner): (b).** Delivery plan MVP 2 M7.0, M7.1.
+### OQ-22 — Payday budget period: start day and switching
+- Raised: 2026-12-06 (PRD MVP 3 FR-25) · Blocking: MVP 3 phase 3a · Affects: budget
+  engine, budgeting, reporting, BR-004..BR-011
+- Context: income arrives on payday (e.g. the 25th), so the household wants its budget
+  month to run 25th → 24th. Weeks stay Monday–Sunday.
+- Options for the start day: (a) any day 1–28; (b) 1–31 with short months clamped to
+  their last day.
+- Options for switching: (c) a new start day applies from the next period; the current
+  period runs to its end, a one-off short or long transition period bridges the gap;
+  (d) only when no budget exists yet.
+- Recommendation: (a) + (c). 1–28 avoids February edge cases; past periods stay as they
+  were (immutable history), and the transition period is shown once with its own budget.
+- **Resolution (2026-12-06, Product Owner): (a) + (c).** PRD MVP 3 D3-08.
+
+### OQ-23 — Meal plan granularity
+- Raised: 2026-12-06 (PRD MVP 3 FR-31) · Blocking: phase 3c · Affects: planning module, UX
+- Options: (a) one menu per day (several dishes); (b) per meal: sarapan, makan siang,
+  makan malam, each optional; (c) per meal with household-defined meals.
+- Recommendation: (b). It matches how menus are written, and an empty meal costs nothing
+  to skip.
+- **Resolution (2026-12-06, Product Owner): (b).** PRD MVP 3 D3-09.
+
+### OQ-24 — Income by chat
+- Raised: 2026-12-06 (PRD MVP 3 FR-24) · Blocking: phase 3a · Affects: parser BR-014..,
+  chat classification SRS-CHT-002
+- Context: `gaji 5jt` looks like an expense line today.
+- Options: (a) a `+` prefix marks income (`+5jt gaji`); (b) income words (`gaji`,
+  `pemasukan`, `transfer masuk`) mark income; (c) both, with (b) asking for confirmation
+  before saving.
+- Recommendation: (c). `+` is fast and unambiguous; words are natural but can collide
+  with item names, so they ask first.
+- **Resolution (2026-12-06, Product Owner): (c).** PRD MVP 3 D3-10.
+
+### OQ-25 — Shopping list and stock
+- Raised: 2026-12-06 (PRD MVP 3 FR-32) · Blocking: phase 3c · Affects: planning module
+- Context: the vision says "unbought ingredients"; knowing what is at home needs pantry
+  stock.
+- Options: (a) no stock: the list is the planned ingredients for the range; the user
+  ticks what is not needed; purchases recorded in the ledger tick items off; (b) a
+  simple pantry list kept by hand.
+- Store sections: (c) fixed sections (Pasar, Minimarket, Buah, Lainnya); (d) sections the
+  household defines.
+- Recommendation: (a) + (d) with (c) as defaults. Stock tracking is a lot of upkeep for
+  little gain at home; sections differ per household.
+- **Resolution (2026-12-06, Product Owner): (a) + (d), with (c) as default sections.** PRD MVP 3 D3-11.
+
+### OQ-26 — Forecast method
+- Raised: 2026-12-06 (PRD MVP 3 FR-28) · Blocking: phase 3b · Affects: reporting,
+  golden vectors
+- Options: (a) linear: spending so far ÷ days elapsed × days in period; (b) spending so
+  far + the remaining weekly targets; (c) spending so far + the average daily spending of
+  the last 3 periods for the days left, with large one-off purchases (above a threshold)
+  counted once.
+- Recommendation: (c). (a) swings with early big purchases; (b) assumes the plan holds;
+  (c) uses the household's real rhythm and stays explainable.
+- **Resolution (2026-12-06, Product Owner): (c).** PRD MVP 3 D3-12.
+
+### OQ-27 — Roles and notification defaults
+- Raised: 2026-12-06 (PRD MVP 3 §2, FR-33) · Blocking: phase 3a · Affects: §4 matrix
+- Proposal: any member records income and plans meals and shopping; the owner manages
+  income categories, the budget period, recipes shared by the household and store
+  sections. Notifications: weekly recap on (as today), all others off until the member
+  switches them on in Profil or by chat.
+- Alternatives: income visible to the owner only; recipes editable by every member.
+- Recommendation: the proposal. Everything stays household-shared as in MVP 1, and no one
+  gets messages they did not ask for.
+- **Resolution (2026-12-06, Product Owner): the proposal.** PRD MVP 3 D3-13.
+
+### OQ-28 — MVP 3 phases
+- Raised: 2026-12-06 (PRD MVP 3 §3.2) · Blocking: delivery plan MVP 3 · Affects: order
+  of work
+- Options: (a) 3a income + payday period → 3b trends, forecast, insights → 3c meals and
+  shopping → 3d notifications; (b) meals and shopping first (3c), then the rest.
+- Recommendation: (a). Income and the period change the data every later report reads;
+  doing them first avoids reworking 3b. (b) suits the household if planning meals is the
+  most wanted feature.
+- **Resolution (2026-12-06, Product Owner): (a).** PRD MVP 3 D3-14.
+
+### OQ-29 — Navigation with Dapur (six destinations)
+- Raised: 2026-12-06 (UX spec MVP 3 §2) · Blocking: M12.0 (prototype) · Affects: UX spec
+  navigation, web shell
+- Context: the bottom bar holds five destinations (MVP 1.1); MVP 3 adds **Dapur** (menu,
+  recipes, shopping).
+- Options: (a) bar = Ringkasan, Transaksi, Dapur, Anggaran, Laporan; Pengaturan moves to
+  the avatar menu in the header; (b) six items in the bar (smaller labels); (c) Dapur
+  inside Laporan or Anggaran as a tab.
+- Recommendation: (a). Pengaturan is used rarely; Dapur will be used daily. Six items
+  crowd 390 px screens; hiding Dapur in another page buries a daily feature.
+- **Resolution (2026-12-06, Product Owner): (a).** UX spec MVP 3 §2.
