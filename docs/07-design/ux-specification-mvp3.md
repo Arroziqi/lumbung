@@ -2,7 +2,7 @@
 id: UX-SPEC-MVP3
 title: UX Specification — MVP 3 additions
 status: Draft
-version: 0.1.0
+version: 0.2.0
 owner: Product Designer
 last_updated: 2026-12-06
 related: [UX-SPEC, UX-SPEC-MVP2, PRD-MVP3, SRS-MVP3, US-MVP3, DESIGN-SYSTEM]
@@ -40,8 +40,8 @@ applies. Prototype screens are added in `design/prototype` before implementation
 | S-16 Profil | Card **Pengingat** (S-26) next to Telegram; shown only when linked. |
 | New destination **Dapur** | Tabs **Menu** (S-23), **Resep** (S-24), **Belanja** (S-25). |
 
-Navigation (proposed, OQ-29): six destinations do not fit the five-item bottom bar. The
-bar becomes Ringkasan, Transaksi, Dapur, Anggaran, Laporan; **Pengaturan** moves to the
+Navigation (OQ-29, Product Owner 2026-12-06): six destinations do not fit the five-item
+bottom bar. The bar becomes Ringkasan, Transaksi, Dapur, Anggaran, Laporan; **Pengaturan** moves to the
 avatar menu in the header (as MVP 1.0 once planned). From 1024 px the header shows all
 six.
 
@@ -110,4 +110,5 @@ the line name; TimesMarks has a text alternative; charts have a table equivalent
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 0.2.0 | 2026-12-06 | Navigation decided (OQ-29 (a)). |
 | 0.1.0 | 2026-12-06 | First draft from PRD MVP 3 0.2.0. Navigation proposal in OQ-29. |

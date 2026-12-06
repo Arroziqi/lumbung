@@ -18,7 +18,7 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | ---- | -- | -------- | ------ | ------- |
 | 1 | GOV-CONSTITUTION | [Constitution](00-governance/constitution.md) | Accepted | 1.0.1 |
 | — | GOV-DOC-STANDARDS | [Documentation standards](00-governance/documentation-standards.md) | Accepted | 1.2.0 |
-| — | GOV-OPEN-QUESTIONS | [Open questions](00-governance/open-questions.md) | Accepted | 1.11.0 |
+| — | GOV-OPEN-QUESTIONS | [Open questions](00-governance/open-questions.md) | Accepted | 1.12.0 |
 | 2 | ADR-INDEX | [Architecture decisions](03-architecture/adr/README.md) | Accepted | 1.5.0 |
 | 3 | PRODUCT-VISION | [Vision and roadmap](01-product/vision-and-roadmap.md) | Accepted | 1.3.0 |
 | 3 | PRD-MVP1 | [PRD — MVP 1](01-product/prd-mvp1.md) | Accepted | 1.4.0 |
@@ -43,7 +43,7 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 7 | API-GUIDELINES | [API guidelines](06-api/api-guidelines.md) | Accepted | 1.4.0 |
 | 7 | UX-SPEC | [UX specification](07-design/ux-specification.md) | Accepted | 1.1.1 |
 | 7 | UX-SPEC-MVP2 | [UX specification — MVP 2 additions](07-design/ux-specification-mvp2.md) | Accepted | 1.2.1 |
-| 7 | UX-SPEC-MVP3 | [UX specification — MVP 3 additions](07-design/ux-specification-mvp3.md) | Draft | 0.1.0 |
+| 7 | UX-SPEC-MVP3 | [UX specification — MVP 3 additions](07-design/ux-specification-mvp3.md) | Draft | 0.2.0 |
 | 7 | DESIGN-SYSTEM | [Design system](07-design/design-system.md) | Accepted | 1.4.0 |
 | 7 | DESIGN | [Design tokens + prototype](../design/README.md) | Accepted | 2.2.0 |
 | 7 | TEST-STRATEGY | [Testing strategy](08-quality/testing-strategy.md) | Accepted | 1.12.0 |

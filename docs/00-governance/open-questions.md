@@ -2,7 +2,7 @@
 id: GOV-OPEN-QUESTIONS
 title: Open Questions
 status: Accepted
-version: 1.11.0
+version: 1.12.0
 owner: Product Owner
 last_updated: 2026-12-06
 ---
@@ -45,7 +45,7 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-26 | Forecast method | Resolved 2026-12-06 | (c) spending so far + 3-period daily average for the days left, one-offs once |
 | OQ-27 | Roles and notification defaults | Resolved 2026-12-06 | the proposal: members record and plan; owner manages period, income categories, recipes, sections; reminders off except the recap |
 | OQ-28 | MVP 3 phases | Resolved 2026-12-06 | (a) 3a income + period → 3b trends, forecast, insights → 3c meals and shopping → 3d reminders |
-| OQ-29 | Navigation with Dapur (six destinations) | Open | — |
+| OQ-29 | Navigation with Dapur (six destinations) | Resolved 2026-12-06 | (a) bar: Ringkasan, Transaksi, Dapur, Anggaran, Laporan; Pengaturan in the avatar menu |
 
 ---
 
@@ -426,4 +426,4 @@ resolved before the named phase. Resolved questions stay here as a record.
   inside Laporan or Anggaran as a tab.
 - Recommendation: (a). Pengaturan is used rarely; Dapur will be used daily. Six items
   crowd 390 px screens; hiding Dapur in another page buries a daily feature.
-
+- **Resolution (2026-12-06, Product Owner): (a).** UX spec MVP 3 §2.

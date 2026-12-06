@@ -25,10 +25,10 @@ runs on the Product Owner's machine (PRD MVP 3 D3-06).
 | [User stories MVP 3](../02-requirements/user-stories-mvp3.md) | Draft 0.1.0 |
 | [Budget engine §9](../04-domain/budget-engine.md) (TV-013..TV-018) | 1.1.0, section Proposed |
 | ADR-0031..ADR-0034 | Proposed |
-| [UX spec MVP 3](../07-design/ux-specification-mvp3.md) | Draft 0.1.0 (OQ-29 open) |
+| [UX spec MVP 3](../07-design/ux-specification-mvp3.md) | Draft 0.2.0 (navigation decided, OQ-29) |
 | This plan | Draft 0.1.0 |
 
-**Exit:** all of the above `Accepted` by the Product Owner and OQ-29 resolved.
+**Exit:** all of the above `Accepted` by the Product Owner (OQ-22..OQ-29 resolved 2026-12-06).
 
 ## Phase 1 (MVP 3) — Design
 
@@ -102,4 +102,4 @@ item history; reminders need both.
 
 | Date | Note |
 | ---- | ---- |
-| 2026-12-06 | Planning documents drafted from the Product Owner's scope (D3-01..D3-07) and OQ-22..OQ-28 resolutions (D3-08..D3-14). OQ-29 (navigation) open. |
+| 2026-12-06 | Planning documents drafted from the Product Owner's scope (D3-01..D3-07) and OQ-22..OQ-28 resolutions (D3-08..D3-14). OQ-29 resolved (a): Dapur in the bottom bar, Pengaturan in the avatar menu. |
