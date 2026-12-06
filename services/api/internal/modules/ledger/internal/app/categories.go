@@ -23,7 +23,7 @@ func (uc SeedDefaults) Execute(ctx context.Context, householdID ids.ID) error {
 			return err
 		}
 		now := uc.Clock.Now().UTC()
-		for _, d := range domain.DefaultCategories {
+		for _, d := range append(append([]domain.Category{}, domain.DefaultCategories...), domain.DefaultIncomeCategories...) {
 			c := d
 			c.ID, c.HouseholdID = ids.New(), householdID
 			if err := uc.Categories.Create(ctx, c, now); err != nil {
@@ -38,8 +38,14 @@ func (uc SeedDefaults) Execute(ctx context.Context, householdID ids.ID) error {
 type ListCategories struct{ *Deps }
 
 // Execute returns active categories, plus archived ones when asked.
-func (uc ListCategories) Execute(ctx context.Context, a actor.Actor, includeArchived bool) ([]domain.Category, error) {
-	return uc.Categories.List(ctx, a.HouseholdID, includeArchived)
+// kind is domain.KindExpense, domain.KindIncome or "" for both (SRS-INC-002).
+func (uc ListCategories) Execute(ctx context.Context, a actor.Actor, includeArchived bool, kind string) ([]domain.Category, error) {
+	switch kind {
+	case "", domain.KindExpense, domain.KindIncome:
+	default:
+		return nil, apperr.Validation(apperr.FieldError{Field: "kind", Code: "invalid_format"})
+	}
+	return uc.Categories.List(ctx, a.HouseholdID, includeArchived, kind)
 }
 
 // CategoryInput is the create/update payload; nil fields are not given.
@@ -48,6 +54,8 @@ type CategoryInput struct {
 	// IconSet / ColorSet tell "sent as null" apart from "not sent" on update.
 	IconSet, ColorSet bool
 	SortOrder         *int
+	// Kind is set on create only: domain.KindExpense (default) or domain.KindIncome.
+	Kind string
 }
 
 func validate(in CategoryInput, requireName bool) (name *string, icon, color *string, err error) {
@@ -82,12 +90,20 @@ func (uc CreateCategory) Execute(ctx context.Context, a actor.Actor, in Category
 	if err != nil {
 		return domain.Category{}, err
 	}
-	c := domain.Category{ID: ids.New(), HouseholdID: a.HouseholdID, Name: *name, Icon: icon, Color: color}
+	kind := in.Kind
+	switch kind {
+	case "":
+		kind = domain.KindExpense
+	case domain.KindExpense, domain.KindIncome:
+	default:
+		return domain.Category{}, apperr.Validation(apperr.FieldError{Field: "kind", Code: "invalid_format"})
+	}
+	c := domain.Category{ID: ids.New(), HouseholdID: a.HouseholdID, Name: *name, Icon: icon, Color: color, Kind: kind}
 	err = uc.UoW.Do(ctx, func(ctx context.Context) error {
 		if in.SortOrder != nil {
 			c.SortOrder = *in.SortOrder
 		} else {
-			all, err := uc.Categories.List(ctx, a.HouseholdID, true)
+			all, err := uc.Categories.List(ctx, a.HouseholdID, true, kind)
 			if err != nil {
 				return err
 			}

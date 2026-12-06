@@ -18,7 +18,7 @@ func (d *Deps) views(ctx context.Context, a actor.Actor, ts []domain.Transaction
 	if len(ts) == 0 {
 		return []TransactionView{}, nil
 	}
-	cats, err := d.Categories.List(ctx, a.HouseholdID, true)
+	cats, err := d.Categories.List(ctx, a.HouseholdID, true, "")
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +84,8 @@ type Page struct {
 	PageSize   int
 	TotalItems int
 	TotalPages int
-	Total      money.IDR
+	Total      money.IDR // spending of all matches (expenses only, SRS-INC-004)
+	Income     money.IDR // income of all matches (MVP 3)
 	Days       []GroupTotal
 	Months     []GroupTotal
 }
@@ -99,7 +100,7 @@ func (uc ListTransactions) Execute(ctx context.Context, a actor.Actor, in domain
 	if err != nil {
 		return Page{}, err
 	}
-	count, total, err := uc.Transactions.Totals(ctx, a.HouseholdID, f)
+	count, total, income, err := uc.Transactions.Totals(ctx, a.HouseholdID, f)
 	if err != nil {
 		return Page{}, err
 	}
@@ -120,7 +121,7 @@ func (uc ListTransactions) Execute(ctx context.Context, a actor.Actor, in domain
 			periods = append(periods, p)
 		}
 	}
-	page := Page{Page: f.Page, PageSize: f.PageSize, TotalItems: count, TotalPages: domain.TotalPages(count, f.PageSize), Total: total, Days: []GroupTotal{}, Months: []GroupTotal{}}
+	page := Page{Page: f.Page, PageSize: f.PageSize, TotalItems: count, TotalPages: domain.TotalPages(count, f.PageSize), Total: total, Income: income, Days: []GroupTotal{}, Months: []GroupTotal{}}
 	if len(list) > 0 {
 		if page.Days, err = uc.Transactions.DayTotals(ctx, a.HouseholdID, f, days); err != nil {
 			return Page{}, err
@@ -165,6 +166,8 @@ type UpdateCmd struct {
 	DescriptionSet, NotesSet bool
 	Items                    []domain.ItemInput
 	ItemsSet                 bool
+	// Amount replaces an income's amount (MVP 3); not allowed for an expense.
+	Amount *int64
 }
 
 // UpdateTransaction edits a transaction (US-011, SRS-TRX-005..008, 010): creator or
@@ -204,6 +207,9 @@ func (uc UpdateTransaction) Execute(ctx context.Context, a actor.Actor, id ids.I
 		items, total, itemErrs = domain.BuildItems(cmd.Items)
 		errs = append(errs, itemErrs...)
 	}
+	if cmd.Amount != nil && (*cmd.Amount < 1 || *cmd.Amount > domain.MaxIncome) {
+		errs = append(errs, apperr.FieldError{Field: "amount", Code: "out_of_range"})
+	}
 	if len(errs) > 0 {
 		return TransactionView{}, apperr.Validation(errs...)
 	}
@@ -223,9 +229,21 @@ func (uc UpdateTransaction) Execute(ctx context.Context, a actor.Actor, id ids.I
 		if t.Version != *cmd.Version {
 			return domain.VersionConflict()
 		}
+		switch { // income takes an amount, an expense its items (MVP 3)
+		case t.IsIncome() && cmd.ItemsSet:
+			return apperr.Validation(apperr.FieldError{Field: "items", Code: "not_allowed"})
+		case !t.IsIncome() && cmd.Amount != nil:
+			return apperr.Validation(apperr.FieldError{Field: "amount", Code: "not_allowed"})
+		}
 		before, after = t, t
+		if cmd.Amount != nil {
+			after.Total = money.IDR(*cmd.Amount)
+		}
 		if categoryID != nil && *categoryID != t.CategoryID { // keeping an archived category is fine (SRS-CAT-004)
 			c, err := uc.Categories.ForShare(ctx, a.HouseholdID, *categoryID)
+			if err == nil && c.IsIncome() != t.IsIncome() { // the category keeps the transaction's kind
+				err = ErrNotFound
+			}
 			if errors.Is(err, ErrNotFound) {
 				return apperr.Validation(apperr.FieldError{Field: "category_id", Code: "not_found"})
 			}
@@ -260,6 +278,9 @@ func (uc UpdateTransaction) Execute(ctx context.Context, a actor.Actor, id ids.I
 		if !ok {
 			return domain.VersionConflict()
 		}
+		if t.IsIncome() { // spending events only (SRS-INC-004)
+			return nil
+		}
 		return uc.Events.TransactionChanged(ctx, Changed{
 			HouseholdID: a.HouseholdID, TransactionID: t.ID, Actor: a.UserID,
 			OldDate: before.Date, NewDate: after.Date, OldTotal: before.Total, NewTotal: after.Total,
@@ -291,6 +312,9 @@ func (uc DeleteTransaction) Execute(ctx context.Context, a actor.Actor, id ids.I
 		}
 		if err := uc.Transactions.SoftDelete(ctx, a.HouseholdID, id, a.UserID, uc.Clock.Now().UTC()); err != nil {
 			return err
+		}
+		if t.IsIncome() { // spending events only: income never moves budgets (SRS-INC-004)
+			return nil
 		}
 		return uc.Events.TransactionDeleted(ctx, Recorded{
 			HouseholdID: a.HouseholdID, TransactionID: t.ID, CategoryID: t.CategoryID, Actor: a.UserID, Date: t.Date, Total: t.Total,

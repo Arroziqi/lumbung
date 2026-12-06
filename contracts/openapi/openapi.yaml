@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.18.0
+  version: 1.19.0
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1); flexible entry (MVP 2).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -584,6 +584,10 @@ paths:
         - name: include_archived
           in: query
           schema: { type: boolean, default: false }
+        - name: kind
+          in: query
+          description: Expense categories by default; `income` for income categories (SRS-INC-002), `all` for both.
+          schema: { type: string, enum: [expense, income, all], default: expense }
       responses:
         '200':
           description: Categories ordered by sort_order, name.
@@ -603,7 +607,7 @@ paths:
       tags: [ledger]
       operationId: createCategory
       summary: Create a category (owner)
-      description: Without `sort_order` the category goes after the existing ones. Active names are unique per household, ignoring case (409 `category_name_taken`).
+      description: Without `sort_order` the category goes after the existing ones. Active names are unique per household and kind, ignoring case (409 `category_name_taken`). `kind` defaults to `expense` (SRS-INC-002).
       requestBody:
         required: true
         content:
@@ -705,8 +709,12 @@ paths:
       tags: [ledger]
       operationId: listTransactions
       summary: Transaction history with date, category and text filters
-      description: Any member. `from`/`to` are inclusive transaction dates; `from` after `to` is 422. Deleted transactions are never listed (SRS-TRX-009).
+      description: |
+        Any member. `from`/`to` are inclusive transaction dates; `from` after `to` is 422.
+        Deleted transactions are never listed (SRS-TRX-009). `type` filters expenses or
+        income (MVP 3); without it both are listed.
       parameters:
+        - { name: type, in: query, schema: { type: string, enum: [expense, income] } }
         - { name: from, in: query, schema: { type: string, format: date } }
         - { name: to, in: query, schema: { type: string, format: date } }
         - { name: category_id, in: query, schema: { type: string, format: uuid } }
@@ -770,6 +778,36 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
+  /households/{householdId}/incomes:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+    post:
+      tags: [ledger]
+      operationId: recordIncome
+      summary: Record income (SRS-INC-001)
+      description: |
+        Any member. Income is a transaction with `type = income` and no items; it never
+        counts as spending (SRS-INC-004). `category_id` must be an active income category of
+        this household (422 field code `not_found` for another household's or an expense
+        category; 409 `category_archived`). It is read, edited and deleted with the
+        transaction operations (`amount` instead of `items` when updating).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordIncomeRequest' }
+            example: { category_id: 0193b5f0-0000-7000-8000-000000000101, transaction_date: '2026-12-01', amount: 5000000, description: Gaji Desember }
+      responses:
+        '201':
+          description: Recorded.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Transaction' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
   /households/{householdId}/transactions/{transactionId}:
     parameters:
       - $ref: '#/components/parameters/HouseholdId'
@@ -794,6 +832,8 @@ paths:
         The creator or an owner (SRS-TRX-010; others 403). A stale `version` is 409
         `version_conflict` (SRS-TRX-007). Moving to an archived category is 409
         `category_archived`; keeping an archived category is allowed (SRS-CAT-004).
+        An expense takes `items`, income takes `amount` (the other is 422 `not_allowed`);
+        the category must keep the transaction's kind (422 `category_id` `not_found`).
       requestBody:
         required: true
         content:
@@ -1509,6 +1549,7 @@ components:
       required: [name]
       properties:
         name: { type: string, minLength: 1, maxLength: 100 }
+        kind: { type: string, enum: [expense, income], default: expense }
         icon: { type: [string, 'null'], maxLength: 50 }
         color: { type: [string, 'null'], maxLength: 20 }
         sort_order: { type: integer, minimum: 0, maximum: 999 }
@@ -1522,10 +1563,11 @@ components:
         sort_order: { type: integer, minimum: 0, maximum: 999 }
     Category:
       type: object
-      required: [id, name, sort_order, is_default, archived_at]
+      required: [id, name, kind, sort_order, is_default, archived_at]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
+        kind: { type: string, enum: [expense, income], description: 'Expense or income category (SRS-INC-002).' }
         icon: { type: [string, 'null'] }
         color: { type: [string, 'null'] }
         sort_order: { type: integer }
@@ -1601,11 +1643,22 @@ components:
           minItems: 1
           maxItems: 100
           items: { $ref: '#/components/schemas/ItemInput' }
+    RecordIncomeRequest:
+      type: object
+      required: [category_id, transaction_date, amount]
+      additionalProperties: false
+      properties:
+        category_id: { type: string, format: uuid }
+        transaction_date: { type: string, format: date }
+        amount: { type: integer, minimum: 1, maximum: 100000000000 }
+        description: { type: [string, 'null'], maxLength: 255 }
+        notes: { type: [string, 'null'], maxLength: 2000 }
     UpdateTransactionRequest:
       type: object
       required: [version]
       properties:
         version: { type: integer, minimum: 1 }
+        amount: { type: integer, minimum: 1, maximum: 100000000000, description: Income only. }
         category_id: { type: string, format: uuid }
         transaction_date: { type: string, format: date }
         description: { type: [string, 'null'], maxLength: 255 }
@@ -1620,7 +1673,7 @@ components:
       required: [id, type, source, category, transaction_date, total_amount, items, version, created_by, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
-        type: { type: string, enum: [expense] }
+        type: { type: string, enum: [expense, income], description: 'Income has no items (MVP 3, SRS-INC-001).' }
         source: { type: string, enum: [web, telegram], description: 'Channel the transaction came from (SRS-TRX-015).' }
         category: { $ref: '#/components/schemas/CategoryRef' }
         transaction_date: { type: string, format: date }
@@ -1629,7 +1682,7 @@ components:
         total_amount:
           allOf: [{ $ref: '#/components/schemas/Money' }]
           maximum: 100000000000
-          description: Σ item subtotals; at most 100 × 1 000 000 000.
+          description: Σ item subtotals for an expense (at most 100 × 1 000 000 000); the amount for income.
         items:
           type: array
           items: { $ref: '#/components/schemas/Item' }
@@ -1660,10 +1713,12 @@ components:
       description: |
         Totals computed by the server over all matching transactions, not only this page
         (AC-013-1 day totals, AC-013-4 range total). `days` and `months` cover the dates and
-        months that appear on this page.
-      required: [total_amount, days, months]
+        months that appear on this page. Totals are spending: expenses only (SRS-INC-004);
+        `income_amount` is the matching income; counts include both.
+      required: [total_amount, income_amount, days, months]
       properties:
         total_amount: { $ref: '#/components/schemas/Money' }
+        income_amount: { $ref: '#/components/schemas/Money' }
         days:
           type: array
           items:

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { IssueNote, noteMessage, stashImportText, TextEntryPanel, warningMessage, type DraftIssue, type DraftNote, type DraftWarning, type EntryDraft } from '@/features/capture';
 import { ApiError } from '@/shared/api/problem';
 import { formatIDR } from '@/shared/lib/money';
@@ -14,8 +14,9 @@ import { Notice } from '@/shared/ui/notice';
 import { PriceChangeBadge, usePriceChangeText } from '@/shared/ui/price-change-badge';
 import { Toast } from '@/shared/ui/toast';
 import { useCategories } from '../api/categories';
-import { useDeleteTransaction, useRecordTransaction, type ItemSuggestion } from '../api/transactions';
+import { useDeleteTransaction, useRecordIncome, useRecordTransaction, type ItemSuggestion } from '../api/transactions';
 import { NamePills, PricePills } from './suggestion-pills';
+import { IncomeForm } from './record-income';
 import { formKey, itemSubtotal, newItem, todayIn, toRequest, totalPreview, validateEntry, type EntryErrors, type EntryForm, type EntryItem } from '../model/entry';
 import { applyFix, clearIssues, draftToForm } from '../model/draft';
 
@@ -63,6 +64,9 @@ interface EntrySheetProps {
   onClose: () => void;
   /** Offer the "Tulis atau tempel" mode (new entries only, UX spec MVP 2 §3.1). */
   allowText?: boolean;
+  /** MVP 3: the Pengeluaran · Pemasukan switch (new entries only) and the income form shown instead. */
+  typeSwitch?: ReactNode;
+  income?: ReactNode;
 }
 
 /**
@@ -71,7 +75,7 @@ interface EntrySheetProps {
  * quantity/unit and description/notes collapsed; "Tambah item lain" adds items to the same
  * receipt (AC-010-6). The total is a BR-002 preview; the server is authoritative.
  */
-export function EntrySheet({ householdId, initial, title, submitLabel, timeZone, categories, busy, onSubmit, onClose, allowText = false }: EntrySheetProps) {
+export function EntrySheet({ householdId, initial, title, submitLabel, timeZone, categories, busy, onSubmit, onClose, allowText = false, typeSwitch, income }: EntrySheetProps) {
   const t = useTranslations('ledger.entry');
   const te = useTranslations('errors');
   const tc = useTranslations('capture');
@@ -276,12 +280,22 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       className="m-auto w-[min(34rem,calc(100%-2rem))] rounded-md border border-border bg-surface p-0 text-text shadow-1 backdrop:bg-scrim max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none"
     >
-      {form ? (
+      {form && income ? (
+        <div className="flex max-h-[90dvh] flex-col">
+          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+            <h2 id="entry-title" className="text-heading">{title}</h2>
+            <Button type="button" size="sm" variant="ghost" onClick={onClose}>{t('close')}</Button>
+          </div>
+          {typeSwitch}
+          {income}
+        </div>
+      ) : form ? (
         <form onSubmit={submit} noValidate className="flex max-h-[90dvh] flex-col">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <h2 id="entry-title" className="text-heading">{title}</h2>
             <Button type="button" size="sm" variant="ghost" onClick={onClose}>{t('close')}</Button>
           </div>
+          {typeSwitch}
           {allowText ? (
             <div className="border-b border-border px-4 py-2">
               <div role="group" aria-label={tc('mode.label')} className="flex rounded-sm bg-surface-muted p-1">
@@ -385,8 +399,11 @@ export function RecordExpenseButton({ householdId, timeZone }: { householdId: st
   const t = useTranslations('ledger.entry');
   const categories = useCategories(householdId);
   const record = useRecordTransaction(householdId);
+  const recordIncome = useRecordIncome(householdId);
   const remove = useDeleteTransaction(householdId);
+  const ti = useTranslations('ledger.income');
   const [initial, setInitial] = useState<EntryForm | null>(null);
+  const [type, setType] = useState<'expense' | 'income'>('expense');
   const [toast, setToast] = useState<{ message: string; undoId?: string } | null>(null);
 
   const save = async (form: EntryForm) => {
@@ -399,6 +416,19 @@ export function RecordExpenseButton({ householdId, timeZone }: { householdId: st
     setInitial(null);
     setToast({ message: t('saved', { total: formatIDR(saved.total_amount) }), undoId: saved.id });
   };
+
+  const switcher = (
+    <div className="border-b border-border px-4 py-2">
+      <div role="group" aria-label={ti('typeLabel')} className="flex rounded-sm bg-surface-muted p-1">
+        {(['expense', 'income'] as const).map((k) => (
+          <button key={k} type="button" aria-pressed={type === k} onClick={() => setType(k)}
+            className="min-h-11 flex-1 rounded-xs text-body-sm text-text-muted aria-pressed:bg-surface aria-pressed:font-semibold aria-pressed:text-text aria-pressed:shadow-1 focus-visible:outline-2 focus-visible:outline-focus-ring">
+            {ti(k === 'expense' ? 'typeExpense' : 'typeIncome')}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 
   const undo = (id: string) => {
     remove.mutate(id, {
@@ -413,7 +443,7 @@ export function RecordExpenseButton({ householdId, timeZone }: { householdId: st
       <Button
         size="sm"
         className="max-lg:fixed max-lg:right-4 max-lg:bottom-[calc(var(--lb-nav-bottom-height)+env(safe-area-inset-bottom)+1rem)] max-lg:z-30 max-lg:size-[var(--lb-nav-fab-size)] max-lg:rounded-full max-lg:p-0 max-lg:shadow-2"
-        onClick={() => setInitial(freshForm(householdId, timeZone, categories.data ?? []))}
+        onClick={() => { setType('expense'); setInitial(freshForm(householdId, timeZone, categories.data ?? [])); }}
         disabled={categories.isPending}
       >
         <Icon name="plus" size="lg" className="lg:hidden" />
@@ -427,7 +457,7 @@ export function RecordExpenseButton({ householdId, timeZone }: { householdId: st
       <EntrySheet
         householdId={householdId}
         initial={initial}
-        title={t('title')}
+        title={type === 'income' ? ti('title') : t('title')}
         submitLabel={t('save')}
         timeZone={timeZone}
         categories={categories.data ?? []}
@@ -435,6 +465,15 @@ export function RecordExpenseButton({ householdId, timeZone }: { householdId: st
         onSubmit={save}
         onClose={() => setInitial(null)}
         allowText
+        typeSwitch={switcher}
+        income={type === 'income' ? (
+          <IncomeForm householdId={householdId} timeZone={timeZone} busy={recordIncome.isPending}
+            onSubmit={async (body) => {
+              const saved = await recordIncome.mutateAsync(body);
+              setInitial(null);
+              setToast({ message: ti('saved', { total: formatIDR(saved.total_amount) }), undoId: saved.id });
+            }} />
+        ) : undefined}
       />
     </>
   );

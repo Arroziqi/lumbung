@@ -23,7 +23,8 @@ var (
 // CategoryRepo stores categories; every call is scoped to one household (BR-001).
 type CategoryRepo interface {
 	Create(ctx context.Context, c domain.Category, now time.Time) error
-	List(ctx context.Context, householdID ids.ID, includeArchived bool) ([]domain.Category, error)
+	// List returns categories of a kind ("" = both kinds).
+	List(ctx context.Context, householdID ids.ID, includeArchived bool, kind string) ([]domain.Category, error)
 	ForUpdate(ctx context.Context, householdID, categoryID ids.ID) (domain.Category, error)
 	Update(ctx context.Context, c domain.Category, now time.Time) error
 	Archive(ctx context.Context, householdID, categoryID ids.ID, now time.Time) error
@@ -39,7 +40,8 @@ type TransactionRepo interface {
 	// List returns one page of the history, newest first, with items (SRS-TRX-011).
 	List(ctx context.Context, householdID ids.ID, f domain.Filter) ([]domain.Transaction, error)
 	// Totals counts and sums all transactions matching f.
-	Totals(ctx context.Context, householdID ids.ID, f domain.Filter) (count int, total money.IDR, err error)
+	// Totals counts matches and sums their spending (expenses) and income separately.
+	Totals(ctx context.Context, householdID ids.ID, f domain.Filter) (count int, total, income money.IDR, err error)
 	// DayTotals and MonthTotals group the matching transactions of the given days/periods.
 	DayTotals(ctx context.Context, householdID ids.ID, f domain.Filter, days []calendar.Date) ([]GroupTotal, error)
 	MonthTotals(ctx context.Context, householdID ids.ID, f domain.Filter, periods []string) ([]GroupTotal, error)

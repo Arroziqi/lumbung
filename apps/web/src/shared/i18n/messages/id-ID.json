@@ -312,7 +312,10 @@
         "required": "Wajib diisi.",
         "too_long": "Maksimal 100 karakter.",
         "invalid": "Periksa lagi isian ini."
-      }
+      },
+      "kindLabel": "Jenis kategori",
+      "kindExpense": "Pengeluaran",
+      "kindIncome": "Pemasukan"
     },
     "entry": {
       "open": "+ Catat",
@@ -371,7 +374,7 @@
     },
     "history": {
       "title": "Transaksi",
-      "lead": "Riwayat pengeluaran rumah tangga",
+      "lead": "Riwayat pengeluaran dan pemasukan rumah tangga",
       "loading": "Memuat transaksi…",
       "retry": "Coba lagi",
       "filtersLabel": "Filter transaksi",
@@ -403,7 +406,13 @@
       "clear": "Hapus filter",
       "deleted": "Transaksi dihapus.",
       "import": "Impor",
-      "imported": "{count} transaksi diimpor"
+      "imported": "{count} transaksi diimpor",
+      "type": "Jenis",
+      "typeAll": "Semua",
+      "typeExpense": "Pengeluaran",
+      "typeIncome": "Pemasukan",
+      "incomeMark": "Pemasukan",
+      "incomeTotal": "Total pemasukan"
     },
     "detail": {
       "title": "Detail transaksi",
@@ -429,7 +438,26 @@
       "saved": "Perubahan disimpan.",
       "confirmTitle": "Hapus transaksi ini?",
       "confirmText": "Transaksi hilang dari daftar dan laporan.",
-      "onlyAuthor": "Hanya {name} atau pemilik rumah tangga yang bisa mengubah transaksi ini."
+      "onlyAuthor": "Hanya {name} atau pemilik rumah tangga yang bisa mengubah transaksi ini.",
+      "incomeAmount": "Jumlah pemasukan",
+      "type": "Jenis",
+      "typeIncome": "Pemasukan"
+    },
+    "income": {
+      "typeLabel": "Jenis transaksi",
+      "typeExpense": "Pengeluaran",
+      "typeIncome": "Pemasukan",
+      "title": "Catat pemasukan",
+      "amount": "Jumlah",
+      "amountPlaceholder": "mis. 5jt",
+      "amountHelp": "Boleh pakai k / rb / jt.",
+      "category": "Kategori pemasukan",
+      "date": "Tanggal",
+      "note": "Catatan (opsional)",
+      "hint": "Pemasukan tidak dihitung sebagai pengeluaran atau target mingguan.",
+      "save": "Simpan pemasukan",
+      "saving": "Menyimpan…",
+      "saved": "Pemasukan tersimpan · +{total}"
     }
   },
   "budgeting": {

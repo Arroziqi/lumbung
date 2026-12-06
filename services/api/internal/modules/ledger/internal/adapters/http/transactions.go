@@ -81,7 +81,7 @@ func toTransaction(v app.TransactionView) transactionDTO {
 		})
 	}
 	return transactionDTO{
-		ID: v.ID.String(), Type: "expense", Source: sourceOf(v.Source), Category: toCategoryRef(v.Category), TransactionDate: v.Date.String(),
+		ID: v.ID.String(), Type: typeOf(v.Type), Source: sourceOf(v.Source), Category: toCategoryRef(v.Category), TransactionDate: v.Date.String(),
 		Description: v.Description, Notes: v.Notes, TotalAmount: v.Total.Int64(), Items: items, Version: v.Version,
 		CreatedBy: userRef{ID: v.Transaction.CreatedBy.String(), FullName: v.CreatedBy.FullName, AvatarURL: v.CreatedBy.AvatarURL},
 		UpdatedBy: userRef{ID: v.Transaction.UpdatedBy.String(), FullName: v.UpdatedBy.FullName, AvatarURL: v.UpdatedBy.AvatarURL},
@@ -129,6 +129,42 @@ func (h *Handlers) record(w http.ResponseWriter, r *http.Request) {
 	httpserver.WriteJSON(w, http.StatusCreated, toTransaction(v))
 }
 
+func typeOf(t string) string {
+	if t == "" {
+		return domain.TypeExpense
+	}
+	return t
+}
+
+// recordIncome is recordIncome (SRS-INC-001).
+func (h *Handlers) recordIncome(w http.ResponseWriter, r *http.Request) {
+	a, ok := actorOf(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		CategoryID      string  `json:"category_id"`
+		TransactionDate string  `json:"transaction_date"`
+		Amount          int64   `json:"amount"`
+		Description     *string `json:"description"`
+		Notes           *string `json:"notes"`
+	}
+	if err := httpserver.DecodeJSON(r, &in); err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	v, err := h.RecordIncome.Execute(r.Context(), a, app.IncomeCmd{
+		CategoryID: in.CategoryID, Amount: in.Amount,
+		Header: domain.HeaderInput{Date: in.TransactionDate, Description: in.Description, Notes: in.Notes},
+	})
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	w.Header().Set("Location", "/api/v1/households/"+a.HouseholdID.String()+"/transactions/"+v.ID.String())
+	httpserver.WriteJSON(w, http.StatusCreated, toTransaction(v))
+}
+
 func transactionID(w http.ResponseWriter, r *http.Request) (ids.ID, bool) {
 	id, err := ids.Parse(chi.URLParam(r, "transactionId"))
 	if err != nil {
@@ -153,6 +189,7 @@ func (h *Handlers) listTx(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	p, err := h.List.Execute(r.Context(), a, domain.FilterInput{
 		From: q.Get("from"), To: q.Get("to"), CategoryID: q.Get("category_id"), Q: q.Get("q"), Page: q.Get("page"), PageSize: q.Get("page_size"),
+		Type: q.Get("type"),
 	})
 	if err != nil {
 		httpserver.WriteError(w, r, err)
@@ -173,7 +210,7 @@ func (h *Handlers) listTx(w http.ResponseWriter, r *http.Request) {
 	httpserver.WriteJSON(w, http.StatusOK, map[string]any{
 		"data":    data,
 		"meta":    map[string]int{"page": p.Page, "page_size": p.PageSize, "total_items": p.TotalItems, "total_pages": p.TotalPages},
-		"summary": map[string]any{"total_amount": p.Total.Int64(), "days": days, "months": months},
+		"summary": map[string]any{"total_amount": p.Total.Int64(), "income_amount": p.Income.Int64(), "days": days, "months": months},
 	})
 }
 
@@ -218,6 +255,7 @@ func (h *Handlers) updateTx(w http.ResponseWriter, r *http.Request) {
 	}{
 		{"version", &cmd.Version, nil}, {"category_id", &cmd.CategoryID, nil}, {"transaction_date", &cmd.Date, nil},
 		{"description", &cmd.Description, &cmd.DescriptionSet}, {"notes", &cmd.Notes, &cmd.NotesSet}, {"items", &items, &cmd.ItemsSet},
+		{"amount", &cmd.Amount, nil},
 	}
 	for _, f := range fields {
 		v, present := raw[f.name]

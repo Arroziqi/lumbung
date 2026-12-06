@@ -65,6 +65,9 @@ func (uc RecordMany) Execute(ctx context.Context, a actor.Actor, cmds []RecordCm
 		for i, t := range txs {
 			if !checked[t.CategoryID] {
 				c, err := uc.Categories.ForShare(ctx, a.HouseholdID, t.CategoryID)
+				if err == nil && c.IsIncome() { // expenses need expense categories (SRS-INC-002)
+					err = ErrNotFound
+				}
 				if errors.Is(err, ErrNotFound) { // unknown, or another household's (BR-001)
 					return apperr.Validation(apperr.FieldError{Field: fmt.Sprintf("transactions[%d].category_id", i), Code: "not_found"})
 				}

@@ -9,15 +9,17 @@ export type Category = components['schemas']['Category'];
 
 export const categoryKeys = {
   all: (householdId: string) => ['ledger', 'categories', householdId] as const,
-  list: (householdId: string, includeArchived: boolean) => ['ledger', 'categories', householdId, includeArchived] as const,
+  list: (householdId: string, includeArchived: boolean, kind: CategoryKind | 'all' = 'expense') => ['ledger', 'categories', householdId, includeArchived, kind] as const,
 };
 
-/** Categories by sort order; archived ones only when asked (SRS-CAT-004). */
-export function useCategories(householdId: string, includeArchived = false) {
+export type CategoryKind = 'expense' | 'income';
+
+/** Categories by sort order; archived ones only when asked (SRS-CAT-004); expense ones unless `kind` is income or all (SRS-INC-002). */
+export function useCategories(householdId: string, includeArchived = false, kind: CategoryKind | 'all' = 'expense') {
   return useQuery({
-    queryKey: categoryKeys.list(householdId, includeArchived),
+    queryKey: categoryKeys.list(householdId, includeArchived, kind),
     queryFn: async () =>
-      unwrap(await api.GET('/households/{householdId}/categories', { params: { path: { householdId }, query: { include_archived: includeArchived } } })).data,
+      unwrap(await api.GET('/households/{householdId}/categories', { params: { path: { householdId }, query: { include_archived: includeArchived, kind } } })).data,
   });
 }
 
@@ -25,8 +27,8 @@ export function useCategories(householdId: string, includeArchived = false) {
 export function useCreateCategory(householdId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (name: string) =>
-      unwrap(await api.POST('/households/{householdId}/categories', { params: { path: { householdId } }, body: { name } })),
+    mutationFn: async ({ name, kind = 'expense' }: { name: string; kind?: CategoryKind }) =>
+      unwrap(await api.POST('/households/{householdId}/categories', { params: { path: { householdId } }, body: { name, kind } })),
     onSettled: () => qc.invalidateQueries({ queryKey: categoryKeys.all(householdId) }),
   });
 }

@@ -26,6 +26,7 @@ type Handlers struct {
 	UpdateCategory  app.UpdateCategory
 	ArchiveCategory app.ArchiveCategory
 	Record          app.RecordTransaction
+	RecordIncome    app.RecordIncome
 	List            app.ListTransactions
 	Get             app.GetTransaction
 	Update          app.UpdateTransaction
@@ -54,6 +55,7 @@ func (h *Handlers) Routes(r chi.Router) {
 		r.Patch("/{transactionId}", h.updateTx)
 		r.Delete("/{transactionId}", h.deleteTx)
 	})
+	r.With(h.RequireAuth, h.RequireMember).Post("/households/{householdId}/incomes", h.recordIncome)
 }
 
 type categoryDTO struct {
@@ -64,6 +66,7 @@ type categoryDTO struct {
 	SortOrder  int     `json:"sort_order"`
 	IsDefault  bool    `json:"is_default"`
 	ArchivedAt *string `json:"archived_at"`
+	Kind       string  `json:"kind"`
 }
 
 func toCategory(c domain.Category) categoryDTO {
@@ -72,7 +75,14 @@ func toCategory(c domain.Category) categoryDTO {
 		v := c.ArchivedAt.UTC().Format(time.RFC3339)
 		archived = &v
 	}
-	return categoryDTO{ID: c.ID.String(), Name: c.Name, Icon: c.Icon, Color: c.Color, SortOrder: c.SortOrder, IsDefault: c.IsDefault, ArchivedAt: archived}
+	return categoryDTO{ID: c.ID.String(), Name: c.Name, Icon: c.Icon, Color: c.Color, SortOrder: c.SortOrder, IsDefault: c.IsDefault, ArchivedAt: archived, Kind: kindOf(c.Kind)}
+}
+
+func kindOf(k string) string {
+	if k == "" {
+		return domain.KindExpense
+	}
+	return k
 }
 
 func actorOf(w http.ResponseWriter, r *http.Request) (actor.Actor, bool) {
@@ -106,7 +116,14 @@ func (h *Handlers) list(w http.ResponseWriter, r *http.Request) {
 		}
 		include = b
 	}
-	list, err := h.ListCategories.Execute(r.Context(), a, include)
+	kind := r.URL.Query().Get("kind") // default expense (contract); "all" lists both kinds
+	switch kind {
+	case "":
+		kind = domain.KindExpense
+	case "all":
+		kind = ""
+	}
+	list, err := h.ListCategories.Execute(r.Context(), a, include, kind)
 	if err != nil {
 		httpserver.WriteError(w, r, err)
 		return
@@ -148,6 +165,11 @@ func decodeInput(r *http.Request) (app.CategoryInput, error) {
 	if v, ok := raw["sort_order"]; ok {
 		if err := json.Unmarshal(v, &in.SortOrder); err != nil || in.SortOrder == nil {
 			return in, bad("sort_order")
+		}
+	}
+	if v, ok := raw["kind"]; ok { // create only (SRS-INC-002)
+		if err := json.Unmarshal(v, &in.Kind); err != nil {
+			return in, bad("kind")
 		}
 	}
 	return in, nil

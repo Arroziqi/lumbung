@@ -2,9 +2,9 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.19.0
+version: 1.20.0
 owner: Tech Lead
-last_updated: 2026-12-03
+last_updated: 2026-12-06
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
 ---
 
@@ -192,13 +192,16 @@ CREATE TABLE ledger.categories (
     color         VARCHAR(20),
     sort_order    SMALLINT     NOT NULL DEFAULT 0,
     is_default    BOOLEAN      NOT NULL DEFAULT false,
+    kind          VARCHAR(10)  NOT NULL DEFAULT 'expense',     -- migration 0006 (MVP 3, SRS-INC-002)
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
     updated_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
     archived_at   TIMESTAMPTZ,
     CONSTRAINT uq_categories_identity UNIQUE (id, household_id),
-    CONSTRAINT ck_categories_name CHECK (char_length(name) BETWEEN 1 AND 100)
+    CONSTRAINT ck_categories_name CHECK (char_length(name) BETWEEN 1 AND 100),
+    CONSTRAINT ck_categories_kind CHECK (kind IN ('expense', 'income'))
 );
-CREATE UNIQUE INDEX uq_categories_active_name ON ledger.categories (household_id, lower(name))
+-- Names are unique per kind: an income "Lainnya" and an expense "Lainnya" coexist.
+CREATE UNIQUE INDEX uq_categories_active_name ON ledger.categories (household_id, kind, lower(name))
     WHERE archived_at IS NULL;
 CREATE INDEX ix_categories_household ON ledger.categories (household_id, sort_order);
 
@@ -222,10 +225,11 @@ CREATE TABLE ledger.transactions (
     deleted_by        UUID,                                    -- ref: identity.users
     CONSTRAINT fk_transactions_category FOREIGN KEY (category_id, household_id)
         REFERENCES ledger.categories (id, household_id),
-    CONSTRAINT ck_transactions_type   CHECK (type IN ('expense')),        -- 'income' in MVP 3
+    CONSTRAINT ck_transactions_type   CHECK (type IN ('expense', 'income')), -- migration 0006 (MVP 3, SRS-INC-001)
     CONSTRAINT ck_transactions_source CHECK (source IN ('web', 'telegram')), -- migration 0005 (MVP 2, SRS-TRX-015)
     CONSTRAINT ck_transactions_total  CHECK (total_amount BETWEEN 0 AND 100000000000), -- 100 × max subtotal (OQ-14)
-    CONSTRAINT ck_transactions_items  CHECK (item_count BETWEEN 1 AND 100),
+    CONSTRAINT ck_transactions_items  CHECK (                           -- income has no items (0006)
+        (type = 'expense' AND item_count BETWEEN 1 AND 100) OR (type = 'income' AND item_count = 0)),
     CONSTRAINT ck_transactions_date   CHECK (transaction_date >= DATE '2000-01-01'),
     CONSTRAINT uq_transactions_identity UNIQUE (id, household_id)
 );
@@ -233,6 +237,8 @@ CREATE INDEX ix_transactions_household_date ON ledger.transactions
     (household_id, transaction_date DESC, created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX ix_transactions_household_category_date ON ledger.transactions
     (household_id, category_id, transaction_date) WHERE deleted_at IS NULL;
+CREATE INDEX ix_transactions_household_type_date ON ledger.transactions
+    (household_id, type, transaction_date) WHERE deleted_at IS NULL;             -- 0006
 CREATE INDEX ix_transactions_description_trgm ON ledger.transactions
     USING gin (lower(description) gin_trgm_ops) WHERE deleted_at IS NULL;
 
@@ -314,6 +320,21 @@ have none; their owner adds categories, or the database is recreated.
 | 7 | Hiburan | gamepad-2 | #DB2777 |
 | 8 | Belanja | shopping-bag | #0D9488 |
 | 9 | Lainnya | circle-ellipsis | #6B7280 |
+
+Income categories (`kind = income`, MVP 3, SRS-INC-002), seeded by the same handler and,
+for households that existed before, by migration 0006:
+
+| sort | name | icon | color |
+| ---- | ---- | ---- | ----- |
+| 1 | Gaji | briefcase | #16A34A |
+| 2 | Usaha | store | #2563EB |
+| 3 | Lainnya | circle-ellipsis | #6B7280 |
+
+Income (`type = income`) is a transaction with `item_count = 0`, `total_amount` = the
+amount and no rows in `transaction_items`; its category MUST be an income category and an
+expense MUST use an expense category (checked by the application). Every spending read
+(SpendingReader, recent transactions, top items, price changes, day and month totals of the
+history, last used category, the parser snapshot) filters `type = 'expense'` (SRS-INC-004).
 
 Icons are Lucide names. Colors come from `design/tokens/tokens.json` → `color.category`,
 where `tokens.json` is the source. All of them reach ≥ 3:1 contrast on both light and
@@ -614,12 +635,12 @@ link codes after 24 hours; imports at `expires_at` (SRS-IMP-011).
 
 | Query | Module | Index used |
 | ----- | ------ | ---------- |
-| Actual in date range | ledger | `ix_transactions_household_date` |
+| Actual in date range (`type = 'expense'`, SRS-INC-004) | ledger | `ix_transactions_household_date` |
 | Actual by category in range | ledger | `ix_transactions_household_category_date` |
 | Actual by day in range | ledger | `ix_transactions_household_date` |
 | Top items in range | ledger | items join on transaction (same module) + `ix_items_transaction` |
 | Search `q` | ledger | trigram indexes on description and item name (`lower(x) LIKE '%q%'`, wildcards escaped) |
-| History page, count and range total, day/month totals of the page | ledger | `ix_transactions_household_date` (+ `ix_transactions_household_category_date` with a category) |
+| History page, count and range total, day/month totals of the page | ledger | `ix_transactions_household_date` (+ `ix_transactions_household_category_date` with a category, `ix_transactions_household_type_date` with a `type` filter); the count returns the spending total and the income total separately (MVP 3) |
 | Items of a page of transactions | ledger | `ix_items_transaction` |
 | Entry suggestions: items of the last 180 days (ranked in the application, SRS-TRX-014) | ledger | `ix_transactions_household_date` + `ix_items_transaction` |
 | History snapshot for the entry parser: items of the last 180 days with unit and unit price (SRS-PRS-009) | ledger | `ix_transactions_household_date` + `ix_items_transaction` |
@@ -659,6 +680,7 @@ link codes after 24 hours; imports at `expires_at` (SRS-IMP-011).
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.20.0 | 2026-12-06 | ledger migration 0006: categories `kind` (names unique per kind), transactions `type` allows `income` with no items, `ix_transactions_household_type_date`, income categories seeded for existing households; every spending read filters `type = 'expense'` (M12.1, SRS-INC-001..004). |
 | 1.19.0 | 2026-12-04 | Query catalog: ledger price changes over a range (M10.2b, SRS-TRX-019). No schema change. |
 | 1.18.0 | 2026-12-04 | capture migration 0009: `recap_enabled`, `last_recap_week`, recap outcomes (M10.2a, SRS-RCP-001..004). |
 | 1.17.0 | 2026-12-04 | capture migration 0008: `answered` update outcome (M10.1). Ledger `RecentTransactions` also returns `created_by` (no schema change). |

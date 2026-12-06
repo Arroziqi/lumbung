@@ -40,14 +40,16 @@ func (q *Queries) CountCategories(ctx context.Context, householdID uuid.UUID) (i
 }
 
 const countTransactions = `-- name: CountTransactions :one
-SELECT count(*) AS items, COALESCE(sum(t.total_amount), 0)::bigint AS total
+SELECT count(*) AS items, COALESCE(sum(t.total_amount) FILTER (WHERE t.type = 'expense'), 0)::bigint AS total,
+       COALESCE(sum(t.total_amount) FILTER (WHERE t.type = 'income'), 0)::bigint AS income
 FROM ledger.transactions t
 WHERE t.household_id = $1 AND t.deleted_at IS NULL
   AND ($2::date IS NULL OR t.transaction_date >= $2::date)
   AND ($3::date IS NULL OR t.transaction_date <= $3::date)
   AND ($4::uuid IS NULL OR t.category_id = $4::uuid)
-  AND ($5::text IS NULL OR lower(t.description) LIKE $5::text
-       OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE $5::text))
+  AND ($5::text IS NULL OR t.type = $5::text)
+  AND ($6::text IS NULL OR lower(t.description) LIKE $6::text
+       OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE $6::text))
 `
 
 type CountTransactionsParams struct {
@@ -55,12 +57,14 @@ type CountTransactionsParams struct {
 	FromDate    pgtype.Date
 	ToDate      pgtype.Date
 	CategoryID  pgtype.UUID
+	Type        pgtype.Text
 	Pattern     pgtype.Text
 }
 
 type CountTransactionsRow struct {
-	Items int64
-	Total int64
+	Items  int64
+	Total  int64
+	Income int64
 }
 
 func (q *Queries) CountTransactions(ctx context.Context, arg CountTransactionsParams) (CountTransactionsRow, error) {
@@ -69,16 +73,17 @@ func (q *Queries) CountTransactions(ctx context.Context, arg CountTransactionsPa
 		arg.FromDate,
 		arg.ToDate,
 		arg.CategoryID,
+		arg.Type,
 		arg.Pattern,
 	)
 	var i CountTransactionsRow
-	err := row.Scan(&i.Items, &i.Total)
+	err := row.Scan(&i.Items, &i.Total, &i.Income)
 	return i, err
 }
 
 const createCategory = `-- name: CreateCategory :exec
-INSERT INTO ledger.categories (id, household_id, name, icon, color, sort_order, is_default, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+INSERT INTO ledger.categories (id, household_id, name, icon, color, sort_order, is_default, kind, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
 `
 
 type CreateCategoryParams struct {
@@ -89,6 +94,7 @@ type CreateCategoryParams struct {
 	Color       pgtype.Text
 	SortOrder   int16
 	IsDefault   bool
+	Kind        string
 	CreatedAt   pgtype.Timestamptz
 }
 
@@ -101,21 +107,23 @@ func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) 
 		arg.Color,
 		arg.SortOrder,
 		arg.IsDefault,
+		arg.Kind,
 		arg.CreatedAt,
 	)
 	return err
 }
 
 const dayTotals = `-- name: DayTotals :many
-SELECT t.transaction_date AS day, count(*) AS items, sum(t.total_amount)::bigint AS total
+SELECT t.transaction_date AS day, count(*) AS items, COALESCE(sum(t.total_amount) FILTER (WHERE t.type = 'expense'), 0)::bigint AS total
 FROM ledger.transactions t
 WHERE t.household_id = $1 AND t.deleted_at IS NULL
   AND ($2::date IS NULL OR t.transaction_date >= $2::date)
   AND ($3::date IS NULL OR t.transaction_date <= $3::date)
   AND ($4::uuid IS NULL OR t.category_id = $4::uuid)
-  AND ($5::text IS NULL OR lower(t.description) LIKE $5::text
-       OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE $5::text))
-  AND t.transaction_date = ANY($6::date[])
+  AND ($5::text IS NULL OR t.type = $5::text)
+  AND ($6::text IS NULL OR lower(t.description) LIKE $6::text
+       OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE $6::text))
+  AND t.transaction_date = ANY($7::date[])
 GROUP BY t.transaction_date
 `
 
@@ -124,6 +132,7 @@ type DayTotalsParams struct {
 	FromDate    pgtype.Date
 	ToDate      pgtype.Date
 	CategoryID  pgtype.UUID
+	Type        pgtype.Text
 	Pattern     pgtype.Text
 	Days        []pgtype.Date
 }
@@ -140,6 +149,7 @@ func (q *Queries) DayTotals(ctx context.Context, arg DayTotalsParams) ([]DayTota
 		arg.FromDate,
 		arg.ToDate,
 		arg.CategoryID,
+		arg.Type,
 		arg.Pattern,
 		arg.Days,
 	)
@@ -222,7 +232,7 @@ func (q *Queries) FindDuplicate(ctx context.Context, arg FindDuplicateParams) (F
 }
 
 const getCategoryForShare = `-- name: GetCategoryForShare :one
-SELECT id, household_id, name, icon, color, sort_order, is_default, archived_at
+SELECT id, household_id, name, icon, color, sort_order, is_default, archived_at, kind
 FROM ledger.categories
 WHERE id = $1 AND household_id = $2
 FOR SHARE
@@ -242,6 +252,7 @@ type GetCategoryForShareRow struct {
 	SortOrder   int16
 	IsDefault   bool
 	ArchivedAt  pgtype.Timestamptz
+	Kind        string
 }
 
 // Locks the category against a concurrent archive while a transaction uses it (SRS-CAT-004).
@@ -257,12 +268,13 @@ func (q *Queries) GetCategoryForShare(ctx context.Context, arg GetCategoryForSha
 		&i.SortOrder,
 		&i.IsDefault,
 		&i.ArchivedAt,
+		&i.Kind,
 	)
 	return i, err
 }
 
 const getCategoryForUpdate = `-- name: GetCategoryForUpdate :one
-SELECT id, household_id, name, icon, color, sort_order, is_default, archived_at
+SELECT id, household_id, name, icon, color, sort_order, is_default, archived_at, kind
 FROM ledger.categories
 WHERE id = $1 AND household_id = $2
 FOR UPDATE
@@ -282,6 +294,7 @@ type GetCategoryForUpdateRow struct {
 	SortOrder   int16
 	IsDefault   bool
 	ArchivedAt  pgtype.Timestamptz
+	Kind        string
 }
 
 func (q *Queries) GetCategoryForUpdate(ctx context.Context, arg GetCategoryForUpdateParams) (GetCategoryForUpdateRow, error) {
@@ -296,13 +309,14 @@ func (q *Queries) GetCategoryForUpdate(ctx context.Context, arg GetCategoryForUp
 		&i.SortOrder,
 		&i.IsDefault,
 		&i.ArchivedAt,
+		&i.Kind,
 	)
 	return i, err
 }
 
 const getTransaction = `-- name: GetTransaction :one
 SELECT t.id, t.household_id, t.category_id, t.transaction_date, t.description, t.notes, t.total_amount, t.version,
-       t.created_by, t.updated_by, t.created_at, t.updated_at, t.source
+       t.created_by, t.updated_by, t.created_at, t.updated_at, t.source, t.type
 FROM ledger.transactions t
 WHERE t.id = $1 AND t.household_id = $2 AND t.deleted_at IS NULL
 `
@@ -326,6 +340,7 @@ type GetTransactionRow struct {
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
 	Source          string
+	Type            string
 }
 
 func (q *Queries) GetTransaction(ctx context.Context, arg GetTransactionParams) (GetTransactionRow, error) {
@@ -345,13 +360,14 @@ func (q *Queries) GetTransaction(ctx context.Context, arg GetTransactionParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Source,
+		&i.Type,
 	)
 	return i, err
 }
 
 const getTransactionForUpdate = `-- name: GetTransactionForUpdate :one
 SELECT t.id, t.household_id, t.category_id, t.transaction_date, t.description, t.notes, t.total_amount, t.version,
-       t.created_by, t.updated_by, t.created_at, t.updated_at, t.source
+       t.created_by, t.updated_by, t.created_at, t.updated_at, t.source, t.type
 FROM ledger.transactions t
 WHERE t.id = $1 AND t.household_id = $2 AND t.deleted_at IS NULL
 FOR UPDATE
@@ -376,6 +392,7 @@ type GetTransactionForUpdateRow struct {
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
 	Source          string
+	Type            string
 }
 
 func (q *Queries) GetTransactionForUpdate(ctx context.Context, arg GetTransactionForUpdateParams) (GetTransactionForUpdateRow, error) {
@@ -395,6 +412,7 @@ func (q *Queries) GetTransactionForUpdate(ctx context.Context, arg GetTransactio
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Source,
+		&i.Type,
 	)
 	return i, err
 }
@@ -487,14 +505,15 @@ func (q *Queries) InsertItem(ctx context.Context, arg InsertItemParams) error {
 const insertTransaction = `-- name: InsertTransaction :exec
 INSERT INTO ledger.transactions (id, household_id, category_id, type, source, description, transaction_date, notes,
     total_amount, item_count, version, created_by, updated_by, created_at, updated_at)
-VALUES ($1, $2, $3, 'expense', $4, $5, $6, $7,
-    $8, $9, 1, $10, $10, $11, $11)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+    $9, $10, 1, $11, $11, $12, $12)
 `
 
 type InsertTransactionParams struct {
 	ID              uuid.UUID
 	HouseholdID     uuid.UUID
 	CategoryID      uuid.UUID
+	Type            string
 	Source          string
 	Description     pgtype.Text
 	TransactionDate pgtype.Date
@@ -510,6 +529,7 @@ func (q *Queries) InsertTransaction(ctx context.Context, arg InsertTransactionPa
 		arg.ID,
 		arg.HouseholdID,
 		arg.CategoryID,
+		arg.Type,
 		arg.Source,
 		arg.Description,
 		arg.TransactionDate,
@@ -578,8 +598,8 @@ func (q *Queries) ItemsOf(ctx context.Context, arg ItemsOfParams) ([]ItemsOfRow,
 
 const lastCategoryOf = `-- name: LastCategoryOf :many
 SELECT category_id FROM ledger.transactions
-WHERE household_id = $1 AND created_by = $2 AND deleted_at IS NULL
-ORDER BY created_at DESC
+WHERE household_id = $1 AND created_by = $2 AND deleted_at IS NULL AND type = 'expense'
+ORDER BY created_at DESC, id DESC -- ids are UUIDv7: a same-instant tie goes to the later one
 LIMIT 1
 `
 
@@ -610,15 +630,17 @@ func (q *Queries) LastCategoryOf(ctx context.Context, arg LastCategoryOfParams) 
 }
 
 const listCategories = `-- name: ListCategories :many
-SELECT id, household_id, name, icon, color, sort_order, is_default, archived_at
+SELECT id, household_id, name, icon, color, sort_order, is_default, archived_at, kind
 FROM ledger.categories
 WHERE household_id = $1 AND ($2::boolean OR archived_at IS NULL)
+  AND ($3::text IS NULL OR kind = $3::text)
 ORDER BY sort_order, lower(name), id
 `
 
 type ListCategoriesParams struct {
 	HouseholdID     uuid.UUID
 	IncludeArchived bool
+	Kind            pgtype.Text
 }
 
 type ListCategoriesRow struct {
@@ -630,10 +652,11 @@ type ListCategoriesRow struct {
 	SortOrder   int16
 	IsDefault   bool
 	ArchivedAt  pgtype.Timestamptz
+	Kind        string
 }
 
 func (q *Queries) ListCategories(ctx context.Context, arg ListCategoriesParams) ([]ListCategoriesRow, error) {
-	rows, err := q.db.Query(ctx, listCategories, arg.HouseholdID, arg.IncludeArchived)
+	rows, err := q.db.Query(ctx, listCategories, arg.HouseholdID, arg.IncludeArchived, arg.Kind)
 	if err != nil {
 		return nil, err
 	}
@@ -650,6 +673,7 @@ func (q *Queries) ListCategories(ctx context.Context, arg ListCategoriesParams) 
 			&i.SortOrder,
 			&i.IsDefault,
 			&i.ArchivedAt,
+			&i.Kind,
 		); err != nil {
 			return nil, err
 		}
@@ -664,16 +688,17 @@ func (q *Queries) ListCategories(ctx context.Context, arg ListCategoriesParams) 
 const listTransactions = `-- name: ListTransactions :many
 
 SELECT t.id, t.household_id, t.category_id, t.transaction_date, t.description, t.notes, t.total_amount, t.version,
-       t.created_by, t.updated_by, t.created_at, t.updated_at, t.source
+       t.created_by, t.updated_by, t.created_at, t.updated_at, t.source, t.type
 FROM ledger.transactions t
 WHERE t.household_id = $1 AND t.deleted_at IS NULL
   AND ($2::date IS NULL OR t.transaction_date >= $2::date)
   AND ($3::date IS NULL OR t.transaction_date <= $3::date)
   AND ($4::uuid IS NULL OR t.category_id = $4::uuid)
-  AND ($5::text IS NULL OR lower(t.description) LIKE $5::text
-       OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE $5::text))
+  AND ($5::text IS NULL OR t.type = $5::text)
+  AND ($6::text IS NULL OR lower(t.description) LIKE $6::text
+       OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE $6::text))
 ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC
-LIMIT $7 OFFSET $6
+LIMIT $8 OFFSET $7
 `
 
 type ListTransactionsParams struct {
@@ -681,6 +706,7 @@ type ListTransactionsParams struct {
 	FromDate    pgtype.Date
 	ToDate      pgtype.Date
 	CategoryID  pgtype.UUID
+	Type        pgtype.Text
 	Pattern     pgtype.Text
 	PageOffset  int32
 	PageSize    int32
@@ -700,6 +726,7 @@ type ListTransactionsRow struct {
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
 	Source          string
+	Type            string
 }
 
 // Filters shared by the history queries (SRS-TRX-011): household, not deleted, optional
@@ -710,6 +737,7 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 		arg.FromDate,
 		arg.ToDate,
 		arg.CategoryID,
+		arg.Type,
 		arg.Pattern,
 		arg.PageOffset,
 		arg.PageSize,
@@ -735,6 +763,7 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Source,
+			&i.Type,
 		); err != nil {
 			return nil, err
 		}
@@ -747,15 +776,16 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 }
 
 const monthTotals = `-- name: MonthTotals :many
-SELECT to_char(t.transaction_date, 'YYYY-MM')::text AS period, count(*) AS items, sum(t.total_amount)::bigint AS total
+SELECT to_char(t.transaction_date, 'YYYY-MM')::text AS period, count(*) AS items, COALESCE(sum(t.total_amount) FILTER (WHERE t.type = 'expense'), 0)::bigint AS total
 FROM ledger.transactions t
 WHERE t.household_id = $1 AND t.deleted_at IS NULL
   AND ($2::date IS NULL OR t.transaction_date >= $2::date)
   AND ($3::date IS NULL OR t.transaction_date <= $3::date)
   AND ($4::uuid IS NULL OR t.category_id = $4::uuid)
-  AND ($5::text IS NULL OR lower(t.description) LIKE $5::text
-       OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE $5::text))
-  AND to_char(t.transaction_date, 'YYYY-MM') = ANY($6::text[])
+  AND ($5::text IS NULL OR t.type = $5::text)
+  AND ($6::text IS NULL OR lower(t.description) LIKE $6::text
+       OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE $6::text))
+  AND to_char(t.transaction_date, 'YYYY-MM') = ANY($7::text[])
 GROUP BY 1
 `
 
@@ -764,6 +794,7 @@ type MonthTotalsParams struct {
 	FromDate    pgtype.Date
 	ToDate      pgtype.Date
 	CategoryID  pgtype.UUID
+	Type        pgtype.Text
 	Pattern     pgtype.Text
 	Periods     []string
 }
@@ -780,6 +811,7 @@ func (q *Queries) MonthTotals(ctx context.Context, arg MonthTotalsParams) ([]Mon
 		arg.FromDate,
 		arg.ToDate,
 		arg.CategoryID,
+		arg.Type,
 		arg.Pattern,
 		arg.Periods,
 	)
@@ -940,7 +972,7 @@ SELECT t.id, t.transaction_date, t.description, t.total_amount, t.item_count, t.
                  ORDER BY i.position LIMIT 1), '')::text AS first_item
 FROM ledger.transactions t
 JOIN ledger.categories c ON c.id = t.category_id AND c.household_id = t.household_id
-WHERE t.household_id = $1 AND t.deleted_at IS NULL AND t.transaction_date <= $2
+WHERE t.household_id = $1 AND t.deleted_at IS NULL AND t.type = 'expense' AND t.transaction_date <= $2
 ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC
 LIMIT $3
 `
@@ -1027,7 +1059,7 @@ const spendingByCategory = `-- name: SpendingByCategory :many
 SELECT c.id, c.name, c.icon, c.color, c.archived_at, sum(t.total_amount)::bigint AS total
 FROM ledger.transactions t
 JOIN ledger.categories c ON c.id = t.category_id AND c.household_id = t.household_id
-WHERE t.household_id = $1 AND t.deleted_at IS NULL
+WHERE t.household_id = $1 AND t.deleted_at IS NULL AND t.type = 'expense'
   AND t.transaction_date BETWEEN $2 AND $3
 GROUP BY c.id
 HAVING sum(t.total_amount) > 0
@@ -1081,7 +1113,7 @@ func (q *Queries) SpendingByCategory(ctx context.Context, arg SpendingByCategory
 const spendingByDay = `-- name: SpendingByDay :many
 SELECT transaction_date AS day, sum(total_amount)::bigint AS total
 FROM ledger.transactions
-WHERE household_id = $1 AND deleted_at IS NULL
+WHERE household_id = $1 AND deleted_at IS NULL AND type = 'expense'
   AND transaction_date BETWEEN $2 AND $3
 GROUP BY transaction_date
 ORDER BY transaction_date

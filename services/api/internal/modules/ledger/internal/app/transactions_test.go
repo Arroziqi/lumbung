@@ -39,12 +39,16 @@ func (s *txs) live(hid ids.ID) []domain.Transaction {
 func (s *txs) List(_ context.Context, hid ids.ID, _ domain.Filter) ([]domain.Transaction, error) {
 	return s.live(hid), nil
 }
-func (s *txs) Totals(_ context.Context, hid ids.ID, _ domain.Filter) (int, money.IDR, error) {
-	var sum money.IDR
+func (s *txs) Totals(_ context.Context, hid ids.ID, _ domain.Filter) (int, money.IDR, money.IDR, error) {
+	var sum, income money.IDR
 	for _, t := range s.live(hid) {
-		sum += t.Total
+		if t.IsIncome() {
+			income += t.Total
+		} else {
+			sum += t.Total
+		}
 	}
-	return len(s.live(hid)), sum, nil
+	return len(s.live(hid)), sum, income, nil
 }
 func (s *txs) DayTotals(context.Context, ids.ID, domain.Filter, []calendar.Date) ([]GroupTotal, error) {
 	return []GroupTotal{{Key: "2026-11-30", Count: 1, Total: 1}}, nil
@@ -292,7 +296,7 @@ func TestRecordTransaction_Rules(t *testing.T) {
 	member := owner
 	member.UserID, member.Role = ids.New(), actor.RoleMember
 	var other domain.Category
-	all, _ := ListCategories{d}.Execute(ctx, owner, false)
+	all, _ := ListCategories{d}.Execute(ctx, owner, false, domain.KindExpense)
 	other = all[0]
 	if _, err := (RecordTransaction{d}).Execute(ctx, member, RecordCmd{CategoryID: other.ID.String(), Header: domain.HeaderInput{Date: "2026-11-29"}, Items: item}); err != nil {
 		t.Fatalf("member records: %v", err)
@@ -391,7 +395,7 @@ func TestListSuggestions(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	d, _, _, owner, makan := recordSetup(t)
-	all, _ := ListCategories{d}.Execute(ctx, owner, false)
+	all, _ := ListCategories{d}.Execute(ctx, owner, false, domain.KindExpense)
 	dapur := all[1]
 	rec := func(cat domain.Category, date, name string, amount int64) {
 		t.Helper()

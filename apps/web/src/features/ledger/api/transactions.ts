@@ -27,6 +27,21 @@ export function useRecordTransaction(householdId: string) {
   });
 }
 
+type RecordIncomeRequest = components['schemas']['RecordIncomeRequest'];
+
+/** US-038: record income (SRS-INC-001); it never changes spending, but reports show it. */
+export function useRecordIncome(householdId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: RecordIncomeRequest) =>
+      unwrap(await api.POST('/households/{householdId}/incomes', { params: { path: { householdId } }, body })),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: transactionKeys.all(householdId) });
+      void qc.invalidateQueries({ queryKey: ['reporting'] });
+    },
+  });
+}
+
 export type TransactionList = components['schemas']['TransactionList'];
 type UpdateTransactionRequest = components['schemas']['UpdateTransactionRequest'];
 
@@ -35,6 +50,8 @@ export interface HistoryFilter {
   to?: string;
   categoryId?: string;
   q?: string;
+  /** MVP 3: expenses or income only; both when unset. */
+  type?: 'expense' | 'income';
 }
 
 const PAGE_SIZE = 20;
@@ -48,7 +65,7 @@ export function useTransactions(householdId: string, f: HistoryFilter) {
       unwrap(await api.GET('/households/{householdId}/transactions', {
         params: {
           path: { householdId },
-          query: { from: f.from, to: f.to, category_id: f.categoryId || undefined, q: f.q?.trim() || undefined, page: pageParam, page_size: PAGE_SIZE },
+          query: { from: f.from, to: f.to, category_id: f.categoryId || undefined, q: f.q?.trim() || undefined, type: f.type, page: pageParam, page_size: PAGE_SIZE },
         },
       })),
     getNextPageParam: (last) => (last.meta.page < last.meta.total_pages ? last.meta.page + 1 : undefined),

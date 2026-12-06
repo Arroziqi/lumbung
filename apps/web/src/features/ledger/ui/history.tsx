@@ -17,14 +17,15 @@ import { changedItems, formatDay, formatPeriod, formatShortDate, rangeDates, tra
 import { CategoryIcon } from './category-icon';
 
 /**
- * S-08 Transaksi (US-013): search, period (all, this month, last month, custom), category;
+ * S-08 Transaksi (US-013): search, type (MVP 3), period (all, this month, last month, custom), category;
  * the range total; the list grouped by month, then day, with totals computed by the
  * server (AC-013-1..4). "Muat lagi" loads the next 20.
  */
 export function HistoryPage({ householdId, timeZone }: { householdId: string; timeZone: string }) {
   const t = useTranslations('ledger.history');
   const te = useTranslations('errors');
-  const categories = useCategories(householdId, true);
+  const [type, setType] = useState<'' | 'expense' | 'income'>('');
+  const categories = useCategories(householdId, true, type || 'all');
   const [q, setQ] = useState('');
   const [range, setRange] = useState<Range>('all');
   const [custom, setCustom] = useState({ from: '', to: '' });
@@ -54,14 +55,14 @@ export function HistoryPage({ householdId, timeZone }: { householdId: string; ti
   }, [t]);
   const badRange = range === 'custom' && custom.from && custom.to && custom.from > custom.to;
   const query = useDeferredValue(q);
-  const list = useTransactions(householdId, badRange ? { from: '2000-01-02', to: '2000-01-01' } : { ...rangeDates(range, today, custom), categoryId, q: query });
+  const list = useTransactions(householdId, badRange ? { from: '2000-01-02', to: '2000-01-01' } : { ...rangeDates(range, today, custom), categoryId, q: query, type: type || undefined });
 
   const pages = list.data?.pages ?? [];
   const rows: Transaction[] = pages.flatMap((p) => p.data);
   const first = pages[0];
   const dayTotal = new Map(pages.flatMap((p) => p.summary.days).map((d) => [d.date, d.total_amount]));
   const month = new Map(pages.flatMap((p) => p.summary.months).map((m) => [m.period, m]));
-  const filtered = q.trim() !== '' || range !== 'all' || categoryId !== '';
+  const filtered = q.trim() !== '' || range !== 'all' || categoryId !== '' || type !== '';
 
   const groups: { period: string; days: { date: string; items: Transaction[] }[] }[] = [];
   for (const r of rows) {
@@ -88,7 +89,7 @@ export function HistoryPage({ householdId, timeZone }: { householdId: string; ti
       <section className="grid justify-items-center gap-2 rounded-md border border-border bg-surface p-8 text-center shadow-1">
         <h2 className="text-heading text-text">{filtered ? t('noMatchTitle') : t('emptyTitle')}</h2>
         <p className="max-w-sm text-body text-text-muted">{filtered ? t('noMatchLead') : t('emptyLead')}</p>
-        {filtered ? <Button variant="secondary" onClick={() => { setQ(''); setRange('all'); setCategoryId(''); setCustom({ from: '', to: '' }); }}>{t('clear')}</Button> : null}
+        {filtered ? <Button variant="secondary" onClick={() => { setQ(''); setRange('all'); setCategoryId(''); setType(''); setCustom({ from: '', to: '' }); }}>{t('clear')}</Button> : null}
       </section>
     );
   } else {
@@ -109,21 +110,26 @@ export function HistoryPage({ householdId, timeZone }: { householdId: string; ti
                     <span>{formatIDR(dayTotal.get(d.date) ?? 0)}</span>
                   </h3>
                   <ul className="divide-y divide-border">
-                    {d.items.map((r) => (
+                    {d.items.map((r) => {
+                      const income = r.type === 'income';
+                      return (
                       <li key={r.id}>
                         <Link href={`/h/${householdId}/transactions/${r.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-muted">
                           <CategoryIcon icon={r.category.icon} color={r.category.color} />
                           <span className="grid min-w-0 flex-1">
-                            <span className="truncate text-label text-text">{transactionTitle(r)}</span>
+                            <span className="truncate text-label text-text">{transactionTitle(r) || r.category.name}</span>
                             <span className="truncate text-caption text-text-muted">
-                              {[r.category.name, r.items.length > 1 ? t('itemCount', { count: r.items.length }) : null, r.created_by.full_name.split(' ')[0]].filter(Boolean).join(' · ')}
+                              {[income ? t('incomeMark') : null, r.category.name, r.items.length > 1 ? t('itemCount', { count: r.items.length }) : null, r.created_by.full_name.split(' ')[0]].filter(Boolean).join(' · ')}
                             </span>
                           </span>
                           <RowBadge items={r.items} />
-                          <span className="shrink-0 text-label text-text">{formatIDR(r.total_amount)}</span>
+                          {income
+                            ? <span className="shrink-0 text-label text-income-text">+{formatIDR(r.total_amount)}</span>
+                            : <span className="shrink-0 text-label text-text">{formatIDR(r.total_amount)}</span>}
                         </Link>
                       </li>
-                    ))}
+                      );
+                    })}
                   </ul>
                 </div>
               ))}
@@ -155,7 +161,21 @@ export function HistoryPage({ householdId, timeZone }: { householdId: string; ti
       </div>
       <section className="grid gap-3 rounded-md border border-border bg-surface p-4 shadow-1" aria-label={t('filtersLabel')}>
         <Input type="search" aria-label={t('search')} placeholder={t('searchPlaceholder')} value={q} onChange={(e) => setQ(e.target.value)} />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <Field id="f-type" label={t('type')}>
+            {(aria) => (
+              <Select
+                {...aria}
+                value={type}
+                onValueChange={(v) => { setType(v as '' | 'expense' | 'income'); setCategoryId(''); }}
+                options={[
+                  { value: '', label: t('typeAll') },
+                  { value: 'expense', label: t('typeExpense') },
+                  { value: 'income', label: t('typeIncome') },
+                ]}
+              />
+            )}
+          </Field>
           <Field id="f-range" label={t('period')}>
             {(aria) => (
               <Select
@@ -198,7 +218,10 @@ export function HistoryPage({ householdId, timeZone }: { householdId: string; ti
         {first && first.meta.total_items > 0 ? (
           <p className="flex justify-between gap-2 rounded-sm bg-surface-muted px-3 py-2 text-body-sm" aria-label={t('rangeTotalLabel')}>
             <span>{range === 'all' ? t('countAll', { count: first.meta.total_items }) : t('countRange', { count: first.meta.total_items, from: formatShortDate(rangeDates(range, today, custom).from ?? rows.at(-1)?.transaction_date ?? today), to: formatShortDate(rangeDates(range, today, custom).to ?? today) })}</span>
-            <strong>{formatIDR(first.summary.total_amount)}</strong>
+            <span className="flex flex-wrap justify-end gap-x-3">
+              {type !== 'income' ? <strong>{formatIDR(first.summary.total_amount)}</strong> : null}
+              {first.summary.income_amount > 0 ? <strong className="text-income-text" aria-label={t('incomeTotal')}>+{formatIDR(first.summary.income_amount)}</strong> : null}
+            </span>
           </p>
         ) : null}
       </section>

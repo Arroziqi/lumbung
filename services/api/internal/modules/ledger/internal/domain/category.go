@@ -28,7 +28,18 @@ type Category struct {
 	SortOrder   int
 	IsDefault   bool
 	ArchivedAt  *time.Time
+	// Kind is KindExpense or KindIncome (SRS-INC-002); "" reads as expense.
+	Kind string
 }
+
+// Category kinds (MVP 3, SRS-INC-002).
+const (
+	KindExpense = "expense"
+	KindIncome  = "income"
+)
+
+// IsIncome reports an income category.
+func (c Category) IsIncome() bool { return c.Kind == KindIncome }
 
 // Archived reports whether the category can no longer be chosen (SRS-CAT-004).
 func (c Category) Archived() bool { return c.ArchivedAt != nil }
@@ -45,6 +56,14 @@ var DefaultCategories = []Category{
 	{Name: "Hiburan", Icon: ptr("gamepad-2"), Color: ptr("#DB2777"), SortOrder: 7, IsDefault: true},
 	{Name: "Belanja", Icon: ptr("shopping-bag"), Color: ptr("#0D9488"), SortOrder: 8, IsDefault: true},
 	{Name: "Lainnya", Icon: ptr("circle-ellipsis"), Color: ptr("#6B7280"), SortOrder: 9, IsDefault: true},
+}
+
+// DefaultIncomeCategories are the income categories every household starts with
+// (SRS-INC-002; migration 0006 adds them to existing households).
+var DefaultIncomeCategories = []Category{
+	{Name: "Gaji", Icon: ptr("briefcase"), Color: ptr("#16A34A"), SortOrder: 1, IsDefault: true, Kind: KindIncome},
+	{Name: "Usaha", Icon: ptr("store"), Color: ptr("#2563EB"), SortOrder: 2, IsDefault: true, Kind: KindIncome},
+	{Name: "Lainnya", Icon: ptr("circle-ellipsis"), Color: ptr("#6B7280"), SortOrder: 3, IsDefault: true, Kind: KindIncome},
 }
 
 func ptr(s string) *string { return &s }

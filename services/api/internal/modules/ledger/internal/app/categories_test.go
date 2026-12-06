@@ -25,7 +25,7 @@ type cats struct{ rows map[ids.ID]domain.Category }
 
 func (s *cats) taken(c domain.Category) bool {
 	for _, x := range s.rows {
-		if x.ID != c.ID && x.HouseholdID == c.HouseholdID && !x.Archived() && strings.EqualFold(x.Name, c.Name) {
+		if x.ID != c.ID && x.HouseholdID == c.HouseholdID && x.IsIncome() == c.IsIncome() && !x.Archived() && strings.EqualFold(x.Name, c.Name) {
 			return true
 		}
 	}
@@ -38,10 +38,14 @@ func (s *cats) Create(_ context.Context, c domain.Category, _ time.Time) error {
 	s.rows[c.ID] = c
 	return nil
 }
-func (s *cats) List(_ context.Context, hid ids.ID, all bool) ([]domain.Category, error) {
+func (s *cats) List(_ context.Context, hid ids.ID, all bool, kind string) ([]domain.Category, error) {
 	var out []domain.Category
 	for _, c := range s.rows {
-		if c.HouseholdID == hid && (all || !c.Archived()) {
+		k := c.Kind
+		if k == "" {
+			k = domain.KindExpense
+		}
+		if c.HouseholdID == hid && (all || !c.Archived()) && (kind == "" || kind == k) {
 			out = append(out, c)
 		}
 	}
@@ -102,7 +106,7 @@ func codeOf(err error) string {
 
 func sp(s string) *string { return &s }
 
-// SRS-HH-003, AC-003-2: nine defaults, once.
+// SRS-HH-003, AC-003-2: nine expense defaults, once; SRS-INC-002: three income defaults.
 func TestSeedDefaults(t *testing.T) {
 	t.Parallel()
 	d, s, owner, _ := setup()
@@ -111,9 +115,16 @@ func TestSeedDefaults(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	list, _ := ListCategories{d}.Execute(context.Background(), owner, false)
-	if len(list) != 9 || len(s.rows) != 9 || list[0].Name != "Makan & Minum" || !list[0].IsDefault || list[0].HouseholdID != owner.HouseholdID {
+	list, _ := ListCategories{d}.Execute(context.Background(), owner, false, domain.KindExpense)
+	if len(list) != 9 || len(s.rows) != 12 || list[0].Name != "Makan & Minum" || !list[0].IsDefault || list[0].HouseholdID != owner.HouseholdID {
 		t.Fatalf("defaults = %+v", list)
+	}
+	income, _ := ListCategories{d}.Execute(context.Background(), owner, false, domain.KindIncome)
+	if len(income) != 3 || income[0].Name != "Gaji" || !income[0].IsIncome() || income[2].Name != "Lainnya" {
+		t.Fatalf("income defaults = %+v", income)
+	}
+	if _, err := (ListCategories{d}).Execute(context.Background(), owner, false, "x"); err == nil {
+		t.Fatal("unknown kind accepted")
 	}
 }
 
@@ -161,7 +172,7 @@ func TestCategoryLifecycle(t *testing.T) {
 	}
 
 	var hiburan domain.Category
-	all, _ := ListCategories{d}.Execute(ctx, owner, false)
+	all, _ := ListCategories{d}.Execute(ctx, owner, false, domain.KindExpense)
 	for _, c := range all {
 		if c.Name == "Hiburan" {
 			hiburan = c
@@ -178,8 +189,8 @@ func TestCategoryLifecycle(t *testing.T) {
 			t.Fatalf("archive: %v", err)
 		}
 	}
-	active, _ := ListCategories{d}.Execute(ctx, member, false)
-	withArchived, _ := ListCategories{d}.Execute(ctx, member, true)
+	active, _ := ListCategories{d}.Execute(ctx, member, false, domain.KindExpense)
+	withArchived, _ := ListCategories{d}.Execute(ctx, member, true, domain.KindExpense)
 	if len(active) != 10 || len(withArchived) != 11 {
 		t.Fatalf("active %d, all %d", len(active), len(withArchived))
 	}

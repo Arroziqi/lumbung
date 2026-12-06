@@ -18,9 +18,10 @@ import { toRequest, type EntryForm } from '../model/entry';
 import { formatDay, formatQuantity, formFromTransaction, transactionTitle } from '../model/history';
 import { CategoryIcon } from './category-icon';
 import { EntrySheet } from './record-expense';
+import { IncomeForm, type IncomeBody } from './record-income';
 
 /**
- * S-09 Detail transaksi (US-011, US-012): items, total, author; the creator or an owner
+ * S-09 Detail transaksi (US-011, US-012): items, total, author (income: the amount, MVP 3); the creator or an owner
  * edits (S-06 prefilled) or deletes. A stale edit shows "Data sudah diubah…" (AC-011-2).
  */
 export function TransactionDetail({ householdId, timeZone, transactionId }: { householdId: string; timeZone: string; transactionId: string }) {
@@ -53,9 +54,10 @@ export function TransactionDetail({ householdId, timeZone, transactionId }: { ho
   const options = [...(categories.data ?? [])];
   if (d.category.archived) options.push({ ...d.category, name: t('archivedOption', { name: d.category.name }) } as never);
 
-  const save = async (form: EntryForm) => {
+  const income = d.type === 'income';
+  const save = async (body: ReturnType<typeof toRequest> | IncomeBody) => {
     try {
-      await update.mutateAsync({ id: d.id, body: { ...toRequest(form), version: d.version } });
+      await update.mutateAsync({ id: d.id, body: { ...body, version: d.version } });
     } catch (err) {
       if (err instanceof ApiError && err.code === 'version_conflict') {
         setEditing(null);
@@ -90,12 +92,18 @@ export function TransactionDetail({ householdId, timeZone, transactionId }: { ho
         <div className="flex items-center gap-3">
           <CategoryIcon icon={d.category.icon} color={d.category.color} className="size-11" />
           <div className="grid min-w-0">
-            <span className="text-lead font-semibold text-text">{transactionTitle(d)}</span>
+            <span className="text-lead font-semibold text-text">{transactionTitle(d) || d.category.name}</span>
             <span className="text-body-sm text-text-muted">
               {d.category.archived ? t('archivedOption', { name: d.category.name }) : d.category.name} · {formatDay(d.transaction_date)}
             </span>
           </div>
         </div>
+        {income ? (
+          <p className="flex items-baseline justify-between gap-2 border-y border-border py-3">
+            <span className="text-body-sm font-semibold text-text">{t('incomeAmount')}</span>
+            <span className="text-title text-income-text" aria-label={t('incomeAmount')}>+{formatIDR(d.total_amount)}</span>
+          </p>
+        ) : (
         <table className="w-full text-body-sm">
           <thead>
             <tr className="border-b border-border text-left text-caption text-text-muted">
@@ -127,11 +135,14 @@ export function TransactionDetail({ householdId, timeZone, transactionId }: { ho
             </tr>
           </tfoot>
         </table>
+        )}
         {d.notes ? <p className="whitespace-pre-line rounded-sm bg-surface-muted px-3 py-2 text-body-sm text-text">{d.notes}</p> : null}
         <dl className="grid gap-1 text-body-sm">
           <div className="flex justify-between gap-2"><dt className="text-text-muted">{t('createdBy')}</dt><dd className="flex items-center gap-2 text-text"><Avatar name={d.created_by.full_name} src={d.created_by.avatar_url} size="sm" />{d.created_by.full_name}</dd></div>
           <div className="flex justify-between gap-2"><dt className="text-text-muted">{t('source')}</dt><dd className="text-text">{t('web')}</dd></div>
-          <div className="flex justify-between gap-2"><dt className="text-text-muted">{t('itemCount')}</dt><dd className="text-text">{d.items.length}</dd></div>
+          {income
+            ? <div className="flex justify-between gap-2"><dt className="text-text-muted">{t('type')}</dt><dd className="text-text">{t('typeIncome')}</dd></div>
+            : <div className="flex justify-between gap-2"><dt className="text-text-muted">{t('itemCount')}</dt><dd className="text-text">{d.items.length}</dd></div>}
         </dl>
         {d.can_modify ? (
           <div className="flex flex-wrap gap-2">
@@ -150,8 +161,13 @@ export function TransactionDetail({ householdId, timeZone, transactionId }: { ho
         timeZone={timeZone}
         categories={options}
         busy={update.isPending}
-        onSubmit={save}
+        onSubmit={(form) => save(toRequest(form))}
         onClose={() => setEditing(null)}
+        income={income && editing ? (
+          <IncomeForm householdId={householdId} timeZone={timeZone} busy={update.isPending} submitLabel={t('saveChanges')}
+            initial={{ amount: d.total_amount, categoryId: d.category.id, date: d.transaction_date, note: d.description ?? '' }}
+            onSubmit={save} />
+        ) : undefined}
       />
       <ConfirmDialog
         open={confirmDelete}

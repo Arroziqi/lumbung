@@ -25,7 +25,7 @@ func (uc HistorySnapshot) Execute(ctx context.Context, householdID, userID ids.I
 	if err != nil {
 		return Snapshot{}, err
 	}
-	cats, err := uc.Categories.List(ctx, householdID, true)
+	cats, err := uc.Categories.List(ctx, householdID, true, domain.KindExpense)
 	if err != nil {
 		return Snapshot{}, err
 	}
