@@ -1,0 +1,105 @@
+---
+id: DELIVERY-PLAN-MVP3
+title: Delivery Plan — MVP 3
+status: Draft
+version: 0.1.0
+owner: Product Owner
+last_updated: 2026-12-06
+related: [PRD-MVP3, SRS-MVP3, US-MVP3, DELIVERY-PLAN-MVP2, TEST-STRATEGY]
+---
+
+# Delivery Plan — MVP 3
+
+Same working rules as the [MVP 1](delivery-plan.md) and [MVP 2](delivery-plan-mvp2.md)
+plans: phases are gated (AGENTS.md §8), no dates are committed, each milestone is split
+into reviewable PRs, every feature PR ships its tests including a Playwright E2E journey,
+and a full regression run closes each milestone. Deployment (OQ-09) stays on hold; the API
+runs on the Product Owner's machine (PRD MVP 3 D3-06).
+
+## Phase 0 (MVP 3) — Planning documents
+
+| Document | Status |
+| -------- | ------ |
+| [PRD MVP 3](../01-product/prd-mvp3.md) | Draft 0.2.0 (D3-01..D3-14) |
+| [SRS MVP 3](../02-requirements/srs-mvp3.md) | Draft 0.1.0 |
+| [User stories MVP 3](../02-requirements/user-stories-mvp3.md) | Draft 0.1.0 |
+| [Budget engine §9](../04-domain/budget-engine.md) (TV-013..TV-018) | 1.1.0, section Proposed |
+| ADR-0031..ADR-0034 | Proposed |
+| [UX spec MVP 3](../07-design/ux-specification-mvp3.md) | Draft 0.1.0 (OQ-29 open) |
+| This plan | Draft 0.1.0 |
+
+**Exit:** all of the above `Accepted` by the Product Owner and OQ-29 resolved.
+
+## Phase 1 (MVP 3) — Design
+
+| PR | Work | Done when |
+| -- | ---- | --------- |
+| M12.0 | Prototype screens S-21..S-26, S-05 cards, S-06 type switch, navigation per OQ-29, `income` color token; S-20 additions as chat previews | UX spec MVP 3 `Accepted`; prototype reviewed by the Product Owner |
+
+## Phase 3 (MVP 3) — Milestones
+
+Order (D3-14): income and the budget period change the data every later feature reads;
+trends, the forecast and insights come next; meals and shopping are independent and use
+item history; reminders need both.
+
+### M12 — Income and the budget period (3a)
+
+| PR | Work | Done when |
+| -- | ---- | --------- |
+| M12.1 | Ledger income: `type = income`, income categories (`kind`, defaults Gaji/Usaha/Lainnya), every spending query keeps `type = expense` (SRS-INC-004); contract; S-06 type switch, S-08 income rows and filter, S-14 tabs | integration tests incl. "income never in spending" across ledger, budgeting and reporting; Playwright **E2E-16** (record income, it is not in the week actual, filter) |
+| M12.2 | Income by chat (BR-036), `sisa uang`, S-05 **Pemasukan & sisa** (SRS-INC-006) | tests for US-039, US-041 |
+| M12.3 | Budget period (ADR-0031): kernel `Period` as a date range, budgeting period settings and transition periods, data migration of period keys, API path forms | golden vectors TV-013..TV-018 and TV-001..TV-012 unchanged; migration test on a copy of real data |
+| M12.4 | Periods in reporting, the recap and questions; S-22; labels by range | Playwright **E2E-17** (change the start day, transition period shown, budget set for it) |
+
+### M13 — Trends, forecast, insights (3b)
+
+| PR | Work | Done when |
+| -- | ---- | --------- |
+| M13.0 | Calibration data: the household's history (at least 3 periods) checked against BR-034 and BR-035 thresholds; adjustments recorded in SRS MVP 3 | thresholds agreed with the Product Owner |
+| M13.1 | Trends (SRS-TRD-001..003), S-21 | tests for US-042; Playwright **E2E-18** (trend chart and table, category picker) |
+| M13.2 | Forecast (BR-034) with golden vectors FV-01..; S-05 card with "Dari mana angka ini?"; `perkiraan akhir bulan` | FV vectors; tests for US-043 |
+| M13.3 | Insight rules (BR-035) with golden vectors IV-01..; dismissals (reporting schema, ADR-0034); S-05 **Temuan**; recap lines; `ada saran?` | IV vectors; tests for US-044; Playwright **E2E-19** (finding shown, dismissed, not shown again) |
+
+### M14 — Meals and shopping (3c)
+
+| PR | Work | Done when |
+| -- | ---- | --------- |
+| M14.1 | `planning` module (ADR-0032): store sections, recipes with estimated cost; S-24 | tests for US-045 |
+| M14.2 | Meal plan per day and meal; S-23 week view, copy week; `masak apa hari ini` | tests for US-046 |
+| M14.3 | Shopping lists from the plan, ticking by ledger purchases (BR-037, ledger `PurchaseReader`); S-25 Daftar | tests for US-047; Playwright **E2E-20** (plan → list → record a purchase → line ticked) |
+| M14.4 | Monthly shopping plan; S-25 Rencana bulanan | tests for US-048; Playwright **E2E-21** (plan item, purchase ticks a time, totals) |
+
+### M15 — Reminders by chat (3d)
+
+| PR | Work | Done when |
+| -- | ---- | --------- |
+| M15.1 | Switches and times (ADR-0033), S-26, `/pengingat` | tests for AC-049-5, AC-049-6 |
+| M15.2 | Timed reminders (menu, shopping) with catch-up within the day | test-clock tests for AC-049-1, 2, 4 |
+| M15.3 | Crossing alerts from ledger events, hourly safety check | tests for AC-049-3; Playwright **E2E-22** (switch on in Profil, cross the target, the alert reaches the fake Bot API once) |
+
+### M16 — Hardening
+
+| PR | Work | Done when |
+| -- | ---- | --------- |
+| M16.1 | Authorization: every new operation and chat path (SRS MVP 3 §4) | authz suites green |
+| M16.2 | Performance: NFR-18 (trends, forecast, insights with 10k transactions) in `make perf` | perf job green |
+| M16.3 | Accessibility: axe scans of S-21..S-26 and the new S-05 cards | a11y suite green |
+| M16.4 | Release readiness MVP 3 | SRS MVP 3 §8 met except deployment |
+
+## Proposed E2E journeys
+
+| ID | Journey |
+| -- | ------- |
+| E2E-16 | Record income on the web → shown with "+" in Transaksi → the week actual unchanged → filter Pemasukan |
+| E2E-17 | Owner sets start day 25 → transition period announced → budget set for it → Anggaran shows its weeks |
+| E2E-18 | Laporan → Tren: 12 periods, average, category picker |
+| E2E-19 | A finding on Ringkasan → Dari mana angka ini? → Sembunyikan → gone after reload |
+| E2E-20 | Plan two days → Buat daftar belanja → record a purchase → its line ticked |
+| E2E-21 | Monthly plan item 3× → a purchase ticks one → totals update |
+| E2E-22 | Switch on the target alert in Profil → cross the target → one alert at the fake Bot API |
+
+## Progress
+
+| Date | Note |
+| ---- | ---- |
+| 2026-12-06 | Planning documents drafted from the Product Owner's scope (D3-01..D3-07) and OQ-22..OQ-28 resolutions (D3-08..D3-14). OQ-29 (navigation) open. |
