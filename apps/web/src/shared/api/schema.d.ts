@@ -855,6 +855,10 @@ export interface paths {
          *     - `recent_transactions`: the 5 latest transactions dated on or before `as_of`
          *       (newest date, then newest recorded).
          *     - `pace` per SRS-RPT-008.
+         *     - `savings` (SRS-INC-006, MVP 3): `income_amount` = income dated from the first day
+         *       of the period to `as_of`; `spending_amount` = `month.actual_amount`;
+         *       `net_amount` = income − spending (negative when spending is larger);
+         *       `savings_rate_percent` = net ÷ income × 100 (1 decimal, null when income is 0).
          *     Percents have one decimal, rounded half away from zero. Deleted transactions never
          *     count (SRS-RPT-006). Field codes for `date`: `invalid_format`, `date_in_future`,
          *     `date_too_old` (before 2000-01-01).
@@ -1576,6 +1580,15 @@ export interface components {
             week_change: components["schemas"]["Change"];
             category_breakdown: components["schemas"]["CategorySpending"][];
             recent_transactions: components["schemas"]["TransactionSummary"][];
+            savings: components["schemas"]["Savings"];
+        };
+        /** @description Income against spending in a budget period up to a date (SRS-INC-006). */
+        Savings: {
+            income_amount: components["schemas"]["Money"];
+            spending_amount: components["schemas"]["Money"];
+            net_amount: components["schemas"]["SignedMoney"];
+            /** @description net ÷ income × 100, 1 decimal; null when income is 0. */
+            savings_rate_percent: number | null;
         };
         /** @description Cumulative spending vs even budget pace (SRS-RPT-008). */
         MonthPace: {

@@ -25,6 +25,17 @@ type Overview struct {
 	Categories []CategoryAmount
 	// Recent are the latest transactions dated today or earlier, at most 5.
 	Recent []RecentTransaction
+	// Savings is the period's income against spending to today (SRS-INC-006).
+	Savings OverviewSavings
+}
+
+// OverviewSavings is a period's income, spending, net and savings rate (SRS-INC-006).
+type OverviewSavings struct {
+	Income, Spending money.IDR
+	Net              money.IDR // income − spending
+	// RateTenths is the savings rate in tenths of a percent (740 = 74,0%); nil when
+	// there is no income.
+	RateTenths *int64
 }
 
 // OverviewMonth is the current month's budget figures.
@@ -84,6 +95,11 @@ func (o overview) Overview(ctx context.Context, a actor.Actor) (Overview, error)
 			Start: d.CurrentWeek.Start, End: d.CurrentWeek.End, Target: d.CurrentWeek.Target, Actual: d.CurrentWeek.Actual,
 			Remaining: d.CurrentWeek.Remaining, Over: d.CurrentWeek.Over,
 		},
+	}
+	out.Savings = OverviewSavings{Income: d.Savings.Income, Spending: d.Savings.Spending, Net: d.Savings.Net}
+	if d.Savings.Rate != nil {
+		r := int64(*d.Savings.Rate)
+		out.Savings.RateTenths = &r
 	}
 	var before money.IDR
 	for _, day := range d.Pace.Days {

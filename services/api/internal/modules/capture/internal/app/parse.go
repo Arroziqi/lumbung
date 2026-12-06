@@ -25,6 +25,8 @@ type Histories interface {
 	// Duplicate finds a live transaction on day with the same total and item names
 	// (BR-021 possible_duplicate); nil when none.
 	Duplicate(ctx context.Context, householdID ids.ID, day calendar.Date, total money.IDR, names []string) (*parser.DuplicateRef, error)
+	// Income gives the income categories and the member's last used one (BR-036 rule 1).
+	Income(ctx context.Context, householdID, userID ids.ID) (parser.IncomeHistory, error)
 }
 
 // markDuplicate adds BR-021's possible_duplicate warning to a draft that has items and a

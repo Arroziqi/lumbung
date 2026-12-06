@@ -88,6 +88,7 @@ type ChatState interface {
 
 // RecordedTx is what the ledger stored for a chat entry.
 type RecordedTx struct {
+	Income     bool // an income transaction (no items)
 	ID         ids.ID
 	Version    int
 	Date       calendar.Date
@@ -104,6 +105,17 @@ type ChatWriter interface {
 	Delete(ctx context.Context, a actor.Actor, id ids.ID) error
 	Get(ctx context.Context, a actor.Actor, id ids.ID) (RecordedTx, error)
 	Update(ctx context.Context, a actor.Actor, id ids.ID, version int, tx NewTransaction) (RecordedTx, error)
+	// RecordIncome and UpdateIncome record and correct income (BR-036).
+	RecordIncome(ctx context.Context, a actor.Actor, in NewIncome) (RecordedTx, error)
+	UpdateIncome(ctx context.Context, a actor.Actor, id ids.ID, version int, in NewIncome) (RecordedTx, error)
+}
+
+// NewIncome is income recorded by chat (SRS-INC-005).
+type NewIncome struct {
+	CategoryID  ids.ID
+	Date        calendar.Date
+	Description string
+	Amount      money.IDR
 }
 
 // convo serves one message or button press of a linked member with a household.
@@ -177,6 +189,9 @@ func (c *convo) entry(ctx context.Context) (result, error) {
 	text := c.in.Text
 	if utf8.RuneCountInString(text) > parser.MaxTextLen {
 		return c.text(OutcomeNotUnderstood, chat.TooLong), nil
+	}
+	if r, ok, err := c.incomeEntry(ctx, text); ok || err != nil {
+		return r, err
 	}
 	h, err := c.snapshot(ctx, c.ref)
 	if err != nil {
@@ -471,6 +486,18 @@ func (c *convo) button(ctx context.Context) (result, error) {
 	switch {
 	case parts[0] == "b" && len(parts) == 2:
 		return withAnswer(c.discard(ctx, &dr, c.in.MessageID))
+	case (parts[0] == "i" || parts[0] == "e") && len(parts) == 2:
+		if r, done, err := c.expired(ctx, &dr, c.in.MessageID); done || err != nil {
+			return withAnswer(r, err)
+		}
+		if parts[0] == "i" {
+			r, ok, err := c.incomeAnswered(ctx, &dr)
+			if err == nil && !ok {
+				return stale()
+			}
+			return withAnswer(r, err)
+		}
+		return withAnswer(c.expenseAnswered(ctx, &dr))
 	case parts[0] == "f" && len(parts) == 5:
 		rev, e1 := strconv.Atoi(parts[2])
 		i, e2 := strconv.Atoi(parts[3])
@@ -715,6 +742,13 @@ func (c *convo) correctEntry(ctx context.Context, e *ChatEntry, cmd chat.Command
 		}
 		if err != nil {
 			return result{}, err
+		}
+		if rec.Income {
+			r, retry, err := c.correctIncome(ctx, e, cmd, rec, attempt)
+			if retry {
+				continue
+			}
+			return r, err
 		}
 		d := draftOf(rec)
 		if cmd.Kind == chat.KindRemove && len(d.Items) == 1 {

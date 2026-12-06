@@ -487,6 +487,22 @@ func (r *Transactions) LastCategory(ctx context.Context, householdID, userID ids
 	return &id, nil
 }
 
+// LastIncomeCategory returns the category of the user's most recent live income, or nil.
+func (r *Transactions) LastIncomeCategory(ctx context.Context, householdID, userID ids.ID) (*ids.ID, error) {
+	rows, err := r.q(ctx).LastIncomeCategoryOf(ctx, sqlc.LastIncomeCategoryOfParams{HouseholdID: householdID, UserID: userID})
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	id := rows[0]
+	return &id, nil
+}
+
+// IncomeTotal sums live income dated from..to (uses ix_transactions_household_date).
+func (r *Transactions) IncomeTotal(ctx context.Context, householdID ids.ID, from, to calendar.Date) (money.IDR, error) {
+	v, err := r.q(ctx).IncomeTotal(ctx, sqlc.IncomeTotalParams{HouseholdID: householdID, FromDate: date(from), ToDate: date(to)})
+	return money.IDR(v), err
+}
+
 // PreviousPrices returns, per item ID, the previous purchase of the same name and unit
 // (BR-031 rule 1). Items without one are absent.
 func (r *Transactions) PreviousPrices(ctx context.Context, householdID ids.ID, itemIDs []ids.ID) (map[ids.ID]domain.PricePoint, error) {

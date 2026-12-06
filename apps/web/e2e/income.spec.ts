@@ -87,4 +87,37 @@ test.describe('income', () => {
     await expect(page.getByText('Perubahan disimpan.')).toBeVisible();
     await expect(page.getByLabel('Jumlah pemasukan')).toHaveText('+Rp5.500.000');
   });
+
+  test('E2E-16b (US-041): S-05 Pemasukan & sisa — empty state, Catat pemasukan, figures and rate', async ({ page }, info) => {
+    await register(page, newUser(info, 'savings'));
+    const householdId = await createHousehold(page, 'Keluarga Ani');
+    await seedTransactions(page, householdId, [{ category: 'Makan & Minum', date: jakartaDate(), name: 'Belanja bulanan', amount: 1_950_000 }]);
+    await page.goto(`/h/${householdId}/overview`);
+
+    // AC-041-3: no income this period → sisa "—", no rate, "Catat pemasukan".
+    const card = page.getByRole('region', { name: 'Pemasukan & sisa' });
+    await expect(card).toContainText('Belum ada pemasukan periode ini.');
+    await expect(card).toContainText('Sisa—');
+    await expect(card).not.toContainText('Rasio sisa');
+
+    // "Catat pemasukan" opens S-06 on Pemasukan.
+    await card.getByRole('button', { name: 'Catat pemasukan' }).click();
+    const income = page.getByRole('dialog', { name: 'Catat pemasukan' });
+    await income.getByLabel('Jumlah').fill('7,5jt');
+    await choose(page, income.getByLabel('Kategori pemasukan'), 'Gaji');
+    await income.getByRole('button', { name: 'Simpan pemasukan' }).click();
+    await expect(income).toBeHidden();
+
+    // AC-041-1: income, spending, sisa and the rate with one decimal.
+    await expect(card).toContainText('Pemasukan+Rp7.500.000');
+    await expect(card).toContainText('PengeluaranRp1.950.000');
+    await expect(card).toContainText('SisaRp5.550.000');
+    await expect(card).toContainText('Rasio sisa74,0%');
+
+    // "Lihat" opens Transaksi filtered to income.
+    await card.getByRole('link', { name: 'Lihat' }).click();
+    const list = page.getByRole('region', { name: 'Daftar transaksi' });
+    await expect(list.getByRole('link')).toHaveCount(1);
+    await expect(list.getByRole('link')).toContainText('+Rp7.500.000');
+  });
 });

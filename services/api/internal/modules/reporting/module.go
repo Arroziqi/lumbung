@@ -29,6 +29,7 @@ type Deps struct {
 	Tokens       *auth.Tokens
 	Members      household.Resolver
 	Spending     ledger.SpendingReader
+	Income       ledger.IncomeReader
 	Transactions ledger.TransactionReader
 	Budgets      budgeting.BudgetReader
 }
@@ -42,7 +43,7 @@ type Module struct {
 
 // New constructs the module.
 func New(d Deps) *Module {
-	core := &app.Deps{Spending: spending{d.Spending}, Transactions: transactions{d.Transactions}, Budgets: budgets{d.Budgets}, Clock: d.Clock}
+	core := &app.Deps{Spending: spending{d.Spending}, Income: d.Income, Transactions: transactions{d.Transactions}, Budgets: budgets{d.Budgets}, Clock: d.Clock}
 	return &Module{http: &http.Handlers{
 		Dashboard:   app.GetDashboard{Deps: core},
 		Weekly:      app.GetWeeklyReport{Deps: core},

@@ -37,6 +37,14 @@ func (uc Spending) Actual(ctx context.Context, householdID ids.ID, from, to cale
 	return sum, nil
 }
 
+// Income returns the total income dated from..to (SRS-INC-006); 0 when from is after to.
+func (uc Spending) Income(ctx context.Context, householdID ids.ID, from, to calendar.Date) (money.IDR, error) {
+	if from.After(to) {
+		return 0, nil
+	}
+	return uc.Transactions.IncomeTotal(ctx, householdID, from, to)
+}
+
 // ByCategory returns the spending per category in from..to, largest first; categories
 // without spending are absent (SRS-RPT-005).
 func (uc Spending) ByCategory(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]CategorySpending, error) {

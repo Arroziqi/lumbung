@@ -16,6 +16,7 @@ const (
 	AskMonth      = "month"      // bulan ini habis berapa, sisa anggaran bulan ini
 	AskCategories = "categories" // kategori bulan ini, paling boros apa
 	AskRecent     = "recent"     // transaksi terakhir, catatan terakhir
+	AskIncome     = "income"     // sisa uang, pemasukan bulan ini (SRS-CHT-015)
 	AskUnknown    = "unknown"    // any other text ending in "?"
 )
 
@@ -41,6 +42,8 @@ func ParseQuestion(text string) (string, bool) {
 	switch {
 	case has("transaksi terakhir", "catatan terakhir"):
 		return AskRecent, true
+	case has("sisa uang", "uang sisa", "rasio tabungan") || has("pemasukan") && has("bulan ini", "periode ini"):
+		return AskIncome, true
 	case has("kategori bulan ini", "paling boros"):
 		return AskCategories, true
 	case has("minggu ini") && has("sisa", "target", "habis", "pengeluaran", "terpakai", "berapa", "budget", "anggaran"):
@@ -143,3 +146,37 @@ func RecentAnswer(rows []RecentRow) string {
 
 // UnknownQuestion answers a question the bot cannot answer (AC-035-7, S-20).
 const UnknownQuestion = "Belum bisa jawab itu. Coba: sisa minggu ini, hari ini habis berapa, teh 10k. Ketik /bantuan untuk contoh lain."
+
+// Savings are a period's income figures for the `sisa uang` answer (SRS-INC-006).
+type Savings struct {
+	From, To         calendar.Date
+	Income, Spending money.IDR
+	Net              money.IDR
+	RateTenths       *int64 // nil when there is no income
+}
+
+// periodRange is "1–31 Des" (same month) or "25 Nov – 24 Des".
+func periodRange(from, to calendar.Date) string {
+	if from.Time().Month() == to.Time().Month() && from.Time().Year() == to.Time().Year() {
+		return fmt.Sprintf("%d–%s", from.Time().Day(), dayMonth(to))
+	}
+	return dayMonth(from) + " – " + dayMonth(to)
+}
+
+// Percent formats tenths of a percent: 740 → "74,0%".
+func Percent(tenths int64) string {
+	sign := ""
+	if tenths < 0 {
+		sign, tenths = "-", -tenths
+	}
+	return fmt.Sprintf("%s%d,%d%%", sign, tenths/10, tenths%10)
+}
+
+// SavingsAnswer answers `sisa uang` / `pemasukan bulan ini` (AC-041-2, AC-041-3).
+func SavingsAnswer(s Savings) string {
+	head := "Periode " + periodRange(s.From, s.To) + ": "
+	if s.Income == 0 || s.RateTenths == nil {
+		return head + fmt.Sprintf("belum ada pemasukan, pengeluaran %s, sisa —", Rp(s.Spending))
+	}
+	return head + fmt.Sprintf("pemasukan %s, pengeluaran %s, sisa %s (%s)", Rp(s.Income), Rp(s.Spending), Rp(s.Net), Percent(*s.RateTenths))
+}

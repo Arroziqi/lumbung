@@ -88,3 +88,7 @@ func TestParseEntry_PossibleDuplicate_BR021(t *testing.T) {
 		t.Fatalf("no total: no lookup %+v", ds[0])
 	}
 }
+
+func (f *fakeHistory) Income(context.Context, ids.ID, ids.ID) (parser.IncomeHistory, error) {
+	return parser.IncomeHistory{}, nil
+}

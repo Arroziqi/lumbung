@@ -394,6 +394,14 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
   );
 }
 
+/** The event that opens S-06 on Pemasukan from elsewhere (S-05 "Catat pemasukan", MVP 3). */
+const openIncomeEvent = 'lumbung:record-income';
+
+/** Opens the entry sheet on Pemasukan (the "+ Catat" button listens; S-05 empty state). */
+export function openIncomeEntry() {
+  window.dispatchEvent(new Event(openIncomeEvent));
+}
+
 /** "+ Catat" (US-009, US-010): opens S-06 empty; after saving, a toast with "Batalkan". */
 export function RecordExpenseButton({ householdId, timeZone }: { householdId: string; timeZone: string }) {
   const t = useTranslations('ledger.entry');
@@ -405,6 +413,15 @@ export function RecordExpenseButton({ householdId, timeZone }: { householdId: st
   const [initial, setInitial] = useState<EntryForm | null>(null);
   const [type, setType] = useState<'expense' | 'income'>('expense');
   const [toast, setToast] = useState<{ message: string; undoId?: string } | null>(null);
+
+  useEffect(() => {
+    const open = () => {
+      setType('income');
+      setInitial(freshForm(householdId, timeZone, categories.data ?? []));
+    };
+    window.addEventListener(openIncomeEvent, open);
+    return () => window.removeEventListener(openIncomeEvent, open);
+  }, [householdId, timeZone, categories.data]);
 
   const save = async (form: EntryForm) => {
     const saved = await record.mutateAsync(toRequest(form));

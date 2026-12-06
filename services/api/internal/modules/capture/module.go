@@ -306,6 +306,18 @@ func (h histories) Snapshot(ctx context.Context, householdID, userID ids.ID, sin
 }
 
 // readers adapts the import readers to app.Readers (ADR-0028, SRS-IMP-003).
+func (h histories) Income(ctx context.Context, householdID, userID ids.ID) (parser.IncomeHistory, error) {
+	s, err := h.r.Income(ctx, householdID, userID)
+	if err != nil {
+		return parser.IncomeHistory{}, err
+	}
+	out := parser.IncomeHistory{LastCategory: s.LastCategory}
+	for _, c := range s.Categories {
+		out.Categories = append(out.Categories, parser.Category{ID: c.ID, Name: c.Name, Archived: c.Archived})
+	}
+	return out, nil
+}
+
 type readers struct{}
 
 func (readers) Read(kind string, content []byte, sheetIndex int) (app.Source, error) {
@@ -370,7 +382,7 @@ func (w writer) Update(ctx context.Context, a actor.Actor, id ids.ID, version in
 }
 
 func recordedTx(rec ledger.RecordedTransaction) app.RecordedTx {
-	out := app.RecordedTx{ID: rec.ID, Version: rec.Version, Date: rec.Date, CategoryID: rec.Category.ID, Category: rec.Category.Name, Total: rec.Total}
+	out := app.RecordedTx{Income: rec.Income, ID: rec.ID, Version: rec.Version, Date: rec.Date, CategoryID: rec.Category.ID, Category: rec.Category.Name, Total: rec.Total}
 	for _, it := range rec.Items {
 		ri := chat.RecordedItem{Name: it.Name, Qty: it.Quantity, Unit: it.Unit, Basis: it.Basis, UnitPrice: it.UnitPrice, Subtotal: it.Subtotal}
 		if it.PriceChange != nil {
@@ -379,6 +391,20 @@ func recordedTx(rec ledger.RecordedTransaction) app.RecordedTx {
 		out.Items = append(out.Items, ri)
 	}
 	return out
+}
+
+func newIncome(in app.NewIncome) ledger.NewIncome {
+	return ledger.NewIncome{CategoryID: in.CategoryID, Date: in.Date, Description: in.Description, Amount: in.Amount}
+}
+
+func (w writer) RecordIncome(ctx context.Context, a actor.Actor, in app.NewIncome) (app.RecordedTx, error) {
+	rec, err := w.w.RecordIncome(ctx, a, newIncome(in))
+	return recordedTx(rec), err
+}
+
+func (w writer) UpdateIncome(ctx context.Context, a actor.Actor, id ids.ID, version int, in app.NewIncome) (app.RecordedTx, error) {
+	rec, err := w.w.UpdateIncome(ctx, a, id, version, newIncome(in))
+	return recordedTx(rec), err
 }
 
 func (w writer) Delete(ctx context.Context, a actor.Actor, id ids.ID) error {
@@ -396,6 +422,10 @@ func (o overviews) Overview(ctx context.Context, a actor.Actor) (app.Overview, e
 	out := app.Overview{
 		Today: v.Today, MonthPeriod: v.Month.Period, MonthBudget: v.Month.Budget, MonthActual: v.Month.Actual,
 		Week: chat.WeekFigures{Start: v.Week.Start, End: v.Week.End, Target: v.Week.Target, Actual: v.Week.Actual, Remaining: v.Week.Remaining, Over: v.Week.Over},
+	}
+	out.Savings = chat.Savings{
+		From: v.Month.Period.First(), To: v.Month.Period.Last(), Income: v.Savings.Income, Spending: v.Savings.Spending,
+		Net: v.Savings.Net, RateTenths: v.Savings.RateTenths,
 	}
 	for _, c := range v.Categories {
 		out.Categories = append(out.Categories, chat.NamedAmount{Name: c.Name, Amount: c.Amount})

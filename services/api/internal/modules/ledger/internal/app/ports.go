@@ -73,6 +73,10 @@ type TransactionRepo interface {
 	History(ctx context.Context, householdID ids.ID, since calendar.Date) ([]domain.HistoryRow, error)
 	// LastCategory returns the category of the user's most recent live transaction, or nil.
 	LastCategory(ctx context.Context, householdID, userID ids.ID) (*ids.ID, error)
+	// LastIncomeCategory returns the category of the user's most recent live income, or nil.
+	LastIncomeCategory(ctx context.Context, householdID, userID ids.ID) (*ids.ID, error)
+	// IncomeTotal sums live income dated from..to (SRS-INC-006).
+	IncomeTotal(ctx context.Context, householdID ids.ID, from, to calendar.Date) (money.IDR, error)
 	// PreviousPrices returns the previous purchase per item ID (BR-031 rule 1).
 	PreviousPrices(ctx context.Context, householdID ids.ID, itemIDs []ids.ID) (map[ids.ID]domain.PricePoint, error)
 }

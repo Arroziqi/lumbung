@@ -2,7 +2,7 @@
 id: SRS-MVP3
 title: Software Requirements Specification — MVP 3
 status: Accepted
-version: 1.0.0
+version: 1.0.1
 owner: Tech Lead
 last_updated: 2026-12-06
 related: [PRD-MVP3, SRS-MVP1, SRS-MVP2, BUDGET-ENGINE, GOV-OPEN-QUESTIONS]
@@ -179,12 +179,19 @@ household's data before release (delivery plan MVP 3).
 ### BR-036 Income by chat
 1. A message whose first token is `+` followed by an amount (BR-014), or `+` then a space
    and an amount, is income: the amount, the rest as description, category from BR-019
-   rule 1 against income categories (`#gaji`), else the last used income category, else
-   Lainnya. Recorded at once with **Batalkan**.
+   rule 1 against income categories (`#gaji`, `kategori gaji`), else a word of the
+   description equal to an active income category name ignoring case (`+5jt gaji` →
+   Gaji), else the last used income category (with the note "kategori terakhir
+   dipakai"), else Lainnya. A date expression (BR-018) sets the date. Recorded at once
+   with **Batalkan**. A `#tag` matching no active income category, or a date after
+   today, is answered and nothing is recorded.
 2. A message with an amount and one of the words `gaji`, `pemasukan`, `transfer masuk`,
    `bonus`, `thr` and no `+` gets the question "Ini pemasukan?" with **Pemasukan** and
    **Pengeluaran** buttons; nothing is recorded before the answer.
-3. Corrections and `batal` (BR-025) apply to income entries; item commands do not.
+3. Corrections and `batal` (BR-025) apply to income entries: `harga <amount>` sets the
+   amount, `kategori …` resolves against income categories, `tanggal …` sets the date;
+   item commands (`harga teh …`, `hapus`, `tambah`, `ganti`) are answered with what can
+   be changed.
 
 ### BR-037 Matching purchases to shopping
 1. A ledger item matches a shopping line or plan item when their names are equal
@@ -284,5 +291,6 @@ Summary — normative sources: PRD MVP 3 §5 (NFR-17..NFR-20), constitution §6,
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.0.1 | 2026-12-06 | BR-036 rules 1 and 3 made precise during M12.2 (category from a description word, date, unknown tag, which corrections apply); no change of meaning. |
 | 1.0.0 | 2026-12-06 | Accepted by the Product Owner. |
 | 0.1.0 | 2026-12-06 | First draft from PRD MVP 3 0.2.0 (D3-01..D3-14). |
