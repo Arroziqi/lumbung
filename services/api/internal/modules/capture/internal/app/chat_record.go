@@ -195,6 +195,9 @@ func (c *convo) entry(ctx context.Context) (result, error) {
 		return result{}, err
 	}
 	if !d.Blocking() {
+		if err := markDuplicate(ctx, c.uc.History, c.a.HouseholdID, &d); err != nil {
+			return result{}, err
+		}
 		return c.record(ctx, d, nil, 0)
 	}
 	dr := ChatDraft{
@@ -669,9 +672,12 @@ func recordedView(rec RecordedTx, d parser.Draft) chat.Recorded {
 		}
 	}
 	for _, w := range d.Warnings {
-		if w.Code == parser.WarningTotalMismatch {
+		switch {
+		case w.Code == parser.WarningTotalMismatch:
 			s := w.Stated
 			v.Stated = &s
+		case w.Code == parser.WarningPossibleDuplicate && w.Duplicate != nil:
+			v.Duplicate = &chat.NamedAmount{Name: w.Duplicate.Title, Amount: w.Duplicate.Total}
 		}
 	}
 	return v

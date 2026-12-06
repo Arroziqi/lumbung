@@ -11,6 +11,7 @@ import (
 	"lumbung/services/api/internal/kernel/apperr"
 	"lumbung/services/api/internal/kernel/calendar"
 	"lumbung/services/api/internal/kernel/ids"
+	"lumbung/services/api/internal/kernel/money"
 	"lumbung/services/api/internal/modules/capture/internal/domain/parser"
 )
 
@@ -21,6 +22,23 @@ const HistoryWindowDays = 180
 // module.go).
 type Histories interface {
 	Snapshot(ctx context.Context, householdID, userID ids.ID, since calendar.Date) (parser.History, error)
+	// Duplicate finds a live transaction on day with the same total and item names
+	// (BR-021 possible_duplicate); nil when none.
+	Duplicate(ctx context.Context, householdID ids.ID, day calendar.Date, total money.IDR, names []string) (*parser.DuplicateRef, error)
+}
+
+// markDuplicate adds BR-021's possible_duplicate warning to a draft that has items and a
+// total, when the household already has the same expense that day.
+func markDuplicate(ctx context.Context, h Histories, householdID ids.ID, d *parser.Draft) error {
+	if len(d.Items) == 0 || d.Total <= 0 {
+		return nil
+	}
+	ref, err := h.Duplicate(ctx, householdID, d.Date, d.Total, d.Names())
+	if err != nil || ref == nil {
+		return err
+	}
+	d.Warnings = append(d.Warnings, parser.Warning{Code: parser.WarningPossibleDuplicate, Total: d.Total, Duplicate: ref})
+	return nil
 }
 
 // Clock returns the current instant.
@@ -52,7 +70,13 @@ func (uc ParseEntry) Execute(ctx context.Context, a actor.Actor, text string) ([
 	if err != nil {
 		return nil, err
 	}
-	return parser.Parse(parser.Input{Text: text, Ref: today, History: h}), nil
+	drafts := parser.Parse(parser.Input{Text: text, Ref: today, History: h})
+	for i := range drafts {
+		if err := markDuplicate(ctx, uc.History, a.HouseholdID, &drafts[i]); err != nil {
+			return nil, err
+		}
+	}
+	return drafts, nil
 }
 
 func trimmed(s string) string {

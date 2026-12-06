@@ -62,6 +62,9 @@ type TransactionRepo interface {
 	Recent(ctx context.Context, householdID ids.ID, upTo calendar.Date, limit int) ([]Summary, error)
 	// TopItems returns up to limit item names (grouped ignoring case) by spend in from..to.
 	TopItems(ctx context.Context, householdID ids.ID, from, to calendar.Date, limit int) ([]ItemSpending, error)
+	// FindDuplicate returns the latest live transaction on day with total and exactly the
+	// item names (lower case, distinct, sorted), or ErrNotFound (BR-021).
+	FindDuplicate(ctx context.Context, householdID ids.ID, day calendar.Date, total money.IDR, names []string) (Summary, error)
 	// PriceChanges lists BR-031 rule 5 changes of items bought in from..to, unordered.
 	PriceChanges(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]RangePriceChange, error)
 	// History returns the item rows of live transactions since since, newest first (SRS-PRS-009).

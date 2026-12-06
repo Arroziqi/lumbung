@@ -63,4 +63,20 @@ test.describe('capture', () => {
     await sheet.getByRole('button', { name: 'Simpan' }).click();
     await expect(page.getByText('Tersimpan · Rp17.000')).toBeVisible();
   });
+
+  test('AC-026-9 (BR-021): the same expense again that day warns "Mungkin dobel" and still saves', async ({ page }, info) => {
+    await register(page, newUser(info, 'dobel'));
+    const householdId = await createHousehold(page, 'Keluarga Ani');
+    const [teh] = await seedTransactions(page, householdId, [{ category: 'Makan & Minum', date: jakartaDate(), name: 'Teh', amount: 10_000 }]);
+    await page.reload();
+
+    const sheet = await openEntry(page);
+    await sheet.getByRole('button', { name: 'Tulis atau tempel' }).click();
+    await sheet.getByLabel('Tulis atau tempel pengeluaran').fill('teh 10k #makan');
+    await sheet.getByRole('button', { name: 'Baca' }).click();
+    await expect(sheet.getByText('Mungkin dobel dengan Teh Rp10.000 di tanggal yang sama.')).toBeVisible();
+    await expect(sheet.getByRole('link', { name: 'Lihat' })).toHaveAttribute('href', `/h/${householdId}/transactions/${teh}`);
+    await sheet.getByRole('button', { name: 'Simpan' }).click(); // a warning never blocks (BR-021)
+    await expect(page.getByText('Tersimpan · Rp10.000')).toBeVisible();
+  });
 });

@@ -39,6 +39,8 @@ type Recorded struct {
 	ReadAsThousands  []NamedAmount // BR-014, D2-13
 	Discounts        []NamedAmount // BR-020
 	Stated           *money.IDR    // a stated total that differs (SRS-DRF-005)
+	// Duplicate is an expense of the same day that looks the same (BR-021).
+	Duplicate *NamedAmount
 }
 
 func itemLine(it RecordedItem) string {
@@ -91,6 +93,9 @@ func transactionText(head string, r Recorded) string {
 			diff = -diff
 		}
 		fmt.Fprintf(&b, "\n⚠️ total tertulis %s, tercatat %s (selisih %s)", Rp(*r.Stated), Rp(r.Total), Rp(diff))
+	}
+	if r.Duplicate != nil {
+		fmt.Fprintf(&b, "\n⚠️ Mungkin dobel dengan %s %s di tanggal yang sama — tekan Batalkan kalau dobel", r.Duplicate.Name, Rp(r.Duplicate.Amount))
 	}
 	if r.LastUsedCategory {
 		b.WriteString("\nℹ️ kategori terakhir dipakai — balas kategori … untuk mengubah")

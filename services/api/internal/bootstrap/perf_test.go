@@ -88,33 +88,11 @@ func TestPerf_NFR01(t *testing.T) {
 	today := time.Now().In(jkt)
 	must(call("PUT", "/households/"+hh.ID+"/budgets/"+today.Format("2006-01"), tok, map[string]any{"amount": 6_000_000}), 201, nil)
 
-	// 10k live transactions over the last 365 days (one to three items each), seeded in
-	// one statement. Amounts are integers; totals equal the items (checked by the trigger).
 	catIDs := make([]string, len(cats.Data))
 	for i, c := range cats.Data {
 		catIDs[i] = c.ID
 	}
-	start := time.Now()
-	if _, err := app.Pool.Exec(t.Context(), `
-		WITH s AS (
-			SELECT gen_random_uuid() AS id, g, 1 + g % 3 AS n, (5000 + (g * 7919) % 200000)::bigint AS amt
-			FROM generate_series(1, $5::int) AS g
-		), tx AS (
-			INSERT INTO ledger.transactions (id, household_id, category_id, transaction_date, total_amount, item_count, created_by, updated_by)
-			SELECT id, $1, ($4::uuid[])[1 + g % cardinality($4::uuid[])], $3::date - (g % 365), amt * n, n, $2, $2 FROM s
-			RETURNING id
-		)
-		INSERT INTO ledger.transaction_items (id, transaction_id, household_id, position, name, quantity, price_basis, unit_price, subtotal)
-		SELECT gen_random_uuid(), s.id, $1, p, (ARRAY['Beras','Telur','Teh','Ayam','Sabun','Bensin','Gula','Minyak','Sayur','Pulsa'])[1 + (g + p) % 10],
-		       1, 'total', s.amt, s.amt
-		FROM s CROSS JOIN LATERAL generate_series(1, s.n) AS p`,
-		hh.ID, reg.User.ID, today.Format(time.DateOnly), catIDs, perfTransactions); err != nil {
-		t.Fatalf("seed: %v", err)
-	}
-	if _, err := app.Pool.Exec(t.Context(), `ANALYZE ledger.transactions; ANALYZE ledger.transaction_items`); err != nil {
-		t.Fatal(err)
-	}
-	t.Logf("seeded %d transactions in %v", perfTransactions, time.Since(start).Round(time.Millisecond))
+	seedTransactions(t, app, hh.ID, reg.User.ID, today, catIDs)
 
 	// The dashboard really reads the seeded rows: this month's spending equals the database.
 	var monthTotal int64
@@ -180,4 +158,32 @@ func TestPerf_NFR01(t *testing.T) {
 			},
 		})
 	}, 201)
+}
+
+// seedTransactions adds 10k live transactions over the last 365 days (one to three items
+// each) in one statement. Amounts are integers; totals equal the items (checked by the
+// trigger).
+func seedTransactions(t *testing.T, app *App, householdID, userID string, today time.Time, catIDs []string) {
+	t.Helper()
+	start := time.Now()
+	if _, err := app.Pool.Exec(t.Context(), `
+		WITH s AS (
+			SELECT gen_random_uuid() AS id, g, 1 + g % 3 AS n, (5000 + (g * 7919) % 200000)::bigint AS amt
+			FROM generate_series(1, $5::int) AS g
+		), tx AS (
+			INSERT INTO ledger.transactions (id, household_id, category_id, transaction_date, total_amount, item_count, created_by, updated_by)
+			SELECT id, $1, ($4::uuid[])[1 + g % cardinality($4::uuid[])], $3::date - (g % 365), amt * n, n, $2, $2 FROM s
+			RETURNING id
+		)
+		INSERT INTO ledger.transaction_items (id, transaction_id, household_id, position, name, quantity, price_basis, unit_price, subtotal)
+		SELECT gen_random_uuid(), s.id, $1, p, (ARRAY['Beras','Telur','Teh','Ayam','Sabun','Bensin','Gula','Minyak','Sayur','Pulsa'])[1 + (g + p) % 10],
+		       1, 'total', s.amt, s.amt
+		FROM s CROSS JOIN LATERAL generate_series(1, s.n) AS p`,
+		householdID, userID, today.Format(time.DateOnly), catIDs, perfTransactions); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if _, err := app.Pool.Exec(t.Context(), `ANALYZE ledger.transactions; ANALYZE ledger.transaction_items`); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("seeded %d transactions in %v", perfTransactions, time.Since(start).Round(time.Millisecond))
 }

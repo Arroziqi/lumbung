@@ -44,6 +44,7 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 7 | DESIGN | [Design tokens + prototype](../design/README.md) | Accepted | 2.2.0 |
 | 7 | TEST-STRATEGY | [Testing strategy](08-quality/testing-strategy.md) | Accepted | 1.12.0 |
 | 7 | RELEASE-READINESS | [Release readiness](08-quality/release-readiness.md) | Living | 1.0.0 |
+| 7 | RELEASE-READINESS-MVP2 | [Release readiness — MVP 2](08-quality/release-readiness-mvp2.md) | Living | 1.0.0 |
 | 7 | MANUAL-TESTS | [Manual test scenarios](08-quality/manual-test-scenarios.md) | Living | 1.8.0 |
 | 7 | ENG-STANDARDS | [Engineering standards](09-engineering/engineering-standards.md) | Accepted | 1.1.0 |
 | 7 | DELIVERY-PLAN | [Delivery plan](09-engineering/delivery-plan.md) | Accepted | 1.15.1 |

@@ -205,6 +205,15 @@ type draft struct {
 	TotalAmount     int64   `json:"total_amount"`
 	Issues          []struct{ Code string }
 	Notes           []struct{ Code string }
+	Warnings        []struct {
+		Code      string
+		Duplicate *struct {
+			TransactionID   string `json:"transaction_id"`
+			Title           string
+			TotalAmount     int64  `json:"total_amount"`
+			TransactionDate string `json:"transaction_date"`
+		}
+	}
 }
 
 func (w world) parse(t *testing.T, token, text string) []draft {
@@ -324,6 +333,7 @@ func TestCapture_ContractCoverage(t *testing.T) {
 	}
 	t.Run("matrix", TestParseEntry_AuthorizationAndValidation)
 	t.Run("history", TestParseEntry_UsesHistory)
+	t.Run("duplicate", TestParseEntry_PossibleDuplicate_AC0269)
 	t.Run("import matrix", TestImport_Authorization)
 	t.Run("import csv", TestImport_CSVPreview)
 	t.Run("import xlsx", TestImport_XLSXAndPaste)
@@ -339,4 +349,29 @@ func TestCapture_ContractCoverage(t *testing.T) {
 		}
 	}
 	contracttest.AssertAuthz(t, "capture", nil) // testing strategy §4
+}
+
+// AC-026-9, BR-021 possible_duplicate: the same expense already recorded that day (names
+// ignoring case) gives a warning pointing to it; another total, another day, other names
+// or a deleted transaction give none. Never blocking.
+func TestParseEntry_PossibleDuplicate_AC0269(t *testing.T) {
+	w := newWorld(t)
+	id := w.record(t, "Makan & Minum", "2026-12-02", "Teh", "pcs", 10000)
+	d := w.parse(t, w.member, "teh 10k")[0]
+	if len(d.Warnings) != 1 || d.Warnings[0].Code != "possible_duplicate" || d.Warnings[0].Duplicate == nil ||
+		d.Warnings[0].Duplicate.TransactionID != id || d.Warnings[0].Duplicate.Title != "Teh" || d.Warnings[0].Duplicate.TransactionDate != "2026-12-02" {
+		t.Fatalf("duplicate warning %+v", d.Warnings)
+	}
+	if len(d.Issues) != 0 {
+		t.Fatalf("a warning is not an issue: %+v", d.Issues)
+	}
+	for _, text := range []string{"teh 12k", "teh 10k kemarin", "kopi 10k", "teh 5k, gula 5k"} {
+		if d := w.parse(t, w.member, text)[0]; len(d.Warnings) != 0 {
+			t.Errorf("%q: %+v", text, d.Warnings)
+		}
+	}
+	status(t, w.e.req("DELETE", "/households/"+w.hid+"/transactions/"+id, w.member, nil, false), 204, "")
+	if d := w.parse(t, w.member, "teh 10k")[0]; len(d.Warnings) != 0 {
+		t.Fatalf("deleted transaction still warns: %+v", d.Warnings)
+	}
 }

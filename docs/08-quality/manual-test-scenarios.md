@@ -2,10 +2,10 @@
 id: MANUAL-TESTS
 title: Manual Test Scenarios
 status: Living
-version: 1.8.0
+version: 1.9.0
 owner: Product Owner
-last_updated: 2026-12-03
-related: [TEST-STRATEGY, US-MVP1]
+last_updated: 2026-12-04
+related: [TEST-STRATEGY, US-MVP1, US-MVP2]
 ---
 
 # Manual Test Scenarios
@@ -340,6 +340,27 @@ on a Monday to see last week close and this week's new target.
 | MT-CP-06 | Record an item bought before at another price, then open Transaksi and its detail. | Badge ↑/↓ with the compact amount; hover or keyboard focus shows "Naik Rp… dari Rp… (tanggal)"; on the row, the largest change and "+N" for the others. |
 | MT-CP-07 | Close and reopen the sheet after using Tulis atau tempel. | It reopens in the last mode used. Editing a transaction always opens the form. |
 | MT-CP-08 | Open **Format tabel Lumbung**, press Salin prompt untuk AI, paste it elsewhere. | The prompt of UX spec MVP 2 §3.1 is copied; "Prompt disalin." shows. |
+
+## 8. Import, chat, recap and price changes — M8–M10 (MVP 2)
+
+Chat scenarios need a real bot: put a token from @BotFather in `services/api/.env`
+(`TELEGRAM_BOT_TOKEN`, never committed or shared) and start the API; or run them against
+the fake Bot API (`TELEGRAM_FAKE=true`, `/api/v1/_test/telegram`).
+
+| ID | Steps | Expected |
+| -- | ----- | -------- |
+| MT-CP-09 | Transaksi → **Impor**, upload a CSV/XLSX from Excel or Google Sheets with a header. | Columns proposed; Periksa groups rows by date + toko; totals and row count shown; Simpan semua records them all (US-032). |
+| MT-CP-10 | Upload the same file again. | "File ini sudah diimpor …" with the date and row count; you can continue or cancel (US-034). |
+| MT-CP-11 | Profil → **Hubungkan Telegram**, open the link on the phone, press Start. | The bot says "Terhubung ke … sebagai …"; Profil shows the Telegram account without a reload (US-024). |
+| MT-CP-12 | Send `teh 10k`, then `teh 10k, gula 15k`. | "✅ Tercatat …" with **Batalkan** within 2 s; one transaction each; they show on Ringkasan (US-028). |
+| MT-CP-13 | Send `kopi 18k #b`, tap **Belanja**. | The bot asks which category; after the tap the question turns into "Tercatat" (US-029). |
+| MT-CP-14 | Send `gula`, then `harga 15k`; send `garam`, then tap **Buang**. | Gula is recorded after the fix; garam is discarded and nothing is recorded (US-029). |
+| MT-CP-15 | Tap **Batalkan** on a recorded reply; send `batal` after another entry. | The reply becomes "↩️ Dibatalkan: …"; the transactions are gone from the web (US-030). |
+| MT-CP-16 | Reply `harga 12k` to a recorded reply; send `tanggal kemarin`, `tambah es batu 5k`, `kategori jajan`. | "✏️ Diubah …" for each valid change; an unknown category lists choices and changes nothing (US-031). |
+| MT-CP-17 | Send `sisa minggu ini`, `hari ini habis berapa`, `transaksi terakhir`, `kapan gajian?`. | Figures match Ringkasan; the last asks for something the bot can answer (US-035). |
+| MT-CP-18 | Send a photo, an XLSX file and `/bantuan`. | Text-only explanation, a pointer to Impor, and examples (US-025). |
+| MT-CP-19 | Leave the recap on over a Monday 07:00 (or start the API later that week); then send `/rekap mati`. | One "📊 Rekap …" for the ended week; nothing more after switching it off; Profil shows Mati (US-036). |
+| MT-CP-20 | Record an item at a new price; open Laporan bulanan. | "Harga berubah bulan ini" lists it with old → new and the badge; the Monday recap lists rises (US-037). |
 
 ### Run log
 

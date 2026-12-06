@@ -19,6 +19,8 @@ type txs struct {
 	lastRange [2]calendar.Date
 	lastLimit int
 	changes   []RangePriceChange
+	dup       *Summary
+	dupNames  []string
 }
 
 func (s *txs) Insert(_ context.Context, t domain.Transaction) error {
@@ -112,6 +114,14 @@ func (s *txs) Recent(_ context.Context, _ ids.ID, upTo calendar.Date, limit int)
 	s.lastRange, s.lastLimit = [2]calendar.Date{upTo, upTo}, limit
 	return nil, nil
 }
+func (s *txs) FindDuplicate(_ context.Context, _ ids.ID, day calendar.Date, total money.IDR, names []string) (Summary, error) {
+	s.dupNames = names
+	if s.dup == nil {
+		return Summary{}, ErrNotFound
+	}
+	return *s.dup, nil
+}
+
 func (s *txs) PriceChanges(_ context.Context, _ ids.ID, from, to calendar.Date) ([]RangePriceChange, error) {
 	s.lastRange = [2]calendar.Date{from, to}
 	return s.changes, nil

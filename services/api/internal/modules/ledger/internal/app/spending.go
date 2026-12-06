@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"strings"
 
@@ -111,4 +112,28 @@ func SortPriceChanges(rows []RangePriceChange) {
 		}
 		return rows[i].Unit < rows[j].Unit
 	})
+}
+
+// FindDuplicate looks for a live transaction on day with the same total and the same item
+// names ignoring case (BR-021 possible_duplicate); found is false when there is none.
+func (uc Spending) FindDuplicate(ctx context.Context, householdID ids.ID, day calendar.Date, total money.IDR, names []string) (Summary, bool, error) {
+	set := map[string]bool{}
+	for _, n := range names {
+		if k := strings.Join(strings.Fields(strings.ToLower(n)), " "); k != "" {
+			set[k] = true
+		}
+	}
+	if len(set) == 0 {
+		return Summary{}, false, nil
+	}
+	keys := make([]string, 0, len(set))
+	for k := range set {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	s, err := uc.Transactions.FindDuplicate(ctx, householdID, day, total, keys)
+	if errors.Is(err, ErrNotFound) {
+		return Summary{}, false, nil
+	}
+	return s, err == nil, err
 }

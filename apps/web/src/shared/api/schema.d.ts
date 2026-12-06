@@ -1267,11 +1267,25 @@ export interface components {
             /** @description The discount amount for `ambiguous_discount`. */
             amount: components["schemas"]["Money"] | null;
         };
+        /**
+         * @description BR-021 warnings: shown, never blocking. `total_mismatch` (SRS-DRF-005) carries the
+         *     stated and computed totals; `possible_duplicate` points to a live transaction of the
+         *     household on the same date with the same total and the same item names.
+         */
         DraftWarning: {
             /** @enum {string} */
-            code: "total_mismatch";
-            stated_amount: components["schemas"]["Money"];
+            code: "total_mismatch" | "possible_duplicate";
+            stated_amount: components["schemas"]["Money"] | null;
             total_amount: components["schemas"]["Money"];
+            duplicate: components["schemas"]["DuplicateRef"] | null;
+        };
+        DuplicateRef: {
+            /** Format: uuid */
+            transaction_id: string;
+            title: string;
+            total_amount: components["schemas"]["Money"];
+            /** Format: date */
+            transaction_date: string;
         };
         DraftNote: {
             /** @enum {string} */

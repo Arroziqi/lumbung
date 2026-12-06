@@ -151,6 +151,9 @@ func TestChat_Record_US028(t *testing.T) {
 	if got := w.tx(t, txID(t, r)); got.Items != 2 || got.Total != 17000 {
 		t.Fatalf("receipt %+v", got)
 	}
+	// BR-021: the same expense again that day is recorded with a "Mungkin dobel" line
+	r = w.tell(t, 601, "teh 10k")
+	wantText(t, r, "⚠️ Mungkin dobel dengan teh Rp10.000")
 	// AC-028-4: a weekday is the latest such day
 	r = w.tell(t, 601, "bakso 25k senin")
 	if got := w.tx(t, txID(t, r)); got.Date != "2026-11-30" {
@@ -172,7 +175,7 @@ func TestChat_Record_US028(t *testing.T) {
 		t.Fatal("chat transaction not listed on the web")
 	}
 	// every text message of a linked user is logged with its text (SRS-CHT-010)
-	if n := w.count(t, `SELECT count(*) FROM capture.telegram_updates WHERE from_id = 601 AND outcome = 'recorded' AND text IS NOT NULL`); n != 6 {
+	if n := w.count(t, `SELECT count(*) FROM capture.telegram_updates WHERE from_id = 601 AND outcome = 'recorded' AND text IS NOT NULL`); n != 7 {
 		t.Fatalf("logged recorded updates %d", n)
 	}
 }

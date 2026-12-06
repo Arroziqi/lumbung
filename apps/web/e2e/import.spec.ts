@@ -43,11 +43,13 @@ test.describe('import', () => {
     await register(page, newUser(info, 'import'));
     await createHousehold(page, 'Keluarga Ani');
     await openImport(page);
+    await expectAccessible(page, 'S-19 Sumber'); // M11.3: every S-19 step
 
     // step 1 → 2: the header is recognized (BR-022) and the mapping proposed
     await uploadCSV(page);
     await expect(page.getByRole('combobox', { name: 'Isi kolom Harga' })).toHaveText('Harga satuan');
     await expect(page.getByRole('combobox', { name: 'Isi kolom Toko' })).toHaveText('Toko');
+    await expectAccessible(page, 'S-19 Kolom');
     await page.getByRole('button', { name: 'Periksa' }).click();
 
     // step 3: BR-023 groups, newest first; Telur has no price (SRS-IMP-005)

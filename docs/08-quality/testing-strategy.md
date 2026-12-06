@@ -2,7 +2,7 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.14.0
+version: 1.17.0
 owner: Tech Lead
 last_updated: 2026-12-03
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
@@ -66,6 +66,13 @@ For every household-scoped operation in the OpenAPI file, a test runs as:
 anonymous (401), non-member (404), member (allowed or 403 per SRS §4), owner (allowed),
 creator vs non-creator for transaction modification. A CI check fails if an operation
 has no authorization test (operation IDs are enumerated from the contract).
+
+Chat paths (MVP 2, SRS MVP 2 §4) are not in the contract. `TestChat_AuthorizationMatrix_SRS4`
+(`capture/chat_authz_integration_test.go`, M11.1) lists them with the roles §4 gives them
+(owner, member, a linked user without a household, an unlinked Telegram user): record,
+question, cancel and correct own, cancel and correct others', button presses, the recap
+switch and unlink. It runs each row through the real poller and the fake Bot API and
+fails when a listed row was not exercised (verified by deleting one).
 
 How it is enforced (`internal/platform/contracttest`, M5.1):
 
@@ -175,6 +182,7 @@ A and AA rules on both viewports. Every violation fails the test; there is no al
 | ---- | --------------- |
 | signed-out screens | S-01 Masuk and S-02 Daftar, each before and after submitting empty (field errors); S-17; S-18 with an invalid link; S-03 with an invalid invitation |
 | household screens with data | S-04; S-05 empty and with a budget and 3 transactions; S-06 open, its category list open (M6), then with field errors; S-08; S-09; the current month's Anggaran; S-10; S-11; S-12; Pengaturan; S-14; S-15; S-16; S-13 with an invitation link shown |
+| MVP 2 screens (in their journeys, M11.3) | S-06 Tulis atau tempel and a draft with issues and a price badge (`a11y.spec.ts`); S-19 Sumber, Kolom and Periksa with an issue (`import.spec.ts`); S-16 with a link code and with the recap switch (`telegram.spec.ts`); S-12 with "Harga berubah bulan ini" rows and badges (`reporting.spec.ts`) |
 
 - **Helper.** `expectAccessible(page, screen)` in `e2e/support/a11y.ts`. It scans a
   screen after its title is visible and its requests have settled. It uses soft
@@ -215,7 +223,8 @@ A and AA rules on both viewports. Every violation fails the test; there is no al
 | Accessibility scan (`e2e/a11y.spec.ts`, part of `pnpm e2e`) | no axe WCAG 2.1 AA violation on any scanned screen, both viewports (§6.1, ADR-0024) |
 | `govulncheck`, dependency audit | no high/critical |
 | Fuzzing of untrusted-input readers (`make fuzz`, CI job `api / check`) | XLSX (`FuzzRead`) and CSV (`FuzzReadCSV`) readers run 30 s each with no panic and no table beyond the SRS-IMP-002 limits (ADR-0028); bad-file cases (ZIP bomb, DOCTYPE, paths outside `xl/`) are plain tests |
-| NFR-01 performance (`make perf`, CI job `api / perf`) | p95 dashboard ≤ 300 ms, record transaction ≤ 200 ms with 10k transactions; CI allows 2× (`PERF_FACTOR=2`) |
+| NFR-01 performance (`make perf`, CI job `api / perf`) | p95 dashboard ≤ 300 ms, record transaction ≤ 200 ms with 10k transactions; the monthly report is held to the dashboard's limit (M10.2b); CI allows 2× (`PERF_FACTOR=2`) |
+| NFR-12 chat reply (`make perf`, CI job `api / perf`) | p95 ≤ 2 s from an update queued in the fake Bot API to the reply delivered back, through the real poller, parser, ledger and outbox, with a 10k-transaction history (`TestPerf_NFR12`, `internal/bootstrap/perf_chat_test.go`; 29 messages, under the SRS-CHT-011 limit; `PERF=1` only, `PERF_FACTOR` applies) |
 | SRS-PRS-007 parse time (`make perf`, CI job `api / perf`) | 50-line entry text ≤ 50 ms per parse (`TestParser_Performance50Lines`, `PERF=1` only, `PERF_FACTOR` applies); not part of the plain test run, which is instrumented for coverage |
 | SRS-IMP-010 import preview (`make perf`, CI job `api / perf`) | 1 000-row CSV preview through the HTTP API ≤ 2 s (`TestImport_Performance1000Rows`, `PERF=1` only, `PERF_FACTOR` applies) |
 

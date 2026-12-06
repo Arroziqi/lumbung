@@ -78,9 +78,30 @@ type issueDTO struct {
 }
 
 type warningDTO struct {
-	Code         string `json:"code"`
-	StatedAmount int64  `json:"stated_amount"`
-	TotalAmount  int64  `json:"total_amount"`
+	Code         string        `json:"code"`
+	StatedAmount *int64        `json:"stated_amount"`
+	TotalAmount  int64         `json:"total_amount"`
+	Duplicate    *duplicateDTO `json:"duplicate"`
+}
+
+type duplicateDTO struct {
+	TransactionID   string `json:"transaction_id"`
+	Title           string `json:"title"`
+	TotalAmount     int64  `json:"total_amount"`
+	TransactionDate string `json:"transaction_date"`
+}
+
+// warning maps a draft warning (BR-021).
+func warning(w parser.Warning) warningDTO {
+	out := warningDTO{Code: w.Code, TotalAmount: w.Total.Int64()}
+	if w.Code == parser.WarningTotalMismatch {
+		v := w.Stated.Int64()
+		out.StatedAmount = &v
+	}
+	if d := w.Duplicate; d != nil {
+		out.Duplicate = &duplicateDTO{TransactionID: d.ID.String(), Title: d.Title, TotalAmount: d.Total.Int64(), TransactionDate: d.Date.String()}
+	}
+	return out
 }
 
 type draftDTO struct {
@@ -160,7 +181,7 @@ func toDraft(d parser.Draft) draftDTO {
 		out.Issues = append(out.Issues, x)
 	}
 	for _, w := range d.Warnings {
-		out.Warnings = append(out.Warnings, warningDTO{Code: w.Code, StatedAmount: w.Stated.Int64(), TotalAmount: w.Total.Int64()})
+		out.Warnings = append(out.Warnings, warning(w))
 	}
 	if d.Mapping != nil {
 		out.Mapping = make([]*string, len(d.Mapping))

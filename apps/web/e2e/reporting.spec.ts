@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { createHousehold } from './support/household';
+import { expectAccessible } from './support/a11y';
 import { choose, newUser, register } from './support/identity';
 import { jakartaDate, openEntry, seedTransactions } from './support/ledger';
 import { expect, test } from './support/test';
@@ -196,6 +197,7 @@ test.describe('reporting', () => {
     await expect(prices.nth(0)).toContainText('Rp28.000 → Rp30.000');
     await expect(prices.nth(0)).toContainText('+Rp2.000');
     await expect(prices.nth(0).getByRole('img', { name: /^telur: Naik Rp2\.000 dari Rp28\.000/ })).toBeVisible();
+    await expectAccessible(page, 'S-12 Laporan bulanan with price changes'); // M11.3
 
     // Weeks: one row per week of the month; this week "Berjalan" with the spending.
     const weeks = page.getByRole('region', { name: 'Per minggu' }).locator('tbody tr');

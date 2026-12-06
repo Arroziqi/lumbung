@@ -69,3 +69,19 @@ export function formFromTransaction(t: Transaction): EntryForm {
     }),
   };
 }
+
+/** One changed item of a transaction (BR-031). */
+export interface ChangedItem {
+  name: string;
+  pc: { previous_unit_price: number; previous_date: string; change: number };
+}
+
+/**
+ * BR-031 rule 4 (AC-037-5): a transaction's changed items, the largest absolute change
+ * first; the row shows the first and "+N" for the others.
+ */
+export function changedItems(items: Transaction['items']): ChangedItem[] {
+  return items
+    .flatMap((it) => (it.price_change ? [{ name: it.name, pc: it.price_change }] : []))
+    .sort((a, b) => Math.abs(b.pc.change) - Math.abs(a.pc.change));
+}
