@@ -7,18 +7,20 @@ import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Field, Input } from '@/shared/ui/field';
 import { Notice } from '@/shared/ui/notice';
-import { useArchiveCategory, useCategories, useCreateCategory, useRenameCategory, type Category } from '../api/categories';
+import { useArchiveCategory, useCategories, useCreateCategory, useRenameCategory, type Category, type CategoryKind } from '../api/categories';
 import { categoryNameSchema } from '../model/schemas';
 import { CategoryIcon } from './category-icon';
 
 /**
  * S-14 Kategori (US-014). Everyone sees active and archived categories; owners add,
  * rename and archive (OQ-06, AC-014-1..4). Archived ones stay on old transactions.
+ * MVP 3: tabs Pengeluaran · Pemasukan (SRS-INC-002, UX spec MVP 3 §2).
  */
 export function CategoriesPage({ householdId, isOwner }: { householdId: string; isOwner: boolean }) {
   const t = useTranslations('ledger.categories');
   const te = useTranslations('errors');
-  const list = useCategories(householdId, true);
+  const [kind, setKind] = useState<CategoryKind>('expense');
+  const list = useCategories(householdId, true, kind);
   const create = useCreateCategory(householdId);
   const rename = useRenameCategory(householdId);
   const archive = useArchiveCategory(householdId);
@@ -40,7 +42,7 @@ export function CategoriesPage({ householdId, isOwner }: { householdId: string; 
     const parsed = categoryNameSchema.safeParse(name);
     if (!parsed.success) return setNameError(fieldMessage(parsed.error.issues[0]?.message));
     try {
-      const c = await create.mutateAsync(parsed.data);
+      const c = await create.mutateAsync({ name: parsed.data, kind });
       setName('');
       setNotice({ tone: 'success', text: t('added', { name: c.name }) });
     } catch (err) {
@@ -156,6 +158,14 @@ export function CategoriesPage({ householdId, isOwner }: { householdId: string; 
   return (
     <>
       <h1 className="text-title text-text">{t('title')}</h1>
+      <div role="group" aria-label={t('kindLabel')} className="flex w-fit rounded-sm bg-surface-muted p-1">
+        {(['expense', 'income'] as const).map((k) => (
+          <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setEditing(null); setNotice(null); }}
+            className="min-h-11 rounded-xs px-4 text-body-sm text-text-muted aria-pressed:bg-surface aria-pressed:font-semibold aria-pressed:text-text aria-pressed:shadow-1 focus-visible:outline-2 focus-visible:outline-focus-ring">
+            {t(k === 'expense' ? 'kindExpense' : 'kindIncome')}
+          </button>
+        ))}
+      </div>
       {isOwner ? null : <Notice tone="info">{t('ownerOnly')}</Notice>}
       {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
       {body}

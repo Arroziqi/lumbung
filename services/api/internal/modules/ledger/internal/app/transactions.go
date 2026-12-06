@@ -75,6 +75,9 @@ func (uc RecordTransaction) Execute(ctx context.Context, a actor.Actor, cmd Reco
 	err = uc.UoW.Do(ctx, func(ctx context.Context) error {
 		var err error
 		category, err = uc.Categories.ForShare(ctx, a.HouseholdID, categoryID)
+		if err == nil && category.IsIncome() { // an expense needs an expense category (SRS-INC-002)
+			err = ErrNotFound
+		}
 		if errors.Is(err, ErrNotFound) { // unknown, or another household's (BR-001)
 			return apperr.Validation(apperr.FieldError{Field: "category_id", Code: "not_found"})
 		}

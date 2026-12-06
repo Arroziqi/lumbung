@@ -449,7 +449,7 @@ export interface paths {
         put?: never;
         /**
          * Create a category (owner)
-         * @description Without `sort_order` the category goes after the existing ones. Active names are unique per household, ignoring case (409 `category_name_taken`).
+         * @description Without `sort_order` the category goes after the existing ones. Active names are unique per household and kind, ignoring case (409 `category_name_taken`). `kind` defaults to `expense` (SRS-INC-002).
          */
         post: operations["createCategory"];
         delete?: never;
@@ -519,7 +519,9 @@ export interface paths {
         };
         /**
          * Transaction history with date, category and text filters
-         * @description Any member. `from`/`to` are inclusive transaction dates; `from` after `to` is 422. Deleted transactions are never listed (SRS-TRX-009).
+         * @description Any member. `from`/`to` are inclusive transaction dates; `from` after `to` is 422.
+         *     Deleted transactions are never listed (SRS-TRX-009). `type` filters expenses or
+         *     income (MVP 3); without it both are listed.
          */
         get: operations["listTransactions"];
         put?: never;
@@ -532,6 +534,32 @@ export interface paths {
          *     `exactly_one_price_required`.
          */
         post: operations["recordTransaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/households/{householdId}/incomes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record income (SRS-INC-001)
+         * @description Any member. Income is a transaction with `type = income` and no items; it never
+         *     counts as spending (SRS-INC-004). `category_id` must be an active income category of
+         *     this household (422 field code `not_found` for another household's or an expense
+         *     category; 409 `category_archived`). It is read, edited and deleted with the
+         *     transaction operations (`amount` instead of `items` when updating).
+         */
+        post: operations["recordIncome"];
         delete?: never;
         options?: never;
         head?: never;
@@ -564,6 +592,8 @@ export interface paths {
          * @description The creator or an owner (SRS-TRX-010; others 403). A stale `version` is 409
          *     `version_conflict` (SRS-TRX-007). Moving to an archived category is 409
          *     `category_archived`; keeping an archived category is allowed (SRS-CAT-004).
+         *     An expense takes `items`, income takes `amount` (the other is 422 `not_allowed`);
+         *     the category must keep the transaction's kind (422 `category_id` `not_found`).
          */
         patch: operations["updateTransaction"];
         trace?: never;
@@ -1078,6 +1108,11 @@ export interface components {
         };
         CreateCategoryRequest: {
             name: string;
+            /**
+             * @default expense
+             * @enum {string}
+             */
+            kind: "expense" | "income";
             icon?: string | null;
             color?: string | null;
             sort_order?: number;
@@ -1092,6 +1127,11 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /**
+             * @description Expense or income category (SRS-INC-002).
+             * @enum {string}
+             */
+            kind: "expense" | "income";
             icon?: string | null;
             color?: string | null;
             sort_order: number;
@@ -1147,8 +1187,19 @@ export interface components {
             notes?: string | null;
             items: components["schemas"]["ItemInput"][];
         };
+        RecordIncomeRequest: {
+            /** Format: uuid */
+            category_id: string;
+            /** Format: date */
+            transaction_date: string;
+            amount: number;
+            description?: string | null;
+            notes?: string | null;
+        };
         UpdateTransactionRequest: {
             version: number;
+            /** @description Income only. */
+            amount?: number;
             /** Format: uuid */
             category_id?: string;
             /** Format: date */
@@ -1160,8 +1211,11 @@ export interface components {
         Transaction: {
             /** Format: uuid */
             id: string;
-            /** @enum {string} */
-            type: "expense";
+            /**
+             * @description Income has no items (MVP 3, SRS-INC-001).
+             * @enum {string}
+             */
+            type: "expense" | "income";
             /**
              * @description Channel the transaction came from (SRS-TRX-015).
              * @enum {string}
@@ -1172,7 +1226,7 @@ export interface components {
             transaction_date: string;
             description?: string | null;
             notes?: string | null;
-            /** @description Σ item subtotals; at most 100 × 1 000 000 000. */
+            /** @description Σ item subtotals for an expense (at most 100 × 1 000 000 000); the amount for income. */
             total_amount: components["schemas"]["Money"];
             items: components["schemas"]["Item"][];
             version: number;
@@ -1199,10 +1253,12 @@ export interface components {
         /**
          * @description Totals computed by the server over all matching transactions, not only this page
          *     (AC-013-1 day totals, AC-013-4 range total). `days` and `months` cover the dates and
-         *     months that appear on this page.
+         *     months that appear on this page. Totals are spending: expenses only (SRS-INC-004);
+         *     `income_amount` is the matching income; counts include both.
          */
         TransactionListSummary: {
             total_amount: components["schemas"]["Money"];
+            income_amount: components["schemas"]["Money"];
             days: {
                 /** Format: date */
                 date: string;
@@ -2429,6 +2485,8 @@ export interface operations {
         parameters: {
             query?: {
                 include_archived?: boolean;
+                /** @description Expense categories by default; `income` for income categories (SRS-INC-002), `all` for both. */
+                kind?: "expense" | "income" | "all";
             };
             header?: never;
             path: {
@@ -2577,6 +2635,7 @@ export interface operations {
     listTransactions: {
         parameters: {
             query?: {
+                type?: "expense" | "income";
                 from?: string;
                 to?: string;
                 category_id?: string;
@@ -2623,6 +2682,44 @@ export interface operations {
         };
         responses: {
             /** @description Recorded. Amounts are computed by the server. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transaction"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    recordIncome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "category_id": "0193b5f0-0000-7000-8000-000000000101",
+                 *       "transaction_date": "2026-12-01",
+                 *       "amount": 5000000,
+                 *       "description": "Gaji Desember"
+                 *     }
+                 */
+                "application/json": components["schemas"]["RecordIncomeRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
             201: {
                 headers: {
                     [name: string]: unknown;

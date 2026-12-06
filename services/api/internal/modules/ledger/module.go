@@ -57,8 +57,8 @@ func New(d Deps) *Module {
 	h := &http.Handlers{
 		ListCategories: app.ListCategories{Deps: core}, CreateCategory: app.CreateCategory{Deps: core},
 		UpdateCategory: app.UpdateCategory{Deps: core}, ArchiveCategory: app.ArchiveCategory{Deps: core},
-		Record: app.RecordTransaction{Deps: core},
-		List:   app.ListTransactions{Deps: core}, Get: app.GetTransaction{Deps: core},
+		Record: app.RecordTransaction{Deps: core}, RecordIncome: app.RecordIncome{Deps: core},
+		List: app.ListTransactions{Deps: core}, Get: app.GetTransaction{Deps: core},
 		Update: app.UpdateTransaction{Deps: core}, Delete: app.DeleteTransaction{Deps: core},
 		Suggest:     app.ListSuggestions{Deps: core},
 		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),

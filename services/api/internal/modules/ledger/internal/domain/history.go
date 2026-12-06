@@ -21,6 +21,8 @@ const (
 type Filter struct {
 	From, To   *calendar.Date
 	CategoryID *ids.ID
+	// Type limits to expenses or income (MVP 3), or nil for both.
+	Type *string
 	// Pattern is a lower-case LIKE pattern for description or item name, or nil.
 	Pattern        *string
 	Page, PageSize int
@@ -29,6 +31,7 @@ type Filter struct {
 // FilterInput is the raw query of listTransactions.
 type FilterInput struct {
 	From, To, CategoryID, Q, Page, PageSize string
+	Type                                    string
 }
 
 // LikePattern turns a search text into a case-insensitive substring pattern, escaping
@@ -79,6 +82,14 @@ func ParseFilter(in FilterInput) (Filter, error) {
 		} else {
 			f.CategoryID = &id
 		}
+	}
+	switch in.Type {
+	case "":
+	case TypeExpense, TypeIncome:
+		t := in.Type
+		f.Type = &t
+	default:
+		errs = append(errs, &apperr.FieldError{Field: "type", Code: "invalid_format"})
 	}
 	if q := strings.TrimSpace(in.Q); q != "" {
 		if utf8.RuneCountInString(q) > maxQuery {

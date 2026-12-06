@@ -69,27 +69,35 @@ func nameTaken(err error) error {
 	return err
 }
 
-func category(id, hid ids.ID, name string, icon, color pgtype.Text, sort int16, def bool, archived pgtype.Timestamptz) domain.Category {
-	return domain.Category{ID: id, HouseholdID: hid, Name: name, Icon: textPtr(icon), Color: textPtr(color), SortOrder: int(sort), IsDefault: def, ArchivedAt: tsPtr(archived)}
+func category(id, hid ids.ID, name string, icon, color pgtype.Text, sort int16, def bool, archived pgtype.Timestamptz, kind string) domain.Category {
+	return domain.Category{ID: id, HouseholdID: hid, Name: name, Icon: textPtr(icon), Color: textPtr(color), SortOrder: int(sort), IsDefault: def, ArchivedAt: tsPtr(archived), Kind: kind}
+}
+
+func kindOf(k string) string {
+	if k == "" {
+		return domain.KindExpense
+	}
+	return k
 }
 
 // Create stores a category; a duplicate active name is app.ErrNameTaken (SRS-CAT-003).
 func (r *Categories) Create(ctx context.Context, c domain.Category, now time.Time) error {
 	return nameTaken(r.q(ctx).CreateCategory(ctx, sqlc.CreateCategoryParams{
 		ID: c.ID, HouseholdID: c.HouseholdID, Name: c.Name, Icon: text(c.Icon), Color: text(c.Color),
-		SortOrder: int16(c.SortOrder), IsDefault: c.IsDefault, CreatedAt: ts(now), //nolint:gosec // sort order is validated to 0–999
+		SortOrder: int16(c.SortOrder), IsDefault: c.IsDefault, Kind: kindOf(c.Kind), CreatedAt: ts(now), //nolint:gosec // sort order is validated to 0–999
 	}))
 }
 
-// List returns categories by sort order, then name (uses ix_categories_household).
-func (r *Categories) List(ctx context.Context, householdID ids.ID, includeArchived bool) ([]domain.Category, error) {
-	rows, err := r.q(ctx).ListCategories(ctx, sqlc.ListCategoriesParams{HouseholdID: householdID, IncludeArchived: includeArchived})
+// List returns categories by sort order, then name (uses ix_categories_household); kind
+// "" lists both kinds.
+func (r *Categories) List(ctx context.Context, householdID ids.ID, includeArchived bool, kind string) ([]domain.Category, error) {
+	rows, err := r.q(ctx).ListCategories(ctx, sqlc.ListCategoriesParams{HouseholdID: householdID, IncludeArchived: includeArchived, Kind: pgtype.Text{String: kind, Valid: kind != ""}})
 	if err != nil {
 		return nil, err
 	}
 	out := make([]domain.Category, 0, len(rows))
 	for _, x := range rows {
-		out = append(out, category(x.ID, x.HouseholdID, x.Name, x.Icon, x.Color, x.SortOrder, x.IsDefault, x.ArchivedAt))
+		out = append(out, category(x.ID, x.HouseholdID, x.Name, x.Icon, x.Color, x.SortOrder, x.IsDefault, x.ArchivedAt, x.Kind))
 	}
 	return out, nil
 }
@@ -103,7 +111,7 @@ func (r *Categories) ForUpdate(ctx context.Context, householdID, categoryID ids.
 	if err != nil {
 		return domain.Category{}, err
 	}
-	return category(x.ID, x.HouseholdID, x.Name, x.Icon, x.Color, x.SortOrder, x.IsDefault, x.ArchivedAt), nil
+	return category(x.ID, x.HouseholdID, x.Name, x.Icon, x.Color, x.SortOrder, x.IsDefault, x.ArchivedAt, x.Kind), nil
 }
 
 // Update saves name, icon, color and sort order.
@@ -134,7 +142,7 @@ func (r *Categories) ForShare(ctx context.Context, householdID, categoryID ids.I
 	if err != nil {
 		return domain.Category{}, err
 	}
-	return category(x.ID, x.HouseholdID, x.Name, x.Icon, x.Color, x.SortOrder, x.IsDefault, x.ArchivedAt), nil
+	return category(x.ID, x.HouseholdID, x.Name, x.Icon, x.Color, x.SortOrder, x.IsDefault, x.ArchivedAt, x.Kind), nil
 }
 
 // Transactions implements app.TransactionRepo.
@@ -148,7 +156,7 @@ func (r *Categories) Transactions() *Transactions { return &Transactions{r} }
 func (r *Transactions) Insert(ctx context.Context, t domain.Transaction) error {
 	q := r.q(ctx)
 	if err := q.InsertTransaction(ctx, sqlc.InsertTransactionParams{
-		ID: t.ID, HouseholdID: t.HouseholdID, CategoryID: t.CategoryID, Source: sourceOf(t.Source), Description: text(t.Description),
+		ID: t.ID, HouseholdID: t.HouseholdID, CategoryID: t.CategoryID, Type: typeOf(t.Type), Source: sourceOf(t.Source), Description: text(t.Description),
 		TransactionDate: pgtype.Date{Time: t.Date.Time(), Valid: true}, Notes: text(t.Notes), TotalAmount: t.Total.Int64(),
 		ItemCount: int16(len(t.Items)), CreatedBy: t.CreatedBy, CreatedAt: ts(t.CreatedAt), //nolint:gosec // 1–100 items, validated
 	}); err != nil {
@@ -170,6 +178,13 @@ func date(d calendar.Date) pgtype.Date { return pgtype.Date{Time: d.Time(), Vali
 
 func dateOf(d pgtype.Date) calendar.Date {
 	return calendar.NewDate(d.Time.Year(), d.Time.Month(), d.Time.Day())
+}
+
+func typeOf(t string) string {
+	if t == "" {
+		return domain.TypeExpense
+	}
+	return t
 }
 
 func filterArgs(f domain.Filter) (from, to pgtype.Date, cat pgtype.UUID, pattern pgtype.Text) {
@@ -201,6 +216,7 @@ type header struct {
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
 	Source          string
+	Type            string
 }
 
 func sourceOf(s string) string {
@@ -215,7 +231,7 @@ func (h header) transaction() domain.Transaction {
 		ID: h.ID, HouseholdID: h.HouseholdID, CategoryID: h.CategoryID, Date: dateOf(h.TransactionDate),
 		Description: textPtr(h.Description), Notes: textPtr(h.Notes), Total: money.IDR(h.TotalAmount), Version: int(h.Version),
 		CreatedBy: h.CreatedBy, UpdatedBy: h.UpdatedBy, CreatedAt: h.CreatedAt.Time.UTC(), UpdatedAt: h.UpdatedAt.Time.UTC(),
-		Source: h.Source,
+		Source: h.Source, Type: h.Type,
 	}
 }
 
@@ -261,7 +277,7 @@ func trimZeros(s string) string {
 func (r *Transactions) List(ctx context.Context, householdID ids.ID, f domain.Filter) ([]domain.Transaction, error) {
 	from, to, cat, pattern := filterArgs(f)
 	rows, err := r.q(ctx).ListTransactions(ctx, sqlc.ListTransactionsParams{
-		HouseholdID: householdID, FromDate: from, ToDate: to, CategoryID: cat, Pattern: pattern,
+		HouseholdID: householdID, FromDate: from, ToDate: to, CategoryID: cat, Pattern: pattern, Type: text(f.Type),
 		PageSize: int32(f.PageSize), PageOffset: int32((f.Page - 1) * f.PageSize), //nolint:gosec // validated: size ≤ 100, page ≤ 1e6
 	})
 	if err != nil {
@@ -274,11 +290,12 @@ func (r *Transactions) List(ctx context.Context, householdID ids.ID, f domain.Fi
 	return r.withItems(ctx, householdID, out)
 }
 
-// Totals counts and sums all matching transactions.
-func (r *Transactions) Totals(ctx context.Context, householdID ids.ID, f domain.Filter) (int, money.IDR, error) {
+// Totals counts all matching transactions and sums their spending and income
+// (SRS-INC-004: totals are expenses only).
+func (r *Transactions) Totals(ctx context.Context, householdID ids.ID, f domain.Filter) (int, money.IDR, money.IDR, error) {
 	from, to, cat, pattern := filterArgs(f)
-	x, err := r.q(ctx).CountTransactions(ctx, sqlc.CountTransactionsParams{HouseholdID: householdID, FromDate: from, ToDate: to, CategoryID: cat, Pattern: pattern})
-	return int(x.Items), money.IDR(x.Total), err
+	x, err := r.q(ctx).CountTransactions(ctx, sqlc.CountTransactionsParams{HouseholdID: householdID, FromDate: from, ToDate: to, CategoryID: cat, Pattern: pattern, Type: text(f.Type)})
+	return int(x.Items), money.IDR(x.Total), money.IDR(x.Income), err
 }
 
 // DayTotals groups the matching transactions of days by date.
@@ -288,7 +305,7 @@ func (r *Transactions) DayTotals(ctx context.Context, householdID ids.ID, f doma
 	for _, d := range days {
 		ds = append(ds, date(d))
 	}
-	rows, err := r.q(ctx).DayTotals(ctx, sqlc.DayTotalsParams{HouseholdID: householdID, FromDate: from, ToDate: to, CategoryID: cat, Pattern: pattern, Days: ds})
+	rows, err := r.q(ctx).DayTotals(ctx, sqlc.DayTotalsParams{HouseholdID: householdID, FromDate: from, ToDate: to, CategoryID: cat, Pattern: pattern, Type: text(f.Type), Days: ds})
 	if err != nil {
 		return nil, err
 	}
@@ -302,7 +319,7 @@ func (r *Transactions) DayTotals(ctx context.Context, householdID ids.ID, f doma
 // MonthTotals groups the matching transactions of periods by month.
 func (r *Transactions) MonthTotals(ctx context.Context, householdID ids.ID, f domain.Filter, periods []string) ([]app.GroupTotal, error) {
 	from, to, cat, pattern := filterArgs(f)
-	rows, err := r.q(ctx).MonthTotals(ctx, sqlc.MonthTotalsParams{HouseholdID: householdID, FromDate: from, ToDate: to, CategoryID: cat, Pattern: pattern, Periods: periods})
+	rows, err := r.q(ctx).MonthTotals(ctx, sqlc.MonthTotalsParams{HouseholdID: householdID, FromDate: from, ToDate: to, CategoryID: cat, Pattern: pattern, Type: text(f.Type), Periods: periods})
 	if err != nil {
 		return nil, err
 	}

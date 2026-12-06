@@ -1,15 +1,16 @@
 -- name: CreateCategory :exec
-INSERT INTO ledger.categories (id, household_id, name, icon, color, sort_order, is_default, created_at, updated_at)
-VALUES (@id, @household_id, @name, @icon, @color, @sort_order, @is_default, @created_at, @created_at);
+INSERT INTO ledger.categories (id, household_id, name, icon, color, sort_order, is_default, kind, created_at, updated_at)
+VALUES (@id, @household_id, @name, @icon, @color, @sort_order, @is_default, @kind, @created_at, @created_at);
 
 -- name: ListCategories :many
-SELECT id, household_id, name, icon, color, sort_order, is_default, archived_at
+SELECT id, household_id, name, icon, color, sort_order, is_default, archived_at, kind
 FROM ledger.categories
 WHERE household_id = @household_id AND (@include_archived::boolean OR archived_at IS NULL)
+  AND (sqlc.narg('kind')::text IS NULL OR kind = sqlc.narg('kind')::text)
 ORDER BY sort_order, lower(name), id;
 
 -- name: GetCategoryForUpdate :one
-SELECT id, household_id, name, icon, color, sort_order, is_default, archived_at
+SELECT id, household_id, name, icon, color, sort_order, is_default, archived_at, kind
 FROM ledger.categories
 WHERE id = @id AND household_id = @household_id
 FOR UPDATE;
@@ -28,7 +29,7 @@ SELECT count(*) FROM ledger.categories WHERE household_id = @household_id;
 
 -- name: GetCategoryForShare :one
 -- Locks the category against a concurrent archive while a transaction uses it (SRS-CAT-004).
-SELECT id, household_id, name, icon, color, sort_order, is_default, archived_at
+SELECT id, household_id, name, icon, color, sort_order, is_default, archived_at, kind
 FROM ledger.categories
 WHERE id = @id AND household_id = @household_id
 FOR SHARE;
@@ -36,7 +37,7 @@ FOR SHARE;
 -- name: InsertTransaction :exec
 INSERT INTO ledger.transactions (id, household_id, category_id, type, source, description, transaction_date, notes,
     total_amount, item_count, version, created_by, updated_by, created_at, updated_at)
-VALUES (@id, @household_id, @category_id, 'expense', @source, @description, @transaction_date, @notes,
+VALUES (@id, @household_id, @category_id, @type, @source, @description, @transaction_date, @notes,
     @total_amount, @item_count, 1, @created_by, @created_by, @created_at, @created_at);
 
 -- name: InsertItem :exec
@@ -48,46 +49,51 @@ VALUES (@id, @transaction_id, @household_id, @position, @name, (@quantity::text)
 
 -- name: ListTransactions :many
 SELECT t.id, t.household_id, t.category_id, t.transaction_date, t.description, t.notes, t.total_amount, t.version,
-       t.created_by, t.updated_by, t.created_at, t.updated_at, t.source
+       t.created_by, t.updated_by, t.created_at, t.updated_at, t.source, t.type
 FROM ledger.transactions t
 WHERE t.household_id = @household_id AND t.deleted_at IS NULL
   AND (sqlc.narg('from_date')::date IS NULL OR t.transaction_date >= sqlc.narg('from_date')::date)
   AND (sqlc.narg('to_date')::date IS NULL OR t.transaction_date <= sqlc.narg('to_date')::date)
   AND (sqlc.narg('category_id')::uuid IS NULL OR t.category_id = sqlc.narg('category_id')::uuid)
+  AND (sqlc.narg('type')::text IS NULL OR t.type = sqlc.narg('type')::text)
   AND (sqlc.narg('pattern')::text IS NULL OR lower(t.description) LIKE sqlc.narg('pattern')::text
        OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE sqlc.narg('pattern')::text))
 ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC
 LIMIT @page_size OFFSET @page_offset;
 
 -- name: CountTransactions :one
-SELECT count(*) AS items, COALESCE(sum(t.total_amount), 0)::bigint AS total
+SELECT count(*) AS items, COALESCE(sum(t.total_amount) FILTER (WHERE t.type = 'expense'), 0)::bigint AS total,
+       COALESCE(sum(t.total_amount) FILTER (WHERE t.type = 'income'), 0)::bigint AS income
 FROM ledger.transactions t
 WHERE t.household_id = @household_id AND t.deleted_at IS NULL
   AND (sqlc.narg('from_date')::date IS NULL OR t.transaction_date >= sqlc.narg('from_date')::date)
   AND (sqlc.narg('to_date')::date IS NULL OR t.transaction_date <= sqlc.narg('to_date')::date)
   AND (sqlc.narg('category_id')::uuid IS NULL OR t.category_id = sqlc.narg('category_id')::uuid)
+  AND (sqlc.narg('type')::text IS NULL OR t.type = sqlc.narg('type')::text)
   AND (sqlc.narg('pattern')::text IS NULL OR lower(t.description) LIKE sqlc.narg('pattern')::text
        OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE sqlc.narg('pattern')::text));
 
 -- name: DayTotals :many
-SELECT t.transaction_date AS day, count(*) AS items, sum(t.total_amount)::bigint AS total
+SELECT t.transaction_date AS day, count(*) AS items, COALESCE(sum(t.total_amount) FILTER (WHERE t.type = 'expense'), 0)::bigint AS total
 FROM ledger.transactions t
 WHERE t.household_id = @household_id AND t.deleted_at IS NULL
   AND (sqlc.narg('from_date')::date IS NULL OR t.transaction_date >= sqlc.narg('from_date')::date)
   AND (sqlc.narg('to_date')::date IS NULL OR t.transaction_date <= sqlc.narg('to_date')::date)
   AND (sqlc.narg('category_id')::uuid IS NULL OR t.category_id = sqlc.narg('category_id')::uuid)
+  AND (sqlc.narg('type')::text IS NULL OR t.type = sqlc.narg('type')::text)
   AND (sqlc.narg('pattern')::text IS NULL OR lower(t.description) LIKE sqlc.narg('pattern')::text
        OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE sqlc.narg('pattern')::text))
   AND t.transaction_date = ANY(@days::date[])
 GROUP BY t.transaction_date;
 
 -- name: MonthTotals :many
-SELECT to_char(t.transaction_date, 'YYYY-MM')::text AS period, count(*) AS items, sum(t.total_amount)::bigint AS total
+SELECT to_char(t.transaction_date, 'YYYY-MM')::text AS period, count(*) AS items, COALESCE(sum(t.total_amount) FILTER (WHERE t.type = 'expense'), 0)::bigint AS total
 FROM ledger.transactions t
 WHERE t.household_id = @household_id AND t.deleted_at IS NULL
   AND (sqlc.narg('from_date')::date IS NULL OR t.transaction_date >= sqlc.narg('from_date')::date)
   AND (sqlc.narg('to_date')::date IS NULL OR t.transaction_date <= sqlc.narg('to_date')::date)
   AND (sqlc.narg('category_id')::uuid IS NULL OR t.category_id = sqlc.narg('category_id')::uuid)
+  AND (sqlc.narg('type')::text IS NULL OR t.type = sqlc.narg('type')::text)
   AND (sqlc.narg('pattern')::text IS NULL OR lower(t.description) LIKE sqlc.narg('pattern')::text
        OR EXISTS (SELECT 1 FROM ledger.transaction_items i WHERE i.transaction_id = t.id AND lower(i.name) LIKE sqlc.narg('pattern')::text))
   AND to_char(t.transaction_date, 'YYYY-MM') = ANY(@periods::text[])
@@ -101,13 +107,13 @@ ORDER BY transaction_id, position;
 
 -- name: GetTransaction :one
 SELECT t.id, t.household_id, t.category_id, t.transaction_date, t.description, t.notes, t.total_amount, t.version,
-       t.created_by, t.updated_by, t.created_at, t.updated_at, t.source
+       t.created_by, t.updated_by, t.created_at, t.updated_at, t.source, t.type
 FROM ledger.transactions t
 WHERE t.id = @id AND t.household_id = @household_id AND t.deleted_at IS NULL;
 
 -- name: GetTransactionForUpdate :one
 SELECT t.id, t.household_id, t.category_id, t.transaction_date, t.description, t.notes, t.total_amount, t.version,
-       t.created_by, t.updated_by, t.created_at, t.updated_at, t.source
+       t.created_by, t.updated_by, t.created_at, t.updated_at, t.source, t.type
 FROM ledger.transactions t
 WHERE t.id = @id AND t.household_id = @household_id AND t.deleted_at IS NULL
 FOR UPDATE;
@@ -137,7 +143,7 @@ ORDER BY t.transaction_date DESC, t.created_at DESC, i.position;
 -- SpendingReader (backend architecture §4.1): Σ total_amount of live expenses per day.
 SELECT transaction_date AS day, sum(total_amount)::bigint AS total
 FROM ledger.transactions
-WHERE household_id = @household_id AND deleted_at IS NULL
+WHERE household_id = @household_id AND deleted_at IS NULL AND type = 'expense'
   AND transaction_date BETWEEN @from_date AND @to_date
 GROUP BY transaction_date
 ORDER BY transaction_date;
@@ -148,7 +154,7 @@ ORDER BY transaction_date;
 SELECT c.id, c.name, c.icon, c.color, c.archived_at, sum(t.total_amount)::bigint AS total
 FROM ledger.transactions t
 JOIN ledger.categories c ON c.id = t.category_id AND c.household_id = t.household_id
-WHERE t.household_id = @household_id AND t.deleted_at IS NULL
+WHERE t.household_id = @household_id AND t.deleted_at IS NULL AND t.type = 'expense'
   AND t.transaction_date BETWEEN @from_date AND @to_date
 GROUP BY c.id
 HAVING sum(t.total_amount) > 0
@@ -164,7 +170,7 @@ SELECT t.id, t.transaction_date, t.description, t.total_amount, t.item_count, t.
                  ORDER BY i.position LIMIT 1), '')::text AS first_item
 FROM ledger.transactions t
 JOIN ledger.categories c ON c.id = t.category_id AND c.household_id = t.household_id
-WHERE t.household_id = @household_id AND t.deleted_at IS NULL AND t.transaction_date <= @up_to
+WHERE t.household_id = @household_id AND t.deleted_at IS NULL AND t.type = 'expense' AND t.transaction_date <= @up_to
 ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC
 LIMIT @row_limit;
 
@@ -193,8 +199,8 @@ ORDER BY t.transaction_date DESC, t.created_at DESC, i.position;
 -- name: LastCategoryOf :many
 -- BR-019 rule 3: the category of the user's most recently recorded live transaction.
 SELECT category_id FROM ledger.transactions
-WHERE household_id = @household_id AND created_by = @user_id AND deleted_at IS NULL
-ORDER BY created_at DESC
+WHERE household_id = @household_id AND created_by = @user_id AND deleted_at IS NULL AND type = 'expense'
+ORDER BY created_at DESC, id DESC -- ids are UUIDv7: a same-instant tie goes to the later one
 LIMIT 1;
 
 -- name: PreviousPrices :many

@@ -37,6 +37,7 @@ type env struct {
 	tokens   *auth.Tokens
 	mu       sync.Mutex
 	recorded []ledger.TransactionRecorded
+	led      *ledger.Module
 }
 
 // newEnv wires identity, household and ledger as bootstrap does, including the
@@ -55,6 +56,7 @@ func newEnv(t *testing.T) *env {
 	ident := identity.New(identity.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Limiter: ratelimit.New(clk)})
 	house := household.New(household.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Users: ident.Directory(), Limiter: ratelimit.New(clk), WebBaseURL: "http://web.test"})
 	led := ledger.New(ledger.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), Users: ident.Directory()})
+	e.led = led
 	bus.Subscribe(household.HouseholdCreated{}.EventName(), "ledger.SeedDefaultCategories", events.SyncInTx, led.SeedDefaultCategories())
 	bus.Subscribe(ledger.TransactionRecorded{}.EventName(), "test.capture", events.AfterCommit, func(ctx context.Context, ev events.Event) error {
 		if database.InTx(ctx) {
@@ -186,7 +188,7 @@ func TestLedger_DefaultCategories(t *testing.T) {
 		}
 	}
 	var n int
-	if err := w.e.pool.QueryRow(context.Background(), `SELECT count(*) FROM ledger.categories WHERE household_id = $1`, w.hid).Scan(&n); err != nil || n != 9 {
+	if err := w.e.pool.QueryRow(context.Background(), `SELECT count(*) FROM ledger.categories WHERE household_id = $1 AND kind = 'expense'`, w.hid).Scan(&n); err != nil || n != 9 {
 		t.Fatalf("rows = %d, %v", n, err)
 	}
 }
@@ -689,8 +691,9 @@ func TestLedger_ContractCoverage(t *testing.T) {
 	t.Run("history", TestLedger_History)
 	t.Run("edit", TestLedger_EditDelete)
 	t.Run("suggestions", TestLedger_Suggestions)
+	t.Run("income", TestLedger_Income)
 	for _, op := range []string{"listCategories", "createCategory", "updateCategory", "archiveCategory", "recordTransaction",
-		"listTransactions", "getTransaction", "updateTransaction", "deleteTransaction", "listItemSuggestions"} {
+		"listTransactions", "getTransaction", "updateTransaction", "deleteTransaction", "listItemSuggestions", "recordIncome"} {
 		if !contracttest.Covered(op) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}

@@ -28,7 +28,17 @@ const (
 
 	// SourceTelegram marks a transaction recorded by chat (SRS-TRX-015).
 	SourceTelegram = "telegram"
+
+	// Transaction types (MVP 3, SRS-INC-001). Income has no items.
+	TypeExpense = "expense"
+	TypeIncome  = "income"
+
+	// MaxIncome bounds one income amount (SRS-INC-001, as a transaction total).
+	MaxIncome = 100_000_000_000
 )
+
+// IsIncome reports income.
+func (t Transaction) IsIncome() bool { return t.Type == TypeIncome }
 
 // MinDate is the earliest transaction date (SRS-TRX-003).
 var MinDate = calendar.NewDate(2000, time.January, 1)
@@ -65,6 +75,7 @@ type Transaction struct {
 	Total       money.IDR
 	Items       []Item
 	Source      string // channel: web or telegram (SRS-TRX-015); empty means web
+	Type        string // TypeExpense or TypeIncome (MVP 3); empty means expense
 	Version     int
 	CreatedBy   ids.ID
 	UpdatedBy   ids.ID

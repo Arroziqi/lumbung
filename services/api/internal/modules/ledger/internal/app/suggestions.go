@@ -49,7 +49,7 @@ func (uc ListSuggestions) Execute(ctx context.Context, a actor.Actor, q, limit s
 	if err != nil {
 		return Suggestions{}, err
 	}
-	cats, err := uc.Categories.List(ctx, a.HouseholdID, false)
+	cats, err := uc.Categories.List(ctx, a.HouseholdID, false, domain.KindExpense)
 	if err != nil {
 		return Suggestions{}, err
 	}

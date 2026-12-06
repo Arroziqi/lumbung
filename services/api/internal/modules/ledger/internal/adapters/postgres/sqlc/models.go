@@ -20,6 +20,7 @@ type LedgerCategory struct {
 	CreatedAt   pgtype.Timestamptz
 	UpdatedAt   pgtype.Timestamptz
 	ArchivedAt  pgtype.Timestamptz
+	Kind        string
 }
 
 type LedgerTransaction struct {
