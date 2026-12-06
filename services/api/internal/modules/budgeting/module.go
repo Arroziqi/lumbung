@@ -1,5 +1,5 @@
-// Package budgeting is the budgeting bounded context: monthly budgets and adaptive
-// weekly targets. Only this root package is public; internal/ is private to the module.
+// Package budgeting is the budgeting bounded context: the household's budget periods,
+// period budgets and adaptive weekly targets. Only this root package is public; internal/ is private to the module.
 package budgeting
 
 import (
@@ -45,22 +45,27 @@ type Module struct {
 	http    *http.Handlers
 	correct app.RebalanceOnCorrection
 	reader  BudgetReader
+	periods PeriodReader
 }
 
 // New constructs the module.
 func New(d Deps) *Module {
 	core := &app.Deps{
-		UoW: d.UoW, Budgets: postgres.New(d.UoW), Spending: spending{d.Spending}, Users: users{d.Users},
+		UoW: d.UoW, Budgets: postgres.New(d.UoW), Periods: postgres.NewPeriods(d.UoW), Spending: spending{d.Spending}, Users: users{d.Users},
 		Households: households{d.Members}, Clock: d.Clock,
 	}
-	return &Module{correct: app.RebalanceOnCorrection{Deps: core}, reader: reader{app.ReadBudget{Deps: core}}, http: &http.Handlers{
+	return &Module{correct: app.RebalanceOnCorrection{Deps: core}, reader: reader{app.ReadBudget{Deps: core}}, periods: periods{core}, http: &http.Handlers{
 		Put: app.PutBudget{Deps: core}, Get: app.GetBudget{Deps: core}, List: app.ListBudgets{Deps: core}, Revisions: app.ListRevisions{Deps: core},
+		Settings: app.GetPeriodSettings{Deps: core}, Change: app.ChangeStartDay{Deps: core}, Cancel: app.CancelPeriodChange{Deps: core},
 		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
 	}}
 }
 
 // Budgets returns the BudgetReader contract for reporting.
 func (m *Module) Budgets() BudgetReader { return m.reader }
+
+// Periods returns the PeriodReader contract for reporting and capture (ADR-0031).
+func (m *Module) Periods() PeriodReader { return m.periods }
 
 // Routes mounts the module's HTTP endpoints under /api/v1.
 func (m *Module) Routes(r chi.Router) { m.http.Routes(r) }

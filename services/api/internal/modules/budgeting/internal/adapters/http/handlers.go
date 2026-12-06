@@ -1,5 +1,5 @@
 // Package http exposes the budgeting endpoints of contracts/openapi/openapi.yaml under
-// /households/{householdId}/budgets. Handlers decode, call one use case and map the result.
+// /households/{householdId}/budgets and /households/{householdId}/budget-period. Handlers decode, call one use case and map the result.
 package http
 
 import (
@@ -13,6 +13,7 @@ import (
 
 	"lumbung/services/api/internal/kernel/actor"
 	"lumbung/services/api/internal/kernel/apperr"
+	"lumbung/services/api/internal/kernel/calendar"
 	"lumbung/services/api/internal/modules/budgeting/internal/app"
 	"lumbung/services/api/internal/platform/auth"
 	"lumbung/services/api/internal/platform/httpserver"
@@ -24,6 +25,9 @@ type Handlers struct {
 	Get           app.GetBudget
 	List          app.ListBudgets
 	Revisions     app.ListRevisions
+	Settings      app.GetPeriodSettings
+	Change        app.ChangeStartDay
+	Cancel        app.CancelPeriodChange
 	RequireAuth   func(http.Handler) http.Handler
 	RequireMember func(http.Handler) http.Handler
 }
@@ -36,6 +40,12 @@ func (h *Handlers) Routes(r chi.Router) {
 		r.Get("/{period}", h.get)
 		r.Put("/{period}", h.put)
 		r.Get("/{period}/revisions", h.revisions)
+	})
+	r.Route("/households/{householdId}/budget-period", func(r chi.Router) {
+		r.Use(h.RequireAuth, h.RequireMember)
+		r.Get("/", h.settings)
+		r.Put("/", h.changeStartDay)
+		r.Delete("/pending-change", h.cancelChange)
 	})
 }
 
@@ -52,6 +62,8 @@ func rfc3339(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 type budgetDTO struct {
 	ID              string `json:"id"`
 	Period          string `json:"period"`
+	PeriodStart     string `json:"period_start"`
+	PeriodEnd       string `json:"period_end"`
 	Amount          int64  `json:"amount"`
 	Currency        string `json:"currency"`
 	CurrentRevision int    `json:"current_revision"`
@@ -59,7 +71,8 @@ type budgetDTO struct {
 }
 
 func toBudget(s app.Stored) budgetDTO {
-	return budgetDTO{ID: s.ID.String(), Period: s.Budget.Period.String(), Amount: int64(s.Budget.Amount), Currency: "IDR", CurrentRevision: s.Revision, UpdatedAt: rfc3339(s.UpdatedAt)}
+	p := s.Budget.Period
+	return budgetDTO{ID: s.ID.String(), Period: p.String(), PeriodStart: p.Start.String(), PeriodEnd: p.End.String(), Amount: int64(s.Budget.Amount), Currency: "IDR", CurrentRevision: s.Revision, UpdatedAt: rfc3339(s.UpdatedAt)}
 }
 
 type segmentDTO struct {
@@ -185,4 +198,79 @@ func (h *Handlers) revisions(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"data": out})
+}
+
+type periodDTO struct {
+	Period       string `json:"period"`
+	Start        string `json:"start"`
+	End          string `json:"end"`
+	DayCount     int    `json:"day_count"`
+	IsTransition bool   `json:"is_transition"`
+}
+
+func toPeriod(p calendar.Period, transition bool) periodDTO {
+	return periodDTO{Period: p.String(), Start: p.Start.String(), End: p.End.String(), DayCount: p.Days(), IsTransition: transition}
+}
+
+func toSettings(s app.PeriodSettings) map[string]any {
+	var pending any
+	if c := s.Pending; c != nil {
+		var tp any
+		if c.Transition != nil {
+			tp = toPeriod(*c.Transition, true)
+		}
+		var sug *int64
+		if c.Suggested != nil {
+			v := int64(*c.Suggested)
+			sug = &v
+		}
+		pending = map[string]any{"start_day": c.StartDay, "effective_from": c.EffectiveFrom.String(), "transition_period": tp, "suggested_amount": sug}
+	}
+	return map[string]any{"start_day": s.StartDay, "current_period": toPeriod(s.Current, s.CurrentIsTransition), "pending_change": pending}
+}
+
+func (h *Handlers) settings(w http.ResponseWriter, r *http.Request) {
+	a, ok := actorOf(w, r)
+	if !ok {
+		return
+	}
+	s, err := h.Settings.Execute(r.Context(), a)
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, toSettings(s))
+}
+
+func (h *Handlers) changeStartDay(w http.ResponseWriter, r *http.Request) {
+	a, ok := actorOf(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		StartDay *int `json:"start_day"`
+	}
+	if err := httpserver.DecodeJSON(r, &in); err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	s, err := h.Change.Execute(r.Context(), a, in.StartDay)
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, toSettings(s))
+}
+
+func (h *Handlers) cancelChange(w http.ResponseWriter, r *http.Request) {
+	a, ok := actorOf(w, r)
+	if !ok {
+		return
+	}
+	s, err := h.Cancel.Execute(r.Context(), a)
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, toSettings(s))
 }

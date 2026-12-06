@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"lumbung/services/api/internal/kernel/calendar"
+	"lumbung/services/api/internal/modules/budgeting/internal/domain"
 )
 
 func date(s string) calendar.Date {
@@ -43,7 +44,7 @@ func TestCorrectionPeriod(t *testing.T) {
 			for _, s := range tt.dates {
 				ds = append(ds, date(s))
 			}
-			p, ok := CorrectionPeriod(date(tt.today), ds...)
+			p, ok := CorrectionPeriod(domain.Timeline{}, date(tt.today), ds...)
 			if ok != tt.want {
 				t.Fatalf("ok = %v; want %v", ok, tt.want)
 			}
@@ -51,5 +52,18 @@ func TestCorrectionPeriod(t *testing.T) {
 				t.Fatalf("period = %s", p)
 			}
 		})
+	}
+}
+
+// SRS-PER-003: with periods starting on the 25th, the current period is 25 Jan – 24 Feb.
+func TestCorrectionPeriod_StartDay25(t *testing.T) {
+	t.Parallel()
+	tl := domain.NewTimeline([]domain.PeriodChange{{EffectiveFrom: date("2026-01-25"), StartDay: 25}})
+	p, ok := CorrectionPeriod(tl, date("2027-02-17"), date("2027-01-28"))
+	if !ok || p != (calendar.Period{Start: date("2027-01-25"), End: date("2027-02-24")}) {
+		t.Fatalf("period = %+v, %v", p, ok)
+	}
+	if _, ok := CorrectionPeriod(tl, date("2027-02-17"), date("2027-01-24")); ok {
+		t.Fatal("a date of the previous period moved targets")
 	}
 }

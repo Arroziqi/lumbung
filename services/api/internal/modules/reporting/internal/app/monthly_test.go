@@ -15,7 +15,7 @@ import (
 func TestGetMonthlyReport(t *testing.T) {
 	dash, sp, _, bud, a := setup("2026-11-18T03:00:00Z")
 	uc := GetMonthlyReport(dash)
-	nov := calendar.Period{Year: 2026, Month: time.November}
+	nov := calendar.Month(2026, time.November)
 	target := money.IDR(200)
 	bud.have[nov] = domain.Budget{Period: nov, Amount: 1_000, Segments: []domain.Segment{{Segment: calendar.Segments(nov)[2], Period: nov, Target: &target}}}
 	r, err := uc.Execute(context.Background(), a, "2026-11")

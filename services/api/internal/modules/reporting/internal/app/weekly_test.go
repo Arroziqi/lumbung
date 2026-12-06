@@ -50,7 +50,7 @@ func TestGetWeeklyReport_ReadsTheWeekBeforeAndEveryMonth(t *testing.T) {
 	if sp.from != date("2026-10-19") || sp.to != date("2026-11-22") || len(r.Weeks) != 4 {
 		t.Fatalf("read %s..%s, %d weeks", sp.from, sp.to, len(r.Weeks))
 	}
-	if len(bud.asked) != 2 || bud.asked[0] != (calendar.Period{Year: 2026, Month: time.October}) || bud.asked[1].Month != time.November {
+	if len(bud.asked) != 2 || bud.asked[0] != (calendar.Month(2026, time.October)) || bud.asked[1].Start.Month() != time.November {
 		t.Fatalf("asked %v", bud.asked)
 	}
 	if r.TotalActual != 470 || r.Weeks[3].Change.Amount != 330 {

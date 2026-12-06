@@ -101,9 +101,12 @@ func detail(s Stored, actual domain.Actuals) Detail {
 
 // load locks, reconciles and persists the budget of p (ADR-0007; SRS-BUD-010).
 func (d *Deps) load(ctx context.Context, a actor.Actor, p calendar.Period, now time.Time) (Stored, domain.Actuals, error) {
-	s, err := d.Budgets.ForUpdate(ctx, a.HouseholdID, p)
+	s, err := d.Budgets.ForUpdate(ctx, a.HouseholdID, p.Start)
 	if err != nil {
 		return Stored{}, nil, err
+	}
+	if s.Budget.Period != p { // a future budget left behind by a start-day change (OQ-30)
+		return Stored{}, nil, ErrNotFound
 	}
 	actual, _, err := d.actuals(ctx, a.HouseholdID, p)
 	if err != nil {
@@ -112,15 +115,6 @@ func (d *Deps) load(ctx context.Context, a actor.Actor, p calendar.Period, now t
 	before := snapshot(s.Budget)
 	changes := s.Budget.Reconcile(today(a, now), actual)
 	return s, actual, d.persist(ctx, &s, before, changes, nil, now)
-}
-
-// ParsePeriod reads a "YYYY-MM" path value.
-func ParsePeriod(s string) (calendar.Period, error) {
-	p, err := calendar.ParsePeriod(s)
-	if err != nil || p.Year < 2000 || p.Year > 9999 {
-		return calendar.Period{}, apperr.Validation(apperr.FieldError{Field: "period", Code: "invalid_format"})
-	}
-	return p, nil
 }
 
 // PutCmd sets the budget of a period.
@@ -142,12 +136,16 @@ func (uc PutBudget) Execute(ctx context.Context, a actor.Actor, cmd PutCmd) (Det
 	}
 	now := uc.Clock.Now().UTC()
 	td := today(a, now)
-	p, err := ParsePeriod(cmd.Period)
+	tl, err := uc.timeline(ctx, a.HouseholdID)
+	if err != nil {
+		return Detail{}, err
+	}
+	p, err := ResolvePeriod(tl, cmd.Period)
 	if err != nil {
 		return Detail{}, err
 	}
 	var errs []apperr.FieldError
-	if p.First().After(td.Period().Add(monthsAhead).First()) {
+	if cur := tl.PeriodOf(td).Start; p.Start.After(calendar.NewDate(cur.Year(), cur.Month()+monthsAhead, cur.Day())) {
 		errs = append(errs, apperr.FieldError{Field: "period", Code: "period_too_far"})
 	}
 	if cmd.Amount == nil {
@@ -252,7 +250,7 @@ type GetBudget struct{ *Deps }
 
 // Execute reconciles under the row lock before reading (budget engine §4.5).
 func (uc GetBudget) Execute(ctx context.Context, a actor.Actor, period string) (Detail, error) {
-	p, err := ParsePeriod(period)
+	p, err := uc.resolve(ctx, a.HouseholdID, period)
 	if err != nil {
 		return Detail{}, err
 	}
@@ -271,23 +269,32 @@ func (uc GetBudget) Execute(ctx context.Context, a actor.Actor, period string) (
 	return out, err
 }
 
-// ListBudgets returns the budgets of a year, each reconciled (any member).
+// ListBudgets returns the budgets whose period starts in a year, each reconciled (any
+// member).
 type ListBudgets struct{ *Deps }
 
-// Execute validates the year (2000–9999) and reconciles every budget it returns.
+// Execute validates the year (2000–9999) and reconciles every budget it returns. A
+// future budget left behind by a start-day change is not listed (OQ-30).
 func (uc ListBudgets) Execute(ctx context.Context, a actor.Actor, year int) ([]Stored, error) {
 	if year < 2000 || year > 9999 {
 		return nil, apperr.Validation(apperr.FieldError{Field: "year", Code: "out_of_range"})
 	}
 	var out []Stored
 	err := uc.UoW.Do(ctx, func(ctx context.Context) error {
-		periods, err := uc.Budgets.PeriodsOfYear(ctx, a.HouseholdID, year)
+		tl, err := uc.timeline(ctx, a.HouseholdID)
+		if err != nil {
+			return err
+		}
+		stored, err := uc.Budgets.Periods(ctx, a.HouseholdID, calendar.NewDate(year, time.January, 1), calendar.NewDate(year+1, time.January, 1))
 		if err != nil {
 			return err
 		}
 		now := uc.Clock.Now().UTC()
-		for _, p := range periods {
-			s, _, err := uc.load(ctx, a, p, now)
+		for _, sp := range stored {
+			if tl.PeriodOf(sp.Period.Start) != sp.Period {
+				continue
+			}
+			s, _, err := uc.load(ctx, a, sp.Period, now)
 			if err != nil {
 				return err
 			}
@@ -309,12 +316,12 @@ type ListRevisions struct{ *Deps }
 
 // Execute answers not_found when the period has no budget.
 func (uc ListRevisions) Execute(ctx context.Context, a actor.Actor, period string) ([]RevisionView, error) {
-	p, err := ParsePeriod(period)
+	p, err := uc.resolve(ctx, a.HouseholdID, period)
 	if err != nil {
 		return nil, err
 	}
-	id, err := uc.Budgets.ID(ctx, a.HouseholdID, p)
-	if errors.Is(err, ErrNotFound) {
+	id, stored, err := uc.Budgets.ID(ctx, a.HouseholdID, p.Start)
+	if errors.Is(err, ErrNotFound) || (err == nil && stored != p) {
 		return nil, apperr.NotFound()
 	}
 	if err != nil {

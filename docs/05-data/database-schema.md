@@ -2,7 +2,7 @@
 id: DB-SCHEMA
 title: Database Schema — PostgreSQL
 status: Living
-version: 1.20.0
+version: 1.21.0
 owner: Tech Lead
 last_updated: 2026-12-06
 related: [ADR-0003, ADR-0004, ADR-0005, ADR-0012, DOMAIN-MODEL]
@@ -348,17 +348,18 @@ CREATE SCHEMA budgeting;
 CREATE TABLE budgeting.monthly_budgets (
     id                UUID PRIMARY KEY,
     household_id      UUID        NOT NULL,                    -- ref: household.households
-    period_year       SMALLINT    NOT NULL,
-    period_month      SMALLINT    NOT NULL,
+    period_start      DATE        NOT NULL,                    -- the period's key (ADR-0031)
+    period_end        DATE        NOT NULL,                    -- stored: a past period never changes
     amount            BIGINT      NOT NULL,
     currency          CHAR(3)     NOT NULL DEFAULT 'IDR',
     current_revision  INTEGER     NOT NULL DEFAULT 1,
     created_by        UUID        NOT NULL,                    -- ref: identity.users
     created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT uq_monthly_budgets_period UNIQUE (household_id, period_year, period_month),
-    CONSTRAINT ck_monthly_budgets_year   CHECK (period_year BETWEEN 2000 AND 9999),
-    CONSTRAINT ck_monthly_budgets_month  CHECK (period_month BETWEEN 1 AND 12),
+    CONSTRAINT uq_monthly_budgets_period UNIQUE (household_id, period_start),
+    CONSTRAINT ck_monthly_budgets_period CHECK (
+        period_start >= DATE '2000-01-01' AND period_start < DATE '10000-01-01'
+        AND period_end >= period_start AND period_end - period_start <= 30),
     CONSTRAINT ck_monthly_budgets_amount CHECK (amount BETWEEN 0 AND 1000000000000),
     CONSTRAINT ck_monthly_budgets_currency CHECK (currency = 'IDR')
 );
@@ -386,9 +387,9 @@ CREATE TABLE budgeting.weekly_allocations (
     target_amount      BIGINT,                                 -- NULL = untracked
     status             VARCHAR(10) NOT NULL,
     revision_number    INTEGER     NOT NULL DEFAULT 1,
+    superseded_at      TIMESTAMPTZ,                            -- set when a future budget is refitted (OQ-30)
     created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT uq_allocations_segment UNIQUE (monthly_budget_id, segment_start),
     CONSTRAINT ck_allocations_target  CHECK (target_amount IS NULL OR target_amount >= 0),
     CONSTRAINT ck_allocations_status  CHECK (status IN ('planned', 'current', 'closed')),
     CONSTRAINT ck_allocations_segment CHECK (
@@ -398,6 +399,8 @@ CREATE TABLE budgeting.weekly_allocations (
         AND segment_start <= segment_end
         AND day_count = segment_end - segment_start + 1)
 );
+CREATE UNIQUE INDEX uq_allocations_segment ON budgeting.weekly_allocations
+    (monthly_budget_id, segment_start) WHERE superseded_at IS NULL;
 CREATE INDEX ix_allocations_household_range ON budgeting.weekly_allocations
     (household_id, segment_start, segment_end);
 
@@ -414,12 +417,46 @@ CREATE TABLE budgeting.weekly_allocation_revisions (
     CONSTRAINT ck_allocation_revisions_reason CHECK (reason IN
         ('initial_allocation', 'week_rollover', 'budget_changed', 'transaction_correction'))
 );
+
+-- MVP 3 (ADR-0031, BR-033): start-day changes. Start day 1 until the first row; regular
+-- periods are derived, transition periods are stored here.
+CREATE TABLE budgeting.period_changes (
+    id              UUID        PRIMARY KEY,
+    household_id    UUID        NOT NULL,                     -- ref: household.households
+    effective_from  DATE        NOT NULL,                     -- the day after the period it was made in
+    start_day       SMALLINT    NOT NULL,
+    transition_end  DATE,                                     -- NULL: no transition period
+    created_by      UUID        NOT NULL,                     -- ref: identity.users
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_period_changes_from UNIQUE (household_id, effective_from),
+    CONSTRAINT ck_period_changes_day  CHECK (start_day BETWEEN 1 AND 28),
+    CONSTRAINT ck_period_changes_transition CHECK (
+        transition_end IS NULL
+        OR (transition_end >= effective_from AND transition_end - effective_from <= 30))
+);
 ```
+
+Budget periods (MVP 3, M12.3, ADR-0031): a budget's key is its period's start date and its
+end is stored, so a period that began is never recomputed (SRS-PER-004). The period
+containing a date is the transition period of the last change in effect, if the date is in
+it, else the regular period of that change's start day (budget engine §9). A change made
+during period P takes effect on P.end + 1; the pending change (`effective_from` after
+today, at most one) is deleted when replaced or cancelled — it is not history yet. Changes
+of one household are serialized with a transaction advisory lock. A budget already set for
+a future period whose end moves keeps its amount: its allocation rows get `superseded_at`
+(they and their revisions stay) and new rows get an `initial_allocation` revision by the
+owner (OQ-30). A future budget whose start is no longer a period start stays in the table
+and is not read.
 
 Revision tables are append-only: the application never issues `UPDATE`/`DELETE` on
 them. (A later hardening step MAY revoke those privileges from the app role.)
 
-Migrations: `0002_create_budgets.sql` (all four tables — M3). Every operation locks
+Migrations: `0002_create_budgets.sql` (all four tables — M3); `0003_budget_periods.sql`
+(M12.3: `period_start`/`period_end` from `period_year`/`period_month` — `2026-12` →
+`2026-12-01..2026-12-31`, data only, every amount, revision and target kept; the year and
+month columns dropped; `superseded_at` with the partial unique index; `period_changes`.
+Down restores the year and month, lossless for start day 1; tested on a copy of the
+Product Owner's data). Every operation locks
 `monthly_budgets` `FOR UPDATE`, reconciles, then writes one allocation revision per
 changed target (rollovers with `triggered_by` NULL) and updates the allocation rows whose
 target, status or revision moved. A concurrent first `PUT` hits
@@ -649,8 +686,9 @@ link codes after 24 hours; imports at `expires_at` (SRS-IMP-011).
 | Price changes over a range (BR-031 rule 5, `PriceChangesInRange`: last in range vs last before, or first in range; `DISTINCT ON` name + unit ignoring case) | ledger | household's live items up to the range end (`ix_items_household_name`); the monthly report is measured in `make perf` (10 000 transactions: p95 ≈ 90 ms locally, held to the dashboard's 300 ms) |
 | Segments intersecting range | budgeting | `ix_allocations_household_range` |
 | Resolve membership / get household for member | household | `uq_members_active` |
-| Budget of a period (locked), budgets of a year | budgeting | `uq_monthly_budgets_period` |
-| Allocations of a budget | budgeting | `uq_allocations_segment` |
+| Budget of a period by start date (locked), budgets starting in a range, latest budget before a date | budgeting | `uq_monthly_budgets_period` |
+| Allocations of a budget (not superseded) | budgeting | `uq_allocations_segment` (partial) |
+| Start-day changes of a household | budgeting | `uq_period_changes_from` |
 | Spending per day of a period (SpendingReader) | ledger | `ix_transactions_household_date` |
 | Households of a user (oldest membership first) | household | `ix_members_user` |
 | Members of a household; lock its owner rows (BR-013) | household | `uq_members_active` (`household_id` prefix) |
@@ -680,6 +718,7 @@ link codes after 24 hours; imports at `expires_at` (SRS-IMP-011).
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.21.0 | 2026-12-06 | budgeting migration 0003: budgets keyed by `period_start` with `period_end` (data migration from year and month), allocation `superseded_at`, `period_changes` (M12.3, ADR-0031, SRS-PER-001..004, OQ-30). |
 | 1.20.0 | 2026-12-06 | ledger migration 0006: categories `kind` (names unique per kind), transactions `type` allows `income` with no items, `ix_transactions_household_type_date`, income categories seeded for existing households; every spending read filters `type = 'expense'` (M12.1, SRS-INC-001..004). |
 | 1.19.0 | 2026-12-04 | Query catalog: ledger price changes over a range (M10.2b, SRS-TRX-019). No schema change. |
 | 1.18.0 | 2026-12-04 | capture migration 0009: `recap_enabled`, `last_recap_week`, recap outcomes (M10.2a, SRS-RCP-001..004). |

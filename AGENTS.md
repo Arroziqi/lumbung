@@ -32,7 +32,9 @@ MVP 1 is a web app: a Next.js frontend (`apps/web`) and a Go modular-monolith AP
   from `mvp3` and their PRs target `mvp3`. `main` stays a working MVP 2 that the Product
   Owner uses; MVP 3 code reaches `main` only when the Product Owner says so.
 - **Progress:** M12.0 (prototype) merged to main (#54). M12.1 (ledger income) → `mvp3` (#55).
-- **Next:** M12.2 (income by chat, `sisa uang`, S-05 Pemasukan & sisa), then M12.3 (budget period).
+  M12.2 (income by chat, `sisa uang`) → `mvp3` (#56). M12.3 (budget period: kernel, settings,
+  transition periods, migration, API) → `mvp3`.
+- **Next:** M12.4 (periods in reporting, the recap and questions; S-22; labels by range).
 
 The local environment is native (no Docker, ADR-0017). Database schema, API contract, and domain model are `Living`: refine them
 alongside the code when development reveals problems (documentation standards §1).

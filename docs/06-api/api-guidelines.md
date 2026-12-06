@@ -2,9 +2,9 @@
 id: API-GUIDELINES
 title: API Design Guidelines
 status: Accepted
-version: 1.4.0
+version: 1.5.0
 owner: Tech Lead
-last_updated: 2026-11-29
+last_updated: 2026-12-06
 related: [ADR-0008, API-CONTRACT]
 ---
 
@@ -106,7 +106,8 @@ module. When a module is extracted, its tagged paths move with it.
 Field-level codes (in `errors[].code`): `required`, `too_short`, `too_long`,
 `invalid_format`, `must_be_positive`, `out_of_range`, `too_many_decimals`,
 `date_in_future`, `date_too_old`, `exactly_one_price_required`, `too_many_items`,
-`invalid_timezone`, `period_too_far`, `not_found` (a referenced resource, e.g.
+`invalid_timezone`, `period_too_far`, `not_period_start` (a budget period path value that
+does not start one of the household's periods, ADR-0031), `not_found` (a referenced resource, e.g.
 `category_id`, is not in this household).
 
 Import codes (MVP 2, `startImport`/`getImport` on field `source` or `sheet`,

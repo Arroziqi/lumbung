@@ -108,7 +108,7 @@ func TestPeriod(t *testing.T) {
 // Monday–Sunday week, and there are 4–6 of them (BR-005, budget engine §2).
 func TestSegments_PropertiesEveryMonth(t *testing.T) {
 	t.Parallel()
-	for p := (Period{Year: 2000, Month: time.January}); p.Year <= 2100; p = p.Add(1) {
+	for p := Month(2000, time.January); p.Start.Year() <= 2100; p = p.Add(1) {
 		segs := Segments(p)
 		if n := len(segs); n < 4 || n > 6 {
 			t.Fatalf("%s: %d segments", p, n)
@@ -131,5 +131,42 @@ func TestSegments_PropertiesEveryMonth(t *testing.T) {
 		if !segs[len(segs)-1].End.Equal(p.Last()) || sum != p.Days() {
 			t.Fatalf("%s: segments end %s, Σ days %d; want %s, %d", p, segs[len(segs)-1].End, sum, p.Last(), p.Days())
 		}
+	}
+}
+
+// BR-032: regular periods by start day, keys and API forms (ADR-0031).
+func TestPeriodOf_BR032(t *testing.T) {
+	t.Parallel()
+	d := func(s string) Date {
+		v, err := ParseDate(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	tests := []struct {
+		date       string
+		s          int
+		start, end string
+		str        string
+	}{
+		{"2026-12-09", 1, "2026-12-01", "2026-12-31", "2026-12"},
+		{"2026-12-09", 25, "2026-11-25", "2026-12-24", "2026-11-25"},
+		{"2026-12-25", 25, "2026-12-25", "2027-01-24", "2026-12-25"},
+		{"2026-01-10", 28, "2025-12-28", "2026-01-27", "2025-12-28"},
+		{"2024-02-29", 28, "2024-02-28", "2024-03-27", "2024-02-28"},
+		{"2027-03-01", 2, "2027-02-02", "2027-03-01", "2027-02-02"},
+	}
+	for _, tt := range tests {
+		p := PeriodOf(d(tt.date), tt.s)
+		if p.Start.String() != tt.start || p.End.String() != tt.end || p.String() != tt.str || p.Key() != tt.start || !p.Contains(d(tt.date)) {
+			t.Errorf("PeriodOf(%s, %d) = %s..%s %q", tt.date, tt.s, p.Start, p.End, p.String())
+		}
+	}
+	if NextDayOn(d("2026-12-25"), 1) != d("2027-01-01") || NextDayOn(d("2027-01-01"), 25) != d("2027-01-25") || NextDayOn(d("2027-01-25"), 25) != d("2027-01-25") {
+		t.Fatal("NextDayOn")
+	}
+	if p, _ := ParsePeriod("2026-11"); p != Month(2026, time.November) || !p.IsMonth() || p.Days() != 30 || p.Add(2) != Month(2027, time.January) {
+		t.Fatalf("Month: %+v", p)
 	}
 }

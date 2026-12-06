@@ -16,7 +16,7 @@ func (w world) state(t *testing.T) string {
 	ctx := context.Background()
 	var out []string
 	rows, err := w.e.pool.Query(ctx, `
-		SELECT b.period_year, b.period_month, b.amount, b.current_revision, r.revision_number, r.amount
+		SELECT EXTRACT(YEAR FROM b.period_start)::int, EXTRACT(MONTH FROM b.period_start)::int, b.amount, b.current_revision, r.revision_number, r.amount
 		FROM budgeting.monthly_budgets b JOIN budgeting.monthly_budget_revisions r ON r.monthly_budget_id = b.id
 		WHERE b.household_id = $1 ORDER BY 1, 2, 5`, w.hid)
 	if err != nil {

@@ -12,20 +12,36 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deletePendingPeriodChanges = `-- name: DeletePendingPeriodChanges :exec
+DELETE FROM budgeting.period_changes
+WHERE household_id = $1 AND effective_from > $2
+`
+
+type DeletePendingPeriodChangesParams struct {
+	HouseholdID uuid.UUID
+	Today       pgtype.Date
+}
+
+// A change that has not taken effect is replaced, never history (BR-033 rule 4).
+func (q *Queries) DeletePendingPeriodChanges(ctx context.Context, arg DeletePendingPeriodChangesParams) error {
+	_, err := q.db.Exec(ctx, deletePendingPeriodChanges, arg.HouseholdID, arg.Today)
+	return err
+}
+
 const getBudget = `-- name: GetBudget :one
-SELECT id, amount, current_revision, created_at, updated_at
+SELECT id, period_end, amount, current_revision, created_at, updated_at
 FROM budgeting.monthly_budgets
-WHERE household_id = $1 AND period_year = $2 AND period_month = $3
+WHERE household_id = $1 AND period_start = $2
 `
 
 type GetBudgetParams struct {
 	HouseholdID uuid.UUID
-	PeriodYear  int16
-	PeriodMonth int16
+	PeriodStart pgtype.Date
 }
 
 type GetBudgetRow struct {
 	ID              uuid.UUID
+	PeriodEnd       pgtype.Date
 	Amount          int64
 	CurrentRevision int32
 	CreatedAt       pgtype.Timestamptz
@@ -33,10 +49,11 @@ type GetBudgetRow struct {
 }
 
 func (q *Queries) GetBudget(ctx context.Context, arg GetBudgetParams) (GetBudgetRow, error) {
-	row := q.db.QueryRow(ctx, getBudget, arg.HouseholdID, arg.PeriodYear, arg.PeriodMonth)
+	row := q.db.QueryRow(ctx, getBudget, arg.HouseholdID, arg.PeriodStart)
 	var i GetBudgetRow
 	err := row.Scan(
 		&i.ID,
+		&i.PeriodEnd,
 		&i.Amount,
 		&i.CurrentRevision,
 		&i.CreatedAt,
@@ -46,20 +63,20 @@ func (q *Queries) GetBudget(ctx context.Context, arg GetBudgetParams) (GetBudget
 }
 
 const getBudgetForUpdate = `-- name: GetBudgetForUpdate :one
-SELECT id, amount, current_revision, created_at, updated_at
+SELECT id, period_end, amount, current_revision, created_at, updated_at
 FROM budgeting.monthly_budgets
-WHERE household_id = $1 AND period_year = $2 AND period_month = $3
+WHERE household_id = $1 AND period_start = $2
 FOR UPDATE
 `
 
 type GetBudgetForUpdateParams struct {
 	HouseholdID uuid.UUID
-	PeriodYear  int16
-	PeriodMonth int16
+	PeriodStart pgtype.Date
 }
 
 type GetBudgetForUpdateRow struct {
 	ID              uuid.UUID
+	PeriodEnd       pgtype.Date
 	Amount          int64
 	CurrentRevision int32
 	CreatedAt       pgtype.Timestamptz
@@ -68,10 +85,11 @@ type GetBudgetForUpdateRow struct {
 
 // Budget engine §4: every operation locks the monthly budget row (SRS-BUD-010).
 func (q *Queries) GetBudgetForUpdate(ctx context.Context, arg GetBudgetForUpdateParams) (GetBudgetForUpdateRow, error) {
-	row := q.db.QueryRow(ctx, getBudgetForUpdate, arg.HouseholdID, arg.PeriodYear, arg.PeriodMonth)
+	row := q.db.QueryRow(ctx, getBudgetForUpdate, arg.HouseholdID, arg.PeriodStart)
 	var i GetBudgetForUpdateRow
 	err := row.Scan(
 		&i.ID,
+		&i.PeriodEnd,
 		&i.Amount,
 		&i.CurrentRevision,
 		&i.CreatedAt,
@@ -148,15 +166,15 @@ func (q *Queries) InsertAllocationRevision(ctx context.Context, arg InsertAlloca
 }
 
 const insertBudget = `-- name: InsertBudget :exec
-INSERT INTO budgeting.monthly_budgets (id, household_id, period_year, period_month, amount, current_revision, created_by, created_at, updated_at)
+INSERT INTO budgeting.monthly_budgets (id, household_id, period_start, period_end, amount, current_revision, created_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, 1, $6, $7, $7)
 `
 
 type InsertBudgetParams struct {
 	ID          uuid.UUID
 	HouseholdID uuid.UUID
-	PeriodYear  int16
-	PeriodMonth int16
+	PeriodStart pgtype.Date
+	PeriodEnd   pgtype.Date
 	Amount      int64
 	CreatedBy   uuid.UUID
 	CreatedAt   pgtype.Timestamptz
@@ -166,8 +184,8 @@ func (q *Queries) InsertBudget(ctx context.Context, arg InsertBudgetParams) erro
 	_, err := q.db.Exec(ctx, insertBudget,
 		arg.ID,
 		arg.HouseholdID,
-		arg.PeriodYear,
-		arg.PeriodMonth,
+		arg.PeriodStart,
+		arg.PeriodEnd,
 		arg.Amount,
 		arg.CreatedBy,
 		arg.CreatedAt,
@@ -203,10 +221,63 @@ func (q *Queries) InsertBudgetRevision(ctx context.Context, arg InsertBudgetRevi
 	return err
 }
 
+const insertPeriodChange = `-- name: InsertPeriodChange :exec
+INSERT INTO budgeting.period_changes (id, household_id, effective_from, start_day, transition_end, created_by, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+`
+
+type InsertPeriodChangeParams struct {
+	ID            uuid.UUID
+	HouseholdID   uuid.UUID
+	EffectiveFrom pgtype.Date
+	StartDay      int16
+	TransitionEnd pgtype.Date
+	CreatedBy     uuid.UUID
+	CreatedAt     pgtype.Timestamptz
+}
+
+func (q *Queries) InsertPeriodChange(ctx context.Context, arg InsertPeriodChangeParams) error {
+	_, err := q.db.Exec(ctx, insertPeriodChange,
+		arg.ID,
+		arg.HouseholdID,
+		arg.EffectiveFrom,
+		arg.StartDay,
+		arg.TransitionEnd,
+		arg.CreatedBy,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const lastBudgetBefore = `-- name: LastBudgetBefore :one
+SELECT period_start, period_end, amount FROM budgeting.monthly_budgets
+WHERE household_id = $1 AND period_start < $2
+ORDER BY period_start DESC
+LIMIT 1
+`
+
+type LastBudgetBeforeParams struct {
+	HouseholdID uuid.UUID
+	Before      pgtype.Date
+}
+
+type LastBudgetBeforeRow struct {
+	PeriodStart pgtype.Date
+	PeriodEnd   pgtype.Date
+	Amount      int64
+}
+
+func (q *Queries) LastBudgetBefore(ctx context.Context, arg LastBudgetBeforeParams) (LastBudgetBeforeRow, error) {
+	row := q.db.QueryRow(ctx, lastBudgetBefore, arg.HouseholdID, arg.Before)
+	var i LastBudgetBeforeRow
+	err := row.Scan(&i.PeriodStart, &i.PeriodEnd, &i.Amount)
+	return i, err
+}
+
 const listAllocations = `-- name: ListAllocations :many
 SELECT id, week_start, segment_start, segment_end, day_count, target_amount, status, revision_number
 FROM budgeting.weekly_allocations
-WHERE monthly_budget_id = $1
+WHERE monthly_budget_id = $1 AND superseded_at IS NULL
 ORDER BY segment_start
 `
 
@@ -251,29 +322,37 @@ func (q *Queries) ListAllocations(ctx context.Context, monthlyBudgetID uuid.UUID
 }
 
 const listBudgetPeriods = `-- name: ListBudgetPeriods :many
-SELECT period_month FROM budgeting.monthly_budgets
-WHERE household_id = $1 AND period_year = $2
-ORDER BY period_month
+SELECT period_start, period_end, amount FROM budgeting.monthly_budgets
+WHERE household_id = $1 AND period_start >= $2 AND period_start < $3
+ORDER BY period_start
 `
 
 type ListBudgetPeriodsParams struct {
 	HouseholdID uuid.UUID
-	PeriodYear  int16
+	FromDate    pgtype.Date
+	ToDate      pgtype.Date
 }
 
-func (q *Queries) ListBudgetPeriods(ctx context.Context, arg ListBudgetPeriodsParams) ([]int16, error) {
-	rows, err := q.db.Query(ctx, listBudgetPeriods, arg.HouseholdID, arg.PeriodYear)
+type ListBudgetPeriodsRow struct {
+	PeriodStart pgtype.Date
+	PeriodEnd   pgtype.Date
+	Amount      int64
+}
+
+// Budgets whose period starts in [from, to).
+func (q *Queries) ListBudgetPeriods(ctx context.Context, arg ListBudgetPeriodsParams) ([]ListBudgetPeriodsRow, error) {
+	rows, err := q.db.Query(ctx, listBudgetPeriods, arg.HouseholdID, arg.FromDate, arg.ToDate)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []int16
+	var items []ListBudgetPeriodsRow
 	for rows.Next() {
-		var period_month int16
-		if err := rows.Scan(&period_month); err != nil {
+		var i ListBudgetPeriodsRow
+		if err := rows.Scan(&i.PeriodStart, &i.PeriodEnd, &i.Amount); err != nil {
 			return nil, err
 		}
-		items = append(items, period_month)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -322,6 +401,65 @@ func (q *Queries) ListBudgetRevisions(ctx context.Context, monthlyBudgetID uuid.
 	return items, nil
 }
 
+const listPeriodChanges = `-- name: ListPeriodChanges :many
+SELECT effective_from, start_day, transition_end
+FROM budgeting.period_changes
+WHERE household_id = $1
+ORDER BY effective_from
+`
+
+type ListPeriodChangesRow struct {
+	EffectiveFrom pgtype.Date
+	StartDay      int16
+	TransitionEnd pgtype.Date
+}
+
+func (q *Queries) ListPeriodChanges(ctx context.Context, householdID uuid.UUID) ([]ListPeriodChangesRow, error) {
+	rows, err := q.db.Query(ctx, listPeriodChanges, householdID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPeriodChangesRow
+	for rows.Next() {
+		var i ListPeriodChangesRow
+		if err := rows.Scan(&i.EffectiveFrom, &i.StartDay, &i.TransitionEnd); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockPeriodChanges = `-- name: LockPeriodChanges :exec
+SELECT pg_advisory_xact_lock(hashtextextended('budgeting.period_changes:' || $1::text, 0))
+`
+
+// Serializes start-day changes of one household (BR-033 rule 4).
+func (q *Queries) LockPeriodChanges(ctx context.Context, householdID string) error {
+	_, err := q.db.Exec(ctx, lockPeriodChanges, householdID)
+	return err
+}
+
+const supersedeAllocations = `-- name: SupersedeAllocations :exec
+UPDATE budgeting.weekly_allocations SET superseded_at = $1, updated_at = $1
+WHERE monthly_budget_id = $2 AND superseded_at IS NULL
+`
+
+type SupersedeAllocationsParams struct {
+	SupersededAt    pgtype.Timestamptz
+	MonthlyBudgetID uuid.UUID
+}
+
+// OQ-30: a future budget refitted to new period dates keeps its old rows, marked.
+func (q *Queries) SupersedeAllocations(ctx context.Context, arg SupersedeAllocationsParams) error {
+	_, err := q.db.Exec(ctx, supersedeAllocations, arg.SupersededAt, arg.MonthlyBudgetID)
+	return err
+}
+
 const updateAllocation = `-- name: UpdateAllocation :exec
 UPDATE budgeting.weekly_allocations
 SET target_amount = $1, status = $2, revision_number = $3, updated_at = $4
@@ -364,6 +502,28 @@ func (q *Queries) UpdateBudgetAmount(ctx context.Context, arg UpdateBudgetAmount
 	_, err := q.db.Exec(ctx, updateBudgetAmount,
 		arg.Amount,
 		arg.CurrentRevision,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.HouseholdID,
+	)
+	return err
+}
+
+const updateBudgetPeriodEnd = `-- name: UpdateBudgetPeriodEnd :exec
+UPDATE budgeting.monthly_budgets SET period_end = $1, updated_at = $2
+WHERE id = $3 AND household_id = $4
+`
+
+type UpdateBudgetPeriodEndParams struct {
+	PeriodEnd   pgtype.Date
+	UpdatedAt   pgtype.Timestamptz
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+}
+
+func (q *Queries) UpdateBudgetPeriodEnd(ctx context.Context, arg UpdateBudgetPeriodEndParams) error {
+	_, err := q.db.Exec(ctx, updateBudgetPeriodEnd,
+		arg.PeriodEnd,
 		arg.UpdatedAt,
 		arg.ID,
 		arg.HouseholdID,

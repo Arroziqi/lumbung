@@ -47,13 +47,26 @@ type Revision struct {
 	CreatedAt time.Time
 }
 
-// BudgetRepo stores budgets; every call is scoped to one household (BR-001).
+// StoredPeriod is a budget's stored period and amount.
+type StoredPeriod struct {
+	Period calendar.Period
+	Amount money.IDR
+}
+
+// BudgetRepo stores budgets keyed by their period's start date (ADR-0031); every call is
+// scoped to one household (BR-001).
 type BudgetRepo interface {
-	// ForUpdate locks and loads the budget of the period with its allocations, or ErrNotFound.
-	ForUpdate(ctx context.Context, householdID ids.ID, p calendar.Period) (Stored, error)
-	// ID returns the budget's ID without locking, or ErrNotFound.
-	ID(ctx context.Context, householdID ids.ID, p calendar.Period) (ids.ID, error)
-	PeriodsOfYear(ctx context.Context, householdID ids.ID, year int) ([]calendar.Period, error)
+	// ForUpdate locks and loads the budget of the period starting on start with its
+	// current allocations, or ErrNotFound. Budget.Period is the stored range.
+	ForUpdate(ctx context.Context, householdID ids.ID, start calendar.Date) (Stored, error)
+	// ID returns the budget's ID and stored period without locking, or ErrNotFound.
+	ID(ctx context.Context, householdID ids.ID, start calendar.Date) (ids.ID, calendar.Period, error)
+	// Periods lists the budgets whose period starts in [from, to), by start.
+	Periods(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]StoredPeriod, error)
+	// LastBefore returns the budget with the latest period start before d.
+	LastBefore(ctx context.Context, householdID ids.ID, d calendar.Date) (StoredPeriod, bool, error)
+	// Refit stores a future budget refitted to new period dates (OQ-30).
+	Refit(ctx context.Context, s Stored, now time.Time) error
 	// Insert stores a new budget and its allocation rows; ErrExists on a concurrent create.
 	Insert(ctx context.Context, s Stored, createdBy ids.ID, now time.Time) error
 	UpdateAmount(ctx context.Context, s Stored, now time.Time) error
@@ -61,6 +74,15 @@ type BudgetRepo interface {
 	Revisions(ctx context.Context, budgetID ids.ID) ([]Revision, error)
 	SaveAllocation(ctx context.Context, a Alloc, s domain.Segment, now time.Time) error
 	AddAllocationRevision(ctx context.Context, a Alloc, target *money.IDR, reason domain.Reason, by *ids.ID, now time.Time) error
+}
+
+// PeriodRepo stores the household's start-day changes (BR-033).
+type PeriodRepo interface {
+	Changes(ctx context.Context, householdID ids.ID) ([]domain.PeriodChange, error)
+	// Lock serializes start-day changes of one household until the transaction ends.
+	Lock(ctx context.Context, householdID ids.ID) error
+	DeletePending(ctx context.Context, householdID ids.ID, today calendar.Date) error
+	Insert(ctx context.Context, householdID ids.ID, c domain.PeriodChange, by ids.ID, now time.Time) error
 }
 
 // Spending reads actual spending per day from ledger (SpendingReader, BR-004).
@@ -97,6 +119,7 @@ type Clock interface{ Now() time.Time }
 type Deps struct {
 	UoW        UnitOfWork
 	Budgets    BudgetRepo
+	Periods    PeriodRepo
 	Spending   Spending
 	Users      Users
 	Households Households

@@ -2,7 +2,7 @@
 id: DELIVERY-PLAN-MVP3
 title: Delivery Plan — MVP 3
 status: Accepted
-version: 1.2.0
+version: 1.3.0
 owner: Product Owner
 last_updated: 2026-12-06
 related: [PRD-MVP3, SRS-MVP3, US-MVP3, DELIVERY-PLAN-MVP2, TEST-STRATEGY]
@@ -102,6 +102,7 @@ item history; reminders need both.
 
 | Date | Note |
 | ---- | ---- |
+| 2026-12-06 | M12.3 (branch `feat/budget-period`): kernel `calendar.Period` is a date range `[Start, End]` keyed by `Start` (`Month`, `PeriodOf`, `NextDayOn`); budgeting migration 0003 (budgets keyed by `period_start` with `period_end`, `period_changes`, allocation `superseded_at`); `Timeline` with `ChangeStartDay` and `SuggestedBudget` (BR-033); `GET`/`PUT /budget-period`, `DELETE /budget-period/pending-change` (owner), period path values `YYYY-MM-DD` or `YYYY-MM`, 422 `not_period_start`, `period_start`/`period_end` on budgets (contract 1.21.0); `PeriodReader` contract for M12.4; corrections use the household's period. OQ-30 raised, recommendation (a) implemented. Reporting, capture and the web still use calendar months (M12.4). Tests: golden vectors TV-013..TV-018 (TV-001..TV-012 unchanged), `TestPeriods_US040` (AC-040-1..3, 5, 6 through HTTP), `TestPeriods_Authorization`, `TestMigration0003_PeriodKeys`; migration up and down run on a copy of the Product Owner's data (3 budgets, every amount, revision and target identical). |
 | 2026-12-06 | M12.2 (branch `feat/income-chat`): ledger `IncomeReader` and `HistoryReader.Income`, `TransactionWriter.RecordIncome`/`UpdateIncome`; reporting `savings` on the dashboard (income, spending, net, rate; contract 1.20.0) and on `OverviewReader`; capture parser `ParseIncome`/`LooksLikeIncome` (BR-036), chat income with **Batalkan**, "Ini pemasukan?" with **Pemasukan**/**Pengeluaran**, income corrections, `sisa uang`/`pemasukan bulan ini` (SRS-CHT-015); web S-05 **Pemasukan & sisa** with the empty state and **Catat pemasukan**. SRS MVP 3 1.0.1 (BR-036 made precise). Tests: parser and chat unit tests, `TestChat_Income_US039`, `TestChat_SavingsQuestion_US041`, `TestDashboard_Savings_US041`, Playwright E2E-16b. |
 | 2026-12-06 | M12.1 (branch `feat/ledger-income`): ledger migration 0006 (`kind`, income `type` with no items, defaults Gaji/Usaha/Lainnya), `POST /incomes`, `kind` and `type` filters, `income_amount` in the list summary, `amount` on income updates (contract 1.19.0); spending reads filter `type = 'expense'`; web S-06 type switch and income form, S-08 income rows and **Jenis** filter, S-09 income detail, S-14 tabs. Tests: `TestLedger_Income` (income never in spending: Actual, ByDay, ByCategory, Recent, TopItems, events), unit tests, Playwright **E2E-16**. |
 | 2026-12-06 | M12.0 (branch `design/mvp3-prototype`): prototype screens S-21..S-26, the S-05 cards, the S-06 type switch and navigation with Dapur (OQ-29); tokens 2.3.0 (`income-*`, aliases of `primary-*`); design system 1.5.0; style guide section. Checks: overflow and error scan `[]` on both viewports and all states including the new routes; light and dark. Approved by the Product Owner and merged (#54). |

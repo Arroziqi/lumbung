@@ -150,8 +150,8 @@ func budget(p calendar.Period, amount int64, targets []*money.IDR, today calenda
 // November and December segments; actual covers the whole week.
 func TestWeekView_AcrossTwoMonths(t *testing.T) {
 	today := d("2026-12-02")
-	nov := budget(calendar.Period{Year: 2026, Month: time.November}, 3_000_000, []*money.IDR{idr(100_000), idr(700_000), idr(700_000), idr(700_000), idr(700_000), idr(100_000)}, today)
-	dec := budget(calendar.Period{Year: 2026, Month: time.December}, 3_100_000, []*money.IDR{idr(600_000), idr(700_000), idr(700_000), idr(700_000), idr(400_000)}, today)
+	nov := budget(calendar.Month(2026, time.November), 3_000_000, []*money.IDR{idr(100_000), idr(700_000), idr(700_000), idr(700_000), idr(700_000), idr(100_000)}, today)
+	dec := budget(calendar.Month(2026, time.December), 3_100_000, []*money.IDR{idr(600_000), idr(700_000), idr(700_000), idr(700_000), idr(400_000)}, today)
 	spent := table(map[string]int64{"2026-11-29": 1, "2026-11-30": 50_000, "2026-12-01": 600_000, "2026-12-06": 160_000, "2026-12-07": 3})
 	w := WeekView(d("2026-11-30"), []Budget{nov, dec}, today, spent)
 	if *w.Target != 700_000 || w.Actual != 810_000 || *w.Difference != -110_000 || *w.Remaining != 0 || !w.Over {
@@ -198,7 +198,7 @@ func TestWeekView_StatusOfTheWholeWeek_OQ13(t *testing.T) {
 // An untracked segment (ended before the budget existed) contributes no target.
 func TestWeekView_UntrackedSegment(t *testing.T) {
 	today := d("2026-11-18")
-	nov := budget(calendar.Period{Year: 2026, Month: time.November}, 1_000_000, []*money.IDR{nil, nil, nil, idr(250_000), idr(250_000), idr(500_000)}, today)
+	nov := budget(calendar.Month(2026, time.November), 1_000_000, []*money.IDR{nil, nil, nil, idr(250_000), idr(250_000), idr(500_000)}, today)
 	w := WeekView(d("2026-11-09"), []Budget{nov}, today, table(map[string]int64{"2026-11-10": 40}))
 	if w.Target != nil || !w.Untracked || w.Status != "closed" || w.Actual != 40 || len(w.Segments) != 1 {
 		t.Fatalf("untracked: %+v", w)
@@ -213,7 +213,7 @@ func TestWeekView_UntrackedSegment(t *testing.T) {
 // (the first with the week before the range); totals over the weeks.
 func TestWeekly_AC_019(t *testing.T) {
 	today := d("2026-11-18")
-	nov := budget(calendar.Period{Year: 2026, Month: time.November}, 3_000_000, []*money.IDR{nil, nil, nil, idr(500_000), idr(500_000), idr(100_000)}, today)
+	nov := budget(calendar.Month(2026, time.November), 3_000_000, []*money.IDR{nil, nil, nil, idr(500_000), idr(500_000), idr(100_000)}, today)
 	spent := table(map[string]int64{"2026-11-01": 7, "2026-11-04": 500_000, "2026-11-11": 0, "2026-11-17": 450_000})
 	r := Weekly(d("2026-11-05"), d("2026-11-30"), []Budget{nov}, today, spent)
 	if !r.From.Equal(d("2026-11-02")) || !r.To.Equal(d("2026-12-06")) || len(r.Weeks) != 5 {
@@ -247,7 +247,7 @@ func TestWeekly_AC_019(t *testing.T) {
 
 // US-020 / US-021: one entry per segment of the month, with the budget's (frozen) targets.
 func TestMonthWeeks(t *testing.T) {
-	p := calendar.Period{Year: 2026, Month: time.November}
+	p := calendar.Month(2026, time.November)
 	today := d("2026-11-18")
 	b := budget(p, 1_000_000, []*money.IDR{nil, idr(300_000), idr(250_000), idr(250_000), idr(150_000), idr(50_000)}, today)
 	spent := table(map[string]int64{"2026-10-31": 9, "2026-11-01": 20_000, "2026-11-03": 350_000, "2026-11-17": 100_000, "2026-12-01": 9})

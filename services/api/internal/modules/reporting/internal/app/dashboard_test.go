@@ -104,7 +104,7 @@ func setup(now string) (GetDashboard, *fakeSpending, *fakeTx, *fakeBudgets, acto
 func TestGetDashboard_TodayInTheHouseholdTimezone(t *testing.T) {
 	// 17:30 UTC on the 17th is already the 18th in Jakarta (BR-005).
 	uc, sp, tx, bud, a := setup("2026-11-17T17:30:00Z")
-	nov := calendar.Period{Year: 2026, Month: time.November}
+	nov := calendar.Month(2026, time.November)
 	amt := money.IDR(1_000)
 	bud.have[nov] = domain.Budget{Period: nov, Amount: amt}
 	d, err := uc.Execute(context.Background(), a, "")
@@ -135,7 +135,7 @@ func TestGetDashboard_ReadsEveryTouchedMonth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(bud.asked) != 2 || bud.asked[0].Month != time.December || bud.asked[1].Month != time.November {
+	if len(bud.asked) != 2 || bud.asked[0].Start.Month() != time.December || bud.asked[1].Start.Month() != time.November {
 		t.Fatalf("asked %v", bud.asked)
 	}
 	if sp.from != date("2026-11-23") || sp.to != date("2026-12-31") || d.Month.Budget != nil || d.CurrentWeek.Actual != 5 {
