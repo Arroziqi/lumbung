@@ -1,7 +1,7 @@
 ---
 id: ADR-0033
 title: Reminders by chat through capture's outbox and job runner
-status: Proposed
+status: Accepted
 date: 2026-12-06
 deciders: [Product Owner, Tech Lead]
 ---

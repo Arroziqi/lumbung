@@ -1,8 +1,8 @@
 ---
 id: US-MVP3
 title: User Stories and Acceptance Criteria — MVP 3
-status: Draft
-version: 0.1.0
+status: Accepted
+version: 1.0.0
 owner: Product Owner
 last_updated: 2026-12-06
 related: [PRD-MVP3, SRS-MVP3, US-MVP2]
@@ -185,4 +185,5 @@ Satisfies: SRS-NTF-001..004, SRS-CHT-016, BR-038 · Priority: Must
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.0.0 | 2026-12-06 | Accepted by the Product Owner. |
 | 0.1.0 | 2026-12-06 | First draft from SRS MVP 3 0.1.0. |

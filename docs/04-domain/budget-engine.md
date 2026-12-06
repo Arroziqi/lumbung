@@ -198,7 +198,7 @@ S6 Nov 30 [1 d]). **Dec 2026** starts Tuesday (segments: 1–6 [6], 7–13, 14�
 - Persisted rows: `weekly_allocations` (current state) and
   `weekly_allocation_revisions` (history). See database schema.
 
-## 9. Budget periods (MVP 3, Proposed — ADR-0031)
+## 9. Budget periods (MVP 3 — ADR-0031)
 
 From MVP 3 a period is the household's **budget period** (SRS MVP 3 BR-032, BR-033)
 instead of the calendar month. Everything in §1–§8 holds with "month" read as "budget

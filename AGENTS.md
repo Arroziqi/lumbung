@@ -24,7 +24,11 @@ MVP 1 is a web app: a Next.js frontend (`apps/web`) and a Go modular-monolith AP
   (`docs/08-quality/release-readiness-mvp2.md`).
 - **Production deployment, the releases and the pilot are on hold until the end**
   (OQ-09, Product Owner). The API runs locally. Phase 4 covers MVP 1 and MVP 2 together.
-- **Next:** MVP 3 planning (started 2026-12-06, documents `*-mvp3.md` once accepted).
+- **MVP 3 planning was accepted on 2026-12-06.** MVP 3 adds income, a payday budget
+  period, trends, a forecast, rule-based insights, meals and shopping, and reminders by
+  chat. Its documents are PRD/SRS/stories `*-mvp3.md`, ADR-0031..0034, the UX spec
+  additions, budget engine §9 and `docs/09-engineering/delivery-plan-mvp3.md`.
+- **Next:** M12.0 (design prototype for MVP 3), then M12 (income and the budget period).
 
 The local environment is native (no Docker, ADR-0017). Database schema, API contract, and domain model are `Living`: refine them
 alongside the code when development reveals problems (documentation standards §1).
@@ -82,9 +86,10 @@ If your tool does not load skills automatically, open the `SKILL.md` file and fo
 | household | households, members, invitations | `…/modules/household` | `features/household` | `household` |
 | ledger | categories, transactions, items | `…/modules/ledger` | `features/ledger` | `ledger` |
 | budgeting | monthly budgets, revisions, weekly allocations | `…/modules/budgeting` | `features/budgeting` | `budgeting` |
-| reporting | dashboard, weekly/monthly reports (read-only) | `…/modules/reporting` | `features/reporting` | none |
+| reporting | dashboard, weekly/monthly reports, trends, forecast, insights (read-only; MVP 3) | `…/modules/reporting` | `features/reporting` | `reporting` (insight dismissals only, ADR-0034) |
 | notification | outgoing email | `…/modules/notification` | none | none |
-| capture | entry parser, drafts, import, Telegram links and chat (MVP 2, ADR-0025) | `…/modules/capture` | `features/capture` | `capture` |
+| capture | entry parser, drafts, import, Telegram links and chat, reminders (MVP 2–3, ADR-0025, ADR-0033) | `…/modules/capture` | `features/capture` | `capture` |
+| planning | recipes, meal plans, shopping lists and plans, store sections (MVP 3, ADR-0032) | `…/modules/planning` | `features/planning` | `planning` |
 
 Never reach into another module's `internal/` folder or tables. Use its public contract.
 
@@ -122,7 +127,7 @@ Never reach into another module's `internal/` folder or tables. Use its public c
 | 0 | Foundation documents | All docs in `docs/README.md` reach `Accepted` or `Living` (UX spec excepted); blocking open questions resolved. **Done 2026-11-25.** |
 | 1 | UI/UX design | Wireframes and design tokens agreed, UX spec `Accepted`. **Done 2026-11-29.** |
 | 2 | Technical foundation | Repos scaffolded per architecture docs, CI green, auth working. **Done 2026-11-30** (deployment items wait for OQ-09). |
-| 3 | Feature implementation | Milestones in `docs/09-engineering/delivery-plan.md` (MVP 1: M1–M6 done) and `delivery-plan-mvp2.md` (MVP 2: M7–M11). |
+| 3 | Feature implementation | Milestones in `docs/09-engineering/delivery-plan.md` (MVP 1: M1–M6 done), `delivery-plan-mvp2.md` (MVP 2: M7–M11 done) and `delivery-plan-mvp3.md` (MVP 3: M12–M16). |
 | 4 | Validation and release | Release criteria in SRS §8 met (MVP 1 and MVP 2). On hold until the end. |
 
 Do not start work of a later phase unless the user explicitly says so.

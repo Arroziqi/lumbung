@@ -1,8 +1,8 @@
 ---
 id: SRS-MVP3
 title: Software Requirements Specification — MVP 3
-status: Draft
-version: 0.1.0
+status: Accepted
+version: 1.0.0
 owner: Tech Lead
 last_updated: 2026-12-06
 related: [PRD-MVP3, SRS-MVP1, SRS-MVP2, BUDGET-ENGINE, GOV-OPEN-QUESTIONS]
@@ -35,7 +35,7 @@ Priority: Must / Should / Could. "Source" links to a PRD MVP 3 requirement or de
 [ADR-0031](../03-architecture/adr/0031-household-budget-period.md) (budget period),
 [ADR-0032](../03-architecture/adr/0032-planning-module.md) (`planning`),
 [ADR-0033](../03-architecture/adr/0033-chat-reminders.md) (reminders),
-[ADR-0034](../03-architecture/adr/0034-rule-based-insights.md) (insights), all Proposed.
+[ADR-0034](../03-architecture/adr/0034-rule-based-insights.md) (insights), all Accepted 2026-12-06.
 `ledger` stays the only writer of transactions (A2); `reporting` stays the only source
 of report figures (P4).
 
@@ -284,4 +284,5 @@ Summary — normative sources: PRD MVP 3 §5 (NFR-17..NFR-20), constitution §6,
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.0.0 | 2026-12-06 | Accepted by the Product Owner. |
 | 0.1.0 | 2026-12-06 | First draft from PRD MVP 3 0.2.0 (D3-01..D3-14). |

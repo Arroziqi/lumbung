@@ -1,7 +1,7 @@
 ---
 id: ADR-0031
 title: Household budget period instead of the calendar month
-status: Proposed
+status: Accepted
 date: 2026-12-06
 deciders: [Product Owner, Tech Lead]
 ---

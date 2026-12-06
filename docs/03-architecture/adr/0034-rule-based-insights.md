@@ -1,7 +1,7 @@
 ---
 id: ADR-0034
 title: Rule-based insights and the forecast in reporting
-status: Proposed
+status: Accepted
 date: 2026-12-06
 deciders: [Product Owner, Tech Lead]
 ---

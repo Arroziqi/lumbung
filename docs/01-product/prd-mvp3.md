@@ -1,8 +1,8 @@
 ---
 id: PRD-MVP3
 title: Product Requirements — MVP 3 Financial Intelligence and Household Planning
-status: Draft
-version: 0.2.0
+status: Accepted
+version: 1.0.0
 owner: Product Owner
 last_updated: 2026-12-06
 related: [PRODUCT-VISION, PRD-MVP1, PRD-MVP2, SRS-MVP1, SRS-MVP2, GOV-OPEN-QUESTIONS]

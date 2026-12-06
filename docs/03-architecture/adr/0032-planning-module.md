@@ -1,7 +1,7 @@
 ---
 id: ADR-0032
 title: New planning module for recipes, meal plans and shopping
-status: Proposed
+status: Accepted
 date: 2026-12-06
 deciders: [Product Owner, Tech Lead]
 ---

@@ -1,8 +1,8 @@
 ---
 id: DELIVERY-PLAN-MVP3
 title: Delivery Plan — MVP 3
-status: Draft
-version: 0.1.0
+status: Accepted
+version: 1.0.0
 owner: Product Owner
 last_updated: 2026-12-06
 related: [PRD-MVP3, SRS-MVP3, US-MVP3, DELIVERY-PLAN-MVP2, TEST-STRATEGY]
@@ -16,17 +16,17 @@ into reviewable PRs, every feature PR ships its tests including a Playwright E2E
 and a full regression run closes each milestone. Deployment (OQ-09) stays on hold; the API
 runs on the Product Owner's machine (PRD MVP 3 D3-06).
 
-## Phase 0 (MVP 3) — Planning documents
+## Phase 0 (MVP 3) — Planning documents (done 2026-12-06)
 
 | Document | Status |
 | -------- | ------ |
-| [PRD MVP 3](../01-product/prd-mvp3.md) | Draft 0.2.0 (D3-01..D3-14) |
-| [SRS MVP 3](../02-requirements/srs-mvp3.md) | Draft 0.1.0 |
-| [User stories MVP 3](../02-requirements/user-stories-mvp3.md) | Draft 0.1.0 |
-| [Budget engine §9](../04-domain/budget-engine.md) (TV-013..TV-018) | 1.1.0, section Proposed |
-| ADR-0031..ADR-0034 | Proposed |
-| [UX spec MVP 3](../07-design/ux-specification-mvp3.md) | Draft 0.2.0 (navigation decided, OQ-29) |
-| This plan | Draft 0.1.0 |
+| [PRD MVP 3](../01-product/prd-mvp3.md) | Accepted 1.0.0 (D3-01..D3-14) |
+| [SRS MVP 3](../02-requirements/srs-mvp3.md) | Accepted 1.0.0 |
+| [User stories MVP 3](../02-requirements/user-stories-mvp3.md) | Accepted 1.0.0 |
+| [Budget engine §9](../04-domain/budget-engine.md) (TV-013..TV-018) | Accepted 1.1.0 |
+| ADR-0031..ADR-0034 | Accepted 2026-12-06 |
+| [UX spec MVP 3](../07-design/ux-specification-mvp3.md) | Accepted 1.0.0 (prototype in M12.0) |
+| This plan | Accepted 1.0.0 |
 
 **Exit:** all of the above `Accepted` by the Product Owner (OQ-22..OQ-29 resolved 2026-12-06).
 
@@ -102,4 +102,5 @@ item history; reminders need both.
 
 | Date | Note |
 | ---- | ---- |
+| 2026-12-06 | All MVP 3 planning documents and ADR-0031..ADR-0034 accepted by the Product Owner; M12.0 (prototype) next. |
 | 2026-12-06 | Planning documents drafted from the Product Owner's scope (D3-01..D3-07) and OQ-22..OQ-28 resolutions (D3-08..D3-14). OQ-29 resolved (a): Dapur in the bottom bar, Pengaturan in the avatar menu. |

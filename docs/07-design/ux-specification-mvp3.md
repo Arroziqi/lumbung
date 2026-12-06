@@ -1,8 +1,8 @@
 ---
 id: UX-SPEC-MVP3
 title: UX Specification — MVP 3 additions
-status: Draft
-version: 0.2.0
+status: Accepted
+version: 1.0.0
 owner: Product Designer
 last_updated: 2026-12-06
 related: [UX-SPEC, UX-SPEC-MVP2, PRD-MVP3, SRS-MVP3, US-MVP3, DESIGN-SYSTEM]
@@ -110,5 +110,6 @@ the line name; TimesMarks has a text alternative; charts have a table equivalent
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.0.0 | 2026-12-06 | Accepted by the Product Owner. |
 | 0.2.0 | 2026-12-06 | Navigation decided (OQ-29 (a)). |
 | 0.1.0 | 2026-12-06 | First draft from PRD MVP 3 0.2.0. Navigation proposal in OQ-29. |
