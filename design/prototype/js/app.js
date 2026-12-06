@@ -16,6 +16,8 @@
     ['S-13 Anggota & undangan', '#/settings/members'], ['S-14 Kategori', '#/settings/categories'], ['S-15 Rumah tangga', '#/settings/household'],
     ['DS Design system', '#/design-system'], ['S-16 Profil', '#/settings/profile'], ['S-17 Lupa kata sandi', '#/forgot-password'], ['S-18 Atur ulang kata sandi', '#/reset-password'],
     ['S-06 Tulis atau tempel (MVP 2)', '#/overview?text'], ['S-19 Impor (MVP 2)', '#/transactions/import'], ['S-20 Bot Telegram (MVP 2)', '#/bot'],
+    ['S-06 Pemasukan (MVP 3)', '#/overview?income'], ['S-21 Tren (MVP 3)', '#/reports/trends'], ['S-22 Periode anggaran (MVP 3)', '#/settings/household'],
+    ['S-23 Dapur — Menu (MVP 3)', '#/kitchen/menu'], ['S-24 Dapur — Resep (MVP 3)', '#/kitchen/recipes'], ['S-25 Dapur — Belanja (MVP 3)', '#/kitchen/shopping'], ['S-26 Pengingat (MVP 3)', '#/settings/profile'],
   ];
   function route() {
     const h = location.hash || '#/overview';
@@ -23,6 +25,7 @@
     const seg = path.split('/').filter(Boolean);
     if (query === 'quick' && !st.sheet) openQuick();
     if (query === 'text' && !st.sheet) { openQuick(); st.sheet.mode = 'text'; }
+    if (query === 'income' && !st.sheet) { openQuick(); st.sheet.type = 'income'; } // MVP 3 S-06 type switch
     switch (seg[0]) {
       case 'login': return S.login();
       case 'register': return S.register();
@@ -38,7 +41,8 @@
         if (seg[1]) return S.detail(seg[1]);
         return S.transactions();
       case 'budgets': return S.budget(seg[1] || P.periodOf(P.today()));
-      case 'reports': return seg[1] === 'monthly' ? S.monthly(seg[2] || P.periodOf(P.today())) : S.weekly();
+      case 'reports': return seg[1] === 'monthly' ? S.monthly(seg[2] || P.periodOf(P.today())) : seg[1] === 'trends' ? S.trends() : S.weekly();
+      case 'kitchen': return S.kitchen(seg[1]);
       case 'settings':
         return { members: S.members, categories: S.categories, household: S.household, profile: S.profile }[seg[1]]?.() || S.settings();
       default: return S.overview();

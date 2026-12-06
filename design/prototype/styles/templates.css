@@ -20,6 +20,7 @@
   .sheet-foot { margin: var(--space-1) calc(-1 * var(--space-6)) 0; padding: var(--space-3) var(--space-6) var(--space-5); }
   .toast { bottom: var(--space-6); }
   .mobile-only { display: none !important; }
+  .nav-fab-float { display: none; } /* the sidebar has + Catat */
 }
 @container app (max-width: 1023px) { .desktop-only { display: none !important; } }
 @container app (max-width: 639px) {

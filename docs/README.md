@@ -44,7 +44,7 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 7 | UX-SPEC | [UX specification](07-design/ux-specification.md) | Accepted | 1.1.1 |
 | 7 | UX-SPEC-MVP2 | [UX specification — MVP 2 additions](07-design/ux-specification-mvp2.md) | Accepted | 1.2.1 |
 | 7 | UX-SPEC-MVP3 | [UX specification — MVP 3 additions](07-design/ux-specification-mvp3.md) | Accepted | 1.0.0 |
-| 7 | DESIGN-SYSTEM | [Design system](07-design/design-system.md) | Accepted | 1.4.0 |
+| 7 | DESIGN-SYSTEM | [Design system](07-design/design-system.md) | Accepted | 1.5.0 |
 | 7 | DESIGN | [Design tokens + prototype](../design/README.md) | Accepted | 2.2.0 |
 | 7 | TEST-STRATEGY | [Testing strategy](08-quality/testing-strategy.md) | Accepted | 1.12.0 |
 | 7 | RELEASE-READINESS | [Release readiness](08-quality/release-readiness.md) | Living | 1.0.0 |
@@ -53,7 +53,7 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 7 | ENG-STANDARDS | [Engineering standards](09-engineering/engineering-standards.md) | Accepted | 1.1.0 |
 | 7 | DELIVERY-PLAN | [Delivery plan](09-engineering/delivery-plan.md) | Accepted | 1.15.1 |
 | 7 | DELIVERY-PLAN-MVP2 | [Delivery plan — MVP 2](09-engineering/delivery-plan-mvp2.md) | Accepted | 1.20.0 |
-| 7 | DELIVERY-PLAN-MVP3 | [Delivery plan — MVP 3](09-engineering/delivery-plan-mvp3.md) | Accepted | 1.0.0 |
+| 7 | DELIVERY-PLAN-MVP3 | [Delivery plan — MVP 3](09-engineering/delivery-plan-mvp3.md) | Accepted | 1.1.0 |
 | 7 | DEPLOYMENT | [Deployment runbook](09-engineering/deployment.md) | Living | 1.3.0 |
 
 Agent operating manual: [`AGENTS.md`](../AGENTS.md). Skills: [`.agents/skills/`](../.agents/skills/README.md).

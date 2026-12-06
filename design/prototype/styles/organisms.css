@@ -147,3 +147,30 @@ table.data .sub { display: block; font-size: var(--type-caption-size); color: va
 .bubble-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
 .chat-input { display: flex; gap: var(--space-2); }
 .chat-input .input { flex: 1; min-width: 0; }
+
+/* ── MVP 3 (UX spec MVP 3 §5): prototype styles; tokens only ───────── */
+.nav-fab-float { position: absolute; right: var(--space-4); bottom: calc(var(--nav-bottom-height) + var(--space-3)); margin-top: 0; z-index: 21; }
+.chart .bar.current { fill: var(--color-chart-target); }
+.income { color: var(--color-income-text); }
+.insight-card { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3); border: var(--border-default) solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-muted); }
+.week-grid th[scope="row"] { white-space: nowrap; }
+.week-grid td { vertical-align: top; min-width: 7rem; font-size: var(--type-body-sm-size); }
+.tick-list { list-style: none; margin: 0; padding: 0; }
+.tick-list li { display: flex; align-items: center; gap: var(--space-2); min-height: var(--layout-touch-target); border-bottom: var(--border-default) solid var(--color-border); }
+.tick-list li:last-child { border-bottom: 0; }
+.tick-list label { display: flex; align-items: center; gap: var(--space-2); flex: 1 1 12rem; min-width: 0; }
+.tick-list li.done label span { text-decoration: line-through; color: var(--color-text-muted); }
+.tick-list li.skipped label span { color: var(--color-text-muted); }
+.times { letter-spacing: 1px; font-size: var(--type-caption-size); }
+.input-sm { min-height: var(--button-height-sm); width: auto; display: inline-block; }
+
+.card-head-wrap { flex-wrap: wrap; }
+.row.wrap { flex-wrap: wrap; }
+.insight-card { flex-wrap: wrap; }
+.insight-card .grow { flex: 1 1 14rem; }
+.tick-list li { flex-wrap: wrap; padding: var(--space-1) 0; }
+.tick-list li .num, .tick-list li .times { margin-left: auto; }
+.day-card { padding: var(--space-3); border: var(--border-default) solid var(--color-border); border-radius: var(--radius-sm); }
+.day-card.is-today { border-color: var(--color-primary); background: var(--color-primary-soft); }
+.day-card .kv dd { text-align: right; }
+.list-row .title.title-wrap { white-space: normal; }

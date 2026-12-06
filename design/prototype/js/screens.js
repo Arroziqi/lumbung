@@ -17,6 +17,7 @@
   const NAV = [
     ['overview', 'Ringkasan', 'home', '#/overview'],
     ['transactions', 'Transaksi', 'list', '#/transactions'],
+    ['kitchen', 'Dapur', 'utensils', '#/kitchen/menu'], // MVP 3, OQ-29 (a)
     ['budgets', 'Anggaran', 'wallet', '#/budgets/2026-11'],
     ['reports', 'Laporan', 'chart', '#/reports/weekly'],
     ['settings', 'Pengaturan', 'settings', '#/settings'],
@@ -24,14 +25,14 @@
   function shell(active, title, body, opts = {}) {
     const me = P.user(P.meId());
     const side = NAV.map(([k, l, ic, href]) => `<a class="side-link" href="${href}" ${k === active ? 'aria-current="page"' : ''}>${I(ic)}<span>${l}</span></a>`).join('');
-    const bottom = NAV.filter((n) => n[0] !== 'settings').map(([k, l, ic, href], i) =>
-      (i === 2 ? `<button class="nav-fab" data-action="quick" aria-label="Catat pengeluaran">${I('plus')}</button>` : '') +
+    // MVP 3 (OQ-29 (a)): five destinations in the bar, Pengaturan from the avatar; "+ Catat" floats above the bar (MVP 1.1)
+    const bottom = NAV.filter((n) => n[0] !== 'settings').map(([k, l, ic, href]) =>
       `<a class="nav-item" href="${href}" ${k === active ? 'aria-current="page"' : ''}>${I(ic)}<span>${l}</span></a>`).join('');
     const lead = opts.back
       ? `<a class="icon-btn" href="${opts.back}" aria-label="Kembali">${I('back')}</a>`
       : `<a class="topbar-logo mobile-only" href="#/overview" aria-label="${BRAND} — Ringkasan">${P.logoMark(32)}</a>`;
     const role = P.isOwner() ? 'Pemilik' : 'Anggota';
-    const meLink = `<a class="topbar-avatar" href="#/settings/profile" title="${esc(me.name)} · ${role}" aria-label="Profil ${esc(me.name)}">${avatar(me)}</a>`;
+    const meLink = `<a class="topbar-avatar" href="#/settings" title="${esc(me.name)} · ${role}" aria-label="Pengaturan dan profil ${esc(me.name)}">${avatar(me)}</a>`;
     return `<div class="app">
       <nav class="sidebar" aria-label="Navigasi utama">
         <a class="brand" href="#/overview">${P.logoMark(36)}<span>${BRAND}</span></a>
@@ -43,9 +44,10 @@
       </nav>
       <div class="main">
         <header class="topbar">${lead}<div class="topbar-title"><h1>${title}</h1>${opts.sub ? `<span class="sub">${opts.sub}</span>` : ''}</div>${opts.actions || ''}
-          ${active !== 'settings' && !opts.back ? `<a class="icon-btn mobile-only" href="#/settings" aria-label="Pengaturan">${I('settings')}</a>` : ''}${meLink}</header>
+          ${meLink}</header>
         <main class="content" id="content"><div class="content-inner">${stateGate(body)}</div></main>
       </div>
+      <button class="nav-fab nav-fab-float" data-action="quick" aria-label="Catat pengeluaran">${I('plus')}</button>
       <nav class="bottom-nav" aria-label="Navigasi utama">${bottom}</nav>
     </div>`;
   }
@@ -242,7 +244,7 @@
     const noTx = !P.txs().length;
     const body = noTx && P.st.state === 'empty'
       ? `<div class="card">${empty('inbox', 'Belum ada transaksi', 'Catat pengeluaran pertamamu. Cukup nama barang dan harga.', `<button class="btn btn-primary" data-action="quick">${I('plus')}Catat pengeluaran</button>`)}</div>`
-      : `<div class="grid-2">${weekCard(d.currentWeek)}${paceCard(p)}</div>
+      : `${P.mvp3 ? P.mvp3.overviewCards() : ''}<div class="grid-2">${weekCard(d.currentWeek)}${paceCard(p)}</div>
         <div class="grid-main"><section class="card"><div class="card-head"><h2>Transaksi terakhir</h2><a class="link" href="#/transactions">Lihat semua</a></div><div class="list">${d.recent.map(txRow).join('')}</div></section>
           <div class="stack u-gap-4"><section class="card"><div class="card-head"><h2>Dibanding minggu lalu</h2></div><div class="stack u-gap-1">${changeLine(d.weekChange)}</div>
             <p class="xs muted u-mt-2">Minggu ini sejauh ini ${P.formatIDR(d.currentWeek.actual)} · minggu lalu ${P.formatIDR(d.previousWeekActual)}</p></section>
@@ -293,8 +295,8 @@
     const first = entryItem(sh.items[0], 0, sh.items.length);
     const rest = sh.items.slice(1).map((it, j) => entryItem(it, j + 1, sh.items.length)).join('');
     return `<div class="overlay" data-action="close-sheet-bg"><div class="sheet sheet-form" role="dialog" aria-modal="true" aria-labelledby="et" data-stop>
-      <div class="grab"></div><div class="sheet-head"><h2 id="et">${sh.editingId ? 'Ubah transaksi' : 'Catat pengeluaran'}</h2><button class="icon-btn" data-action="close-sheet" aria-label="Tutup">${I('x')}</button></div>
-      ${P.mvp2 ? P.mvp2.modeSwitch(sh) : ''}
+      <div class="grab"></div><div class="sheet-head"><h2 id="et">${sh.editingId ? 'Ubah transaksi' : sh.type === 'income' ? 'Catat pemasukan' : 'Catat pengeluaran'}</h2><button class="icon-btn" data-action="close-sheet" aria-label="Tutup">${I('x')}</button></div>
+      ${P.mvp3 ? P.mvp3.typeSwitch(sh) : ''}${sh.type === 'income' ? P.mvp3.incomeForm(sh) : `${P.mvp2 ? P.mvp2.modeSwitch(sh) : ''}
       ${sh.mode === 'text' ? P.mvp2.textPanel(sh) : `<form class="form" data-action="entry-save" novalidate>
         ${P.mvp2 ? P.mvp2.draftBanner(sh) : ''}${sh.draft ? '<button type="button" class="link" data-action="show-raw">Lihat teks asli</button>' : ''}
         ${P.mvp2 ? P.mvp2.sheetIssues(sh, ['line', 'columns', 'items']) : ''}
@@ -312,7 +314,7 @@
         ${sh.formErr ? `<div class="notice notice-danger">${I('alert')}<span>${sh.formErr}</span></div>` : ''}
         <div class="sheet-foot"><div><div class="xs muted">Total${sh.items.length > 1 ? ' · ' + sh.items.length + ' item' : ''}</div><div class="num total" data-out="total">${P.formatIDR(total)}</div></div>
           <button class="btn btn-primary" type="submit">${sh.editingId ? 'Simpan perubahan' : 'Simpan'}</button></div>
-      </form>`}</div></div>`;
+      </form>`}`}</div></div>`;
   }
 
   // ── S-08 Transaksi ──────────────────────────────────────────────────
@@ -429,7 +431,8 @@
   // ── S-11 Laporan mingguan ───────────────────────────────────────────
   function reportTabs(active) {
     return `<div class="seg" role="tablist"><a class="u-no-underline" role="tab" href="#/reports/weekly"><button tabindex="-1" aria-pressed="${active === 'weekly'}">Mingguan</button></a>
-      <a class="u-no-underline" role="tab" href="#/reports/monthly/2026-11"><button tabindex="-1" aria-pressed="${active === 'monthly'}">Bulanan</button></a></div>`;
+      <a class="u-no-underline" role="tab" href="#/reports/monthly/2026-11"><button tabindex="-1" aria-pressed="${active === 'monthly'}">Bulanan</button></a>
+      <a class="u-no-underline" role="tab" href="#/reports/trends"><button tabindex="-1" aria-pressed="false">Tren</button></a></div>`;
   }
   S.weekly = () => {
     const ws = P.weeks(P.addDays(P.mondayOf(P.today()), -7 * 7), 8); // 8 weeks ending with the current week
@@ -520,6 +523,7 @@
         <div class="field"><label for="h-tz">Zona waktu</label><select class="select" id="h-tz" ${P.isOwner() ? '' : 'disabled'}><option>Asia/Jakarta (WIB)</option><option>Asia/Makassar (WITA)</option><option>Asia/Jayapura (WIT)</option></select>
           <span class="help">Menentukan kapan hari dan minggu berganti. Target yang sudah lewat tidak dihitung ulang.</span></div>
         ${P.isOwner() ? '<button class="btn btn-primary" data-action="toast" data-msg="Pengaturan disimpan">Simpan</button>' : ''}</section>
+      ${P.mvp3 ? P.mvp3.periodSection() : ''}
       <section class="card"><div class="card-head"><h2>Keluar dari rumah tangga</h2></div><p class="small muted u-m-0">Transaksi yang sudah kamu catat tetap ada di rumah tangga ini.</p>
         <button class="btn btn-danger" data-action="leave">${I('logout')}Keluar dari ${esc(h.name)}</button></section>`;
     return shell('settings', 'Rumah tangga', body, { back: '#/settings' });
@@ -536,7 +540,7 @@
       <section class="card form"><div class="field"><label for="p-n">Nama</label><input class="input" id="p-n" value="${esc(u.name)}"></div>
       <div class="field"><label for="p-e">Email</label><input class="input" id="p-e" value="${u.email}" disabled><span class="help">Email belum bisa diubah di MVP 1.</span></div>
       <button class="btn btn-primary" data-action="toast" data-msg="Profil disimpan">Simpan</button></section>
-      ${P.mvp2 ? P.mvp2.telegramCard() : ''}
+      ${P.mvp2 ? P.mvp2.telegramCard() : ''}${P.mvp3 ? P.mvp3.remindersCard() : ''}
       <a class="btn btn-secondary btn-block" href="#/login">${I('logout')}Keluar</a>`, { back: '#/settings' });
   };
 
