@@ -2,7 +2,7 @@
 id: PRD-MVP3
 title: Product Requirements — MVP 3 Financial Intelligence and Household Planning
 status: Draft
-version: 0.1.0
+version: 0.2.0
 owner: Product Owner
 last_updated: 2026-12-06
 related: [PRODUCT-VISION, PRD-MVP1, PRD-MVP2, SRS-MVP1, SRS-MVP2, GOV-OPEN-QUESTIONS]
@@ -55,6 +55,13 @@ Household members can:
 | D3-05 | Notifications | Through the Telegram chat only. No mobile app, no push or email notifications for these (Product Owner, 2026-12-06). A member without a linked Telegram account gets none. |
 | D3-06 | Deployment | Still on hold (OQ-09). Like the weekly recap, notifications are sent while the API runs and caught up within their window when it starts (D2-11 pattern). |
 | D3-07 | Cost | Rp0 running cost (ADR-0013). |
+| D3-08 | Budget period | Start day 1–28 (default 1). A change applies from the next period; one transition period bridges the gap; past periods never change (OQ-22). |
+| D3-09 | Meal plan | Per day and per meal — sarapan, makan siang, makan malam — each optional (OQ-23). |
+| D3-10 | Income by chat | A `+` prefix records income at once (`+5jt gaji`); income words (`gaji`, `pemasukan`, `transfer masuk`) are recognized but ask before saving (OQ-24). |
+| D3-11 | Shopping | No pantry stock: the list is the planned ingredients; the user ticks off what is not needed; recorded purchases tick items off. Store sections are defined by the household, with Pasar, Minimarket, Buah, Lainnya as defaults (OQ-25). |
+| D3-12 | Forecast | Spending so far + the average daily spending of the last 3 periods for the days left; large one-off purchases counted once (OQ-26). |
+| D3-13 | Roles and defaults | Any member records income and plans meals and shopping; the owner manages the budget period, income categories, recipes and store sections. Reminders are off by default except the weekly recap (OQ-27). |
+| D3-14 | Order | Phases 3a income + period → 3b trends, forecast, insights → 3c meals and shopping → 3d reminders (OQ-28). |
 
 ### 1.4 Principles
 
@@ -69,9 +76,9 @@ Household members can:
 
 ## 2. Users and roles
 
-MVP 1 roles apply. Proposed (OQ-27): income and plans follow the transaction rules —
-any member records and plans; the owner manages income categories, the budget period
-and recipes shared by the household, as categories today.
+MVP 1 roles apply (D3-13): any member records income and plans meals and shopping; the
+owner manages income categories, the budget period, the household's recipes and store
+sections, as categories today.
 
 ---
 
@@ -86,11 +93,11 @@ and recipes shared by the household, as categories today.
 | Trends | Spending per month and per category over the last 12 periods; item price trends. |
 | Forecast | The current period's expected end: spending, against the budget, and against income. |
 | Insights | Rule-based findings (rises, unusual spending, repeated items, price rises, savings) with a reason and a suggestion; on the web, in the weekly recap and in chat answers. |
-| Meal plan | A plan per day (and per meal, OQ-23) with dishes; recipes with ingredients. |
+| Meal plan | A plan per day and per meal (D3-09) with dishes; recipes with ingredients. |
 | Shopping | A shopping list from the planned meals; a monthly shopping plan per item (planned amount, times, expected price), ticked off by recorded purchases. |
 | Notifications | Chat reminders: today's menu, shopping days, a target or budget crossed, findings — each switchable per member. |
 
-### 3.2 Phases (proposed, OQ-28)
+### 3.2 Phases (D3-14)
 
 | Phase | Content | Why this order |
 | ----- | ------- | -------------- |
@@ -104,7 +111,7 @@ and recipes shared by the household, as categories today.
 - Mobile app, push or email notifications (D3-05).
 - AI or LLM features (D3-02).
 - Bank or e-wallet integrations, automatic income import.
-- Pantry stock tracking (what is left at home), proposed out in OQ-25.
+- Pantry stock tracking (what is left at home), D3-11.
 - Savings goals, recurring expenses and subscriptions (vision MVP 5+).
 
 ---
@@ -116,11 +123,12 @@ FR-01..FR-23 (MVP 1 and MVP 2) still apply. Numbers continue from FR-24.
 ### FR-24 Income recording
 - A member records income: amount, date, income category, optional note. Income is a
   ledger transaction with `type = income` (vision §6), no items.
-- By chat: an income form (proposed `+5jt gaji` or `gaji 5jt`, OQ-24).
+- By chat: `+5jt gaji` records income at once; `gaji 5jt` asks first (D3-10).
 - Income never counts as spending in budgets, weekly targets or spending reports.
 
 ### FR-25 Payday budget period
-- The owner chooses the day a budget month starts (1–28, OQ-22). Default 1 (as today).
+- The owner chooses the day a budget month starts (1–28, D3-08). Default 1 (as today).
+- A new start day applies from the next period; one transition period bridges the gap.
 - Budgets, targets, the dashboard and monthly reports use the household's period;
   weeks stay Monday–Sunday and are split at period boundaries (as at month boundaries
   today, BR-005).
@@ -136,7 +144,7 @@ FR-01..FR-23 (MVP 1 and MVP 2) still apply. Numbers continue from FR-24.
 
 ### FR-28 Forecast
 - For the current period: expected spending at the end, compared with the budget and
-  income; method in OQ-26. Shown on the dashboard and by chat (`perkiraan akhir bulan`).
+  income; method D3-12. Shown on the dashboard and by chat (`perkiraan akhir bulan`).
 
 ### FR-29 Insights and saving tips
 - A fixed catalogue of rules (SRS to define), each with a code, the numbers it used and a
@@ -150,19 +158,20 @@ FR-01..FR-23 (MVP 1 and MVP 2) still apply. Numbers continue from FR-24.
   notes. Ingredient names match item names, so prices come from history (BR-031 data).
 
 ### FR-31 Meal plan
-- A plan per day (and per meal, OQ-23) choosing recipes or free-text dishes; a week view;
+- A plan per day and per meal (sarapan, makan siang, makan malam, D3-09) choosing recipes
+  or free-text dishes; a week view;
   copy last week.
 - Each day shows the estimated cost from ingredient prices.
 
 ### FR-32 Shopping list and monthly shopping plan
 - Shopping list for a date range from the planned meals' ingredients, with estimated
-  prices, grouped by store section (pasar, minimarket, buah — OQ-25).
+  prices, grouped by the household's store sections (D3-11); no pantry stock.
 - Monthly shopping plan (from the Product Owner's notes): per item a planned amount,
   times per month and expected unit price; each recorded purchase of that item ticks one
   time and shows its actual price against the plan; section totals.
 
 ### FR-33 Notifications by chat
-- Per member switches (all off by default except the weekly recap, OQ-27): today's menu
+- Per member switches (all off by default except the weekly recap, D3-13): today's menu
   at a chosen time, shopping reminders on planned shopping days, a week's target or the
   period budget crossed (once), new findings.
 - Sent while the API runs; a missed one is sent once within its window, then skipped
@@ -213,7 +222,8 @@ MVP 1 NFR-01..NFR-09 and MVP 2 NFR-10..NFR-16 still apply. Additions:
 
 ## 8. Open questions
 
-OQ-22..OQ-28 raised by this draft. See [open questions](../00-governance/open-questions.md).
+OQ-22..OQ-28 were raised by version 0.1.0 and resolved by the Product Owner on
+2026-12-06 (D3-08..D3-14). See [open questions](../00-governance/open-questions.md).
 
 ---
 
@@ -221,4 +231,5 @@ OQ-22..OQ-28 raised by this draft. See [open questions](../00-governance/open-qu
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 0.2.0 | 2026-12-06 | OQ-22..OQ-28 resolved: D3-08..D3-14. |
 | 0.1.0 | 2026-12-06 | First draft from the Product Owner's scope decisions (D3-01..D3-07). |
