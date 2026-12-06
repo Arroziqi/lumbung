@@ -15,16 +15,16 @@ weekly budgeting, built to grow into a conversational personal life assistant.
 MVP 1 is a web app: a Next.js frontend (`apps/web`) and a Go modular-monolith API
 (`services/api`) on PostgreSQL.
 
-**Status (2026-12-02):**
+**Status (2026-12-06):**
 - **MVP 1.1 is feature-complete.** Phases 0–2 are done (2026-11-25, 2026-11-29, and
   2026-11-30). Milestones M1–M6 are merged.
-- **Production deployment, the MVP 1 release and the pilot are on hold until the end**
-  (OQ-09, Product Owner). The API runs locally.
-- **MVP 2 planning was accepted on 2026-12-02.** MVP 2 adds flexible entry: Telegram,
-  free text and pasted tables, CSV/XLSX import, chat corrections, questions, and a weekly
-  recap. Its documents are PRD/SRS/stories `*-mvp2.md`, ADR-0025..0028, the UX spec
-  additions, and `docs/09-engineering/delivery-plan-mvp2.md`.
-- **Next:** milestone M7.0 (real-message corpus), only when the Product Owner says so.
+- **MVP 2 is feature-complete** (2026-12-04, M7–M11, PRs #39–#51): free text and pasted
+  tables, CSV/XLSX import, Telegram (link, record, corrections, questions, weekly recap),
+  price changes. Its release criteria are met except deployment
+  (`docs/08-quality/release-readiness-mvp2.md`).
+- **Production deployment, the releases and the pilot are on hold until the end**
+  (OQ-09, Product Owner). The API runs locally. Phase 4 covers MVP 1 and MVP 2 together.
+- **Next:** MVP 3 planning (started 2026-12-06, documents `*-mvp3.md` once accepted).
 
 The local environment is native (no Docker, ADR-0017). Database schema, API contract, and domain model are `Living`: refine them
 alongside the code when development reveals problems (documentation standards §1).
