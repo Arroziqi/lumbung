@@ -30,7 +30,7 @@ type GetMonthlyReport struct{ *Deps }
 // ParseReportPeriod reads "YYYY-MM" (years 2000–9999).
 func ParseReportPeriod(raw string) (calendar.Period, error) {
 	p, err := calendar.ParsePeriod(raw)
-	if err != nil || p.Year < 2000 || p.Year > 9999 {
+	if err != nil || p.Start.Year() < 2000 || p.Start.Year() > 9999 {
 		return calendar.Period{}, apperr.Validation(apperr.FieldError{Field: "period", Code: "invalid_format"})
 	}
 	return p, nil

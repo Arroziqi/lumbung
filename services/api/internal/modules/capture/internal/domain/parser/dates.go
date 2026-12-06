@@ -47,7 +47,7 @@ func lastDayOfMonth(ref calendar.Date, day int) (calendar.Date, bool) {
 	p := ref.Period()
 	for range 13 {
 		if day <= p.Days() {
-			d := calendar.NewDate(p.Year, p.Month, day)
+			d := calendar.NewDate(p.Start.Year(), p.Start.Month(), day)
 			if !d.After(ref) {
 				return d, true
 			}

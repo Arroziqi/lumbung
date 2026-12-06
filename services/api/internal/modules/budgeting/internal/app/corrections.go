@@ -14,9 +14,10 @@ import (
 // (budget engine §4.5, BR-007): only a date in today's period that falls before the
 // current segment's start does. Spending in the current segment changes actuals only
 // (AC-016-4), and other periods are left alone. Old and new dates of one edit share a
-// period at most once, so the answer is one period or none.
-func CorrectionPeriod(today calendar.Date, dates ...calendar.Date) (calendar.Period, bool) {
-	p := today.Period()
+// period at most once, so the answer is one period or none. Periods are the household's
+// (SRS-PER-003).
+func CorrectionPeriod(tl domain.Timeline, today calendar.Date, dates ...calendar.Date) (calendar.Period, bool) {
+	p := tl.PeriodOf(today)
 	curStart := calendar.MondayOnOrBefore(today)
 	if curStart.Before(p.First()) {
 		curStart = p.First()
@@ -53,7 +54,11 @@ func (uc RebalanceOnCorrection) Execute(ctx context.Context, cmd CorrectionCmd) 
 	}
 	now := uc.Clock.Now().UTC()
 	td := calendar.Today(now, loc)
-	p, ok := CorrectionPeriod(td, cmd.Dates...)
+	tl, err := uc.timeline(ctx, cmd.HouseholdID)
+	if err != nil {
+		return err
+	}
+	p, ok := CorrectionPeriod(tl, td, cmd.Dates...)
 	if !ok {
 		return nil
 	}

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.20.0
+  version: 1.21.0
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1); flexible entry (MVP 2).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -1075,8 +1075,11 @@ paths:
     get:
       tags: [budgeting]
       operationId: listBudgets
-      summary: Monthly budgets of a year
-      description: Any member. Each budget is reconciled before it is returned (ADR-0007).
+      summary: Budgets of the periods that start in a year
+      description: |
+        Any member. Each budget is reconciled before it is returned (ADR-0007). Lists the
+        budgets of the household's periods starting in `year`, transition periods included
+        (ADR-0031).
       parameters:
         - name: year
           in: query
@@ -1108,7 +1111,7 @@ paths:
       summary: Budget of a period with reconciled segments
       description: |
         Any member. Pending rollovers run first, under the budget's row lock (ADR-0007,
-        budget engine §4.4). `actual_amount` is the month's spending so far;
+        budget engine §4.4). `actual_amount` is the period's spending so far;
         `utilization_percent` = actual ÷ amount × 100, rounded half up to 1 decimal.
       responses:
         '200':
@@ -1125,8 +1128,9 @@ paths:
       summary: Create or change the budget of a period (owner)
       description: |
         Create → initial allocation (BR-006). Change → revision + future rebalance (BR-007).
-        Same amount → no revision. Period at most 12 months ahead (422 field code
-        `period_too_far`); past periods may be changed but their frozen targets stay.
+        Same amount → no revision. The period starts at most 12 months after the current
+        period's start (422 field code `period_too_far`); past periods may be changed but
+        their frozen targets stay. A transition period is budgeted like any period (BR-033).
       requestBody:
         required: true
         content:
@@ -1171,6 +1175,74 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /households/{householdId}/budget-period:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+    get:
+      tags: [budgeting]
+      operationId: getBudgetPeriod
+      summary: The household's budget period setting
+      description: |
+        Any member (SRS-PER-001, US-040). The start day in effect today, the current period
+        and the pending change with its transition period and suggested budget, if any.
+      responses:
+        '200':
+          description: Setting.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BudgetPeriodSettings' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [budgeting]
+      operationId: putBudgetPeriod
+      summary: Change the start day (owner)
+      description: |
+        Owner only (SRS-PER-002, AC-040-1, AC-040-3). The current period runs to its end; the
+        change takes effect the day after. When that day is not the new start day, a
+        transition period bridges the gap to the next one (BR-033). A pending change is
+        replaced (rule 4); the start day already in effect just drops it (AC-040-5). Periods,
+        budgets and targets that began are never recomputed (SRS-PER-004). A budget already
+        set for a future period whose dates change keeps its amount and is spread over the
+        new dates; one whose start is no longer a period start is no longer shown (OQ-30).
+        Field codes for `start_day`: `required`, `out_of_range` (1–28).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PutBudgetPeriodRequest' }
+            example: { start_day: 25 }
+      responses:
+        '200':
+          description: Setting after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BudgetPeriodSettings' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /households/{householdId}/budget-period/pending-change:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+    delete:
+      tags: [budgeting]
+      operationId: cancelBudgetPeriodChange
+      summary: Cancel the pending start-day change (owner)
+      description: |
+        Owner only (S-22). Drops the change that has not taken effect; without one nothing
+        changes. Future budgets are fitted to the periods as above (OQ-30).
+      responses:
+        '200':
+          description: Setting after the cancel.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BudgetPeriodSettings' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   # ───────────────────────────── reporting ─────────────────────────────
   /households/{householdId}/dashboard:
@@ -1319,7 +1391,11 @@ components:
       name: period
       in: path
       required: true
-      schema: { $ref: '#/components/schemas/Period' }
+      description: |
+        The budget period (ADR-0031): its start date `YYYY-MM-DD`, or `YYYY-MM` for a period
+        that starts on the 1st of that month (start day 1; the MVP 1 form). A date that does
+        not start one of the household's periods is 422 `not_period_start`.
+      schema: { $ref: '#/components/schemas/PeriodKey' }
     Page:
       { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
     PageSize:
@@ -1394,6 +1470,63 @@ components:
       type: string
       pattern: '^\d{4}-(0[1-9]|1[0-2])$'
       examples: ['2026-11']
+    PeriodKey:
+      type: string
+      description: |
+        A budget period (ADR-0031, BR-032): `YYYY-MM` when the period is exactly that
+        calendar month, otherwise its start date `YYYY-MM-DD`.
+      pattern: '^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$'
+      examples: ['2026-11', '2026-11-25']
+    PeriodRange:
+      type: object
+      description: A budget period as a date range (BR-032); `is_transition` marks a transition period (BR-033).
+      required: [period, start, end, day_count, is_transition]
+      properties:
+        period: { $ref: '#/components/schemas/PeriodKey' }
+        start: { type: string, format: date }
+        end: { type: string, format: date }
+        day_count: { type: integer, minimum: 1, maximum: 31 }
+        is_transition: { type: boolean }
+    BudgetPeriodSettings:
+      type: object
+      description: The household's budget period setting (SRS-PER-001, 002; S-22).
+      required: [start_day, current_period, pending_change]
+      properties:
+        start_day:
+          type: integer
+          minimum: 1
+          maximum: 28
+          description: Start day of the regular periods in effect today.
+        current_period: { $ref: '#/components/schemas/PeriodRange' }
+        pending_change:
+          oneOf:
+            - $ref: '#/components/schemas/PendingPeriodChange'
+            - type: 'null'
+    PendingPeriodChange:
+      type: object
+      description: A start-day change that takes effect after the current period (BR-033).
+      required: [start_day, effective_from, transition_period, suggested_amount]
+      properties:
+        start_day: { type: integer, minimum: 1, maximum: 28 }
+        effective_from: { type: string, format: date, description: The day after the current period ends. }
+        transition_period:
+          oneOf:
+            - $ref: '#/components/schemas/PeriodRange'
+            - type: 'null'
+          description: null when the next period already starts on the new day (BR-033 rule 2).
+        suggested_amount:
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+          description: |
+            Suggested budget of the transition period (BR-033 rule 3): the latest budget
+            before it × its days ÷ 30, rounded half up to Rp1.000. null without a transition
+            period or an earlier budget.
+    PutBudgetPeriodRequest:
+      type: object
+      required: [start_day]
+      properties:
+        start_day: { type: integer, minimum: 1, maximum: 28 }
     Role:
       type: string
       enum: [owner, member]
@@ -1994,10 +2127,13 @@ components:
         reason: { type: [string, 'null'], maxLength: 500 }
     MonthlyBudget:
       type: object
-      required: [id, period, amount, currency, current_revision, updated_at]
+      description: The budget of one budget period (ADR-0031).
+      required: [id, period, period_start, period_end, amount, currency, current_revision, updated_at]
       properties:
         id: { type: string, format: uuid }
-        period: { $ref: '#/components/schemas/Period' }
+        period: { $ref: '#/components/schemas/PeriodKey' }
+        period_start: { type: string, format: date }
+        period_end: { type: string, format: date }
         amount: { $ref: '#/components/schemas/Money' }
         currency: { type: string, const: IDR }
         current_revision: { type: integer }
@@ -2006,7 +2142,7 @@ components:
       type: object
       required: [period, segment_start, segment_end, day_count, target_amount, status]
       properties:
-        period: { $ref: '#/components/schemas/Period' }
+        period: { $ref: '#/components/schemas/PeriodKey' }
         segment_start: { type: string, format: date }
         segment_end: { type: string, format: date }
         day_count: { type: integer, minimum: 1, maximum: 7 }

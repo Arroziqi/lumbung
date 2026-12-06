@@ -53,12 +53,10 @@ func uuidOf(id *ids.ID) pgtype.UUID {
 	return pgtype.UUID{Bytes: *id, Valid: true}
 }
 
-func ym(p calendar.Period) (int16, int16) { return int16(p.Year), int16(p.Month) } //nolint:gosec // 2000–9999, 1–12
-
-// ForUpdate locks the budget row and loads its allocations (budget engine §4).
-func (r *Budgets) ForUpdate(ctx context.Context, householdID ids.ID, p calendar.Period) (app.Stored, error) {
-	y, m := ym(p)
-	row, err := r.q(ctx).GetBudgetForUpdate(ctx, sqlc.GetBudgetForUpdateParams{HouseholdID: householdID, PeriodYear: y, PeriodMonth: m})
+// ForUpdate locks the budget row of the period starting on start and loads its current
+// allocations (budget engine §4). Budget.Period is the stored range.
+func (r *Budgets) ForUpdate(ctx context.Context, householdID ids.ID, start calendar.Date) (app.Stored, error) {
+	row, err := r.q(ctx).GetBudgetForUpdate(ctx, sqlc.GetBudgetForUpdateParams{HouseholdID: householdID, PeriodStart: date(start)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return app.Stored{}, app.ErrNotFound
 	}
@@ -67,7 +65,7 @@ func (r *Budgets) ForUpdate(ctx context.Context, householdID ids.ID, p calendar.
 	}
 	s := app.Stored{
 		ID: row.ID, HouseholdID: householdID, Revision: int(row.CurrentRevision), UpdatedAt: row.UpdatedAt.Time.UTC(),
-		Budget: domain.Budget{Period: p, Amount: money.IDR(row.Amount)},
+		Budget: domain.Budget{Period: calendar.Period{Start: start, End: dateOf(row.PeriodEnd)}, Amount: money.IDR(row.Amount)},
 	}
 	allocs, err := r.q(ctx).ListAllocations(ctx, row.ID)
 	if err != nil {
@@ -86,34 +84,59 @@ func (r *Budgets) ForUpdate(ctx context.Context, householdID ids.ID, p calendar.
 	return s, nil
 }
 
-// ID returns the budget's ID without a lock.
-func (r *Budgets) ID(ctx context.Context, householdID ids.ID, p calendar.Period) (ids.ID, error) {
-	y, m := ym(p)
-	row, err := r.q(ctx).GetBudget(ctx, sqlc.GetBudgetParams{HouseholdID: householdID, PeriodYear: y, PeriodMonth: m})
+// ID returns the budget's ID and stored period without a lock.
+func (r *Budgets) ID(ctx context.Context, householdID ids.ID, start calendar.Date) (ids.ID, calendar.Period, error) {
+	row, err := r.q(ctx).GetBudget(ctx, sqlc.GetBudgetParams{HouseholdID: householdID, PeriodStart: date(start)})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ids.ID{}, app.ErrNotFound
+		return ids.ID{}, calendar.Period{}, app.ErrNotFound
 	}
-	return row.ID, err
+	return row.ID, calendar.Period{Start: start, End: dateOf(row.PeriodEnd)}, err
 }
 
-// PeriodsOfYear lists the periods of a year that have a budget.
-func (r *Budgets) PeriodsOfYear(ctx context.Context, householdID ids.ID, year int) ([]calendar.Period, error) {
-	months, err := r.q(ctx).ListBudgetPeriods(ctx, sqlc.ListBudgetPeriodsParams{HouseholdID: householdID, PeriodYear: int16(year)}) //nolint:gosec // validated 2000–9999
+// Periods lists the stored periods of the budgets starting in [from, to).
+func (r *Budgets) Periods(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]app.StoredPeriod, error) {
+	rows, err := r.q(ctx).ListBudgetPeriods(ctx, sqlc.ListBudgetPeriodsParams{HouseholdID: householdID, FromDate: date(from), ToDate: date(to)})
 	if err != nil {
 		return nil, err
 	}
-	out := make([]calendar.Period, 0, len(months))
-	for _, m := range months {
-		out = append(out, calendar.Period{Year: year, Month: time.Month(m)})
+	out := make([]app.StoredPeriod, 0, len(rows))
+	for _, x := range rows {
+		out = append(out, app.StoredPeriod{Period: calendar.Period{Start: dateOf(x.PeriodStart), End: dateOf(x.PeriodEnd)}, Amount: money.IDR(x.Amount)})
 	}
 	return out, nil
 }
 
+// LastBefore returns the budget with the latest period start before d.
+func (r *Budgets) LastBefore(ctx context.Context, householdID ids.ID, d calendar.Date) (app.StoredPeriod, bool, error) {
+	x, err := r.q(ctx).LastBudgetBefore(ctx, sqlc.LastBudgetBeforeParams{HouseholdID: householdID, Before: date(d)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return app.StoredPeriod{}, false, nil
+	}
+	if err != nil {
+		return app.StoredPeriod{}, false, err
+	}
+	return app.StoredPeriod{Period: calendar.Period{Start: dateOf(x.PeriodStart), End: dateOf(x.PeriodEnd)}, Amount: money.IDR(x.Amount)}, true, nil
+}
+
+// Refit stores a future budget refitted to new period dates (OQ-30): the period end, the
+// old allocation rows marked superseded, and new rows for s's segments.
+func (r *Budgets) Refit(ctx context.Context, s app.Stored, now time.Time) error {
+	q := r.q(ctx)
+	if err := q.UpdateBudgetPeriodEnd(ctx, sqlc.UpdateBudgetPeriodEndParams{ID: s.ID, HouseholdID: s.HouseholdID, PeriodEnd: date(s.Budget.Period.End), UpdatedAt: ts(now)}); err != nil {
+		return err
+	}
+	if err := q.SupersedeAllocations(ctx, sqlc.SupersedeAllocationsParams{MonthlyBudgetID: s.ID, SupersededAt: ts(now)}); err != nil {
+		return err
+	}
+	return r.insertAllocations(ctx, s, now)
+}
+
 // Insert stores a new budget and its allocations; a concurrent create is app.ErrExists.
 func (r *Budgets) Insert(ctx context.Context, s app.Stored, createdBy ids.ID, now time.Time) error {
-	q := r.q(ctx)
-	y, m := ym(s.Budget.Period)
-	err := q.InsertBudget(ctx, sqlc.InsertBudgetParams{ID: s.ID, HouseholdID: s.HouseholdID, PeriodYear: y, PeriodMonth: m, Amount: int64(s.Budget.Amount), CreatedBy: createdBy, CreatedAt: ts(now)})
+	err := r.q(ctx).InsertBudget(ctx, sqlc.InsertBudgetParams{
+		ID: s.ID, HouseholdID: s.HouseholdID, PeriodStart: date(s.Budget.Period.Start), PeriodEnd: date(s.Budget.Period.End),
+		Amount: int64(s.Budget.Amount), CreatedBy: createdBy, CreatedAt: ts(now),
+	})
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "uq_monthly_budgets_period" {
 		return app.ErrExists
@@ -121,6 +144,11 @@ func (r *Budgets) Insert(ctx context.Context, s app.Stored, createdBy ids.ID, no
 	if err != nil {
 		return err
 	}
+	return r.insertAllocations(ctx, s, now)
+}
+
+func (r *Budgets) insertAllocations(ctx context.Context, s app.Stored, now time.Time) error {
+	q := r.q(ctx)
 	for i, seg := range s.Budget.Segments {
 		if err := q.InsertAllocation(ctx, sqlc.InsertAllocationParams{
 			ID: s.Allocs[i].ID, MonthlyBudgetID: s.ID, HouseholdID: s.HouseholdID, WeekStart: date(seg.WeekStart),
@@ -178,5 +206,53 @@ func (r *Budgets) AddAllocationRevision(ctx context.Context, a app.Alloc, t *mon
 	return r.q(ctx).InsertAllocationRevision(ctx, sqlc.InsertAllocationRevisionParams{
 		ID: ids.New(), AllocationID: a.ID, RevisionNumber: int32(a.Revision), TargetAmount: target(t), //nolint:gosec // small
 		Reason: string(reason), TriggeredBy: uuidOf(by), CreatedAt: ts(now),
+	})
+}
+
+// Periods implements app.PeriodRepo over budgeting.period_changes.
+type Periods struct{ db Querier }
+
+// NewPeriods returns the period settings repository.
+func NewPeriods(db Querier) *Periods { return &Periods{db: db} }
+
+func (r *Periods) q(ctx context.Context) *sqlc.Queries { return sqlc.New(r.db.Q(ctx)) }
+
+// Changes lists the household's start-day changes in effective order.
+func (r *Periods) Changes(ctx context.Context, householdID ids.ID) ([]domain.PeriodChange, error) {
+	rows, err := r.q(ctx).ListPeriodChanges(ctx, householdID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.PeriodChange, 0, len(rows))
+	for _, x := range rows {
+		c := domain.PeriodChange{EffectiveFrom: dateOf(x.EffectiveFrom), StartDay: int(x.StartDay)}
+		if x.TransitionEnd.Valid {
+			e := dateOf(x.TransitionEnd)
+			c.TransitionEnd = &e
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+// Lock serializes start-day changes of one household until the transaction ends.
+func (r *Periods) Lock(ctx context.Context, householdID ids.ID) error {
+	return r.q(ctx).LockPeriodChanges(ctx, householdID.String())
+}
+
+// DeletePending removes the change that takes effect after today (BR-033 rule 4).
+func (r *Periods) DeletePending(ctx context.Context, householdID ids.ID, today calendar.Date) error {
+	return r.q(ctx).DeletePendingPeriodChanges(ctx, sqlc.DeletePendingPeriodChangesParams{HouseholdID: householdID, Today: date(today)})
+}
+
+// Insert stores a start-day change.
+func (r *Periods) Insert(ctx context.Context, householdID ids.ID, c domain.PeriodChange, by ids.ID, now time.Time) error {
+	end := pgtype.Date{}
+	if c.TransitionEnd != nil {
+		end = date(*c.TransitionEnd)
+	}
+	return r.q(ctx).InsertPeriodChange(ctx, sqlc.InsertPeriodChangeParams{
+		ID: ids.New(), HouseholdID: householdID, EffectiveFrom: date(c.EffectiveFrom), StartDay: int16(c.StartDay), //nolint:gosec // 1–28
+		TransitionEnd: end, CreatedBy: by, CreatedAt: ts(now),
 	})
 }

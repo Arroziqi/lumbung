@@ -148,6 +148,8 @@ type detail struct {
 	Budget struct {
 		ID              string
 		Period          string
+		PeriodStart     string `json:"period_start"`
+		PeriodEnd       string `json:"period_end"`
 		Amount          int64
 		CurrentRevision int `json:"current_revision"`
 	}
@@ -417,7 +419,9 @@ func TestBudgeting_ContractCoverage(t *testing.T) {
 	}
 	t.Run("journey", TestBudgeting_GoldenJourney)
 	t.Run("matrix", TestBudgeting_AuthorizationAndValidation)
-	for _, op := range []string{"listBudgets", "getBudget", "putBudget", "listBudgetRevisions"} {
+	t.Run("periods", TestPeriods_Authorization)
+	t.Run("us040", TestPeriods_US040)
+	for _, op := range []string{"listBudgets", "getBudget", "putBudget", "listBudgetRevisions", "getBudgetPeriod", "putBudgetPeriod", "cancelBudgetPeriodChange"} {
 		if !contracttest.Covered(op) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}

@@ -44,8 +44,8 @@ func (w world) corrections(t *testing.T, period string, want string) (n, otherAu
 		FROM budgeting.weekly_allocation_revisions r
 		JOIN budgeting.weekly_allocations a ON a.id = r.allocation_id
 		JOIN budgeting.monthly_budgets b ON b.id = a.monthly_budget_id
-		WHERE b.household_id = $1 AND b.period_year = $2 AND b.period_month = $4 AND r.reason = 'transaction_correction'`,
-		w.hid, p.Year, want, int(p.Month)).Scan(&n, &otherAuthor); err != nil {
+		WHERE b.household_id = $1 AND b.period_start = $2 AND r.reason = 'transaction_correction'`,
+		w.hid, p.Start.Time(), want).Scan(&n, &otherAuthor); err != nil {
 		t.Fatal(err)
 	}
 	return n, otherAuthor

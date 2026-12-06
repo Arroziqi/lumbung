@@ -12,14 +12,14 @@ import (
 type BudgetingMonthlyBudget struct {
 	ID              uuid.UUID
 	HouseholdID     uuid.UUID
-	PeriodYear      int16
-	PeriodMonth     int16
 	Amount          int64
 	Currency        string
 	CurrentRevision int32
 	CreatedBy       uuid.UUID
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
+	PeriodStart     pgtype.Date
+	PeriodEnd       pgtype.Date
 }
 
 type BudgetingMonthlyBudgetRevision struct {
@@ -30,6 +30,16 @@ type BudgetingMonthlyBudgetRevision struct {
 	Reason          pgtype.Text
 	ChangedBy       uuid.UUID
 	CreatedAt       pgtype.Timestamptz
+}
+
+type BudgetingPeriodChange struct {
+	ID            uuid.UUID
+	HouseholdID   uuid.UUID
+	EffectiveFrom pgtype.Date
+	StartDay      int16
+	TransitionEnd pgtype.Date
+	CreatedBy     uuid.UUID
+	CreatedAt     pgtype.Timestamptz
 }
 
 type BudgetingWeeklyAllocation struct {
@@ -45,6 +55,7 @@ type BudgetingWeeklyAllocation struct {
 	RevisionNumber  int32
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
+	SupersededAt    pgtype.Timestamptz
 }
 
 type BudgetingWeeklyAllocationRevision struct {

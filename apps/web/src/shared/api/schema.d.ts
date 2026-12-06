@@ -766,8 +766,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Monthly budgets of a year
-         * @description Any member. Each budget is reconciled before it is returned (ADR-0007).
+         * Budgets of the periods that start in a year
+         * @description Any member. Each budget is reconciled before it is returned (ADR-0007). Lists the
+         *     budgets of the household's periods starting in `year`, transition periods included
+         *     (ADR-0031).
          */
         get: operations["listBudgets"];
         put?: never;
@@ -784,6 +786,11 @@ export interface paths {
             header?: never;
             path: {
                 householdId: components["parameters"]["HouseholdId"];
+                /**
+                 * @description The budget period (ADR-0031): its start date `YYYY-MM-DD`, or `YYYY-MM` for a period
+                 *     that starts on the 1st of that month (start day 1; the MVP 1 form). A date that does
+                 *     not start one of the household's periods is 422 `not_period_start`.
+                 */
                 period: components["parameters"]["Period"];
             };
             cookie?: never;
@@ -791,15 +798,16 @@ export interface paths {
         /**
          * Budget of a period with reconciled segments
          * @description Any member. Pending rollovers run first, under the budget's row lock (ADR-0007,
-         *     budget engine §4.4). `actual_amount` is the month's spending so far;
+         *     budget engine §4.4). `actual_amount` is the period's spending so far;
          *     `utilization_percent` = actual ÷ amount × 100, rounded half up to 1 decimal.
          */
         get: operations["getBudget"];
         /**
          * Create or change the budget of a period (owner)
          * @description Create → initial allocation (BR-006). Change → revision + future rebalance (BR-007).
-         *     Same amount → no revision. Period at most 12 months ahead (422 field code
-         *     `period_too_far`); past periods may be changed but their frozen targets stay.
+         *     Same amount → no revision. The period starts at most 12 months after the current
+         *     period's start (422 field code `period_too_far`); past periods may be changed but
+         *     their frozen targets stay. A transition period is budgeted like any period (BR-033).
          */
         put: operations["putBudget"];
         post?: never;
@@ -815,6 +823,11 @@ export interface paths {
             header?: never;
             path: {
                 householdId: components["parameters"]["HouseholdId"];
+                /**
+                 * @description The budget period (ADR-0031): its start date `YYYY-MM-DD`, or `YYYY-MM` for a period
+                 *     that starts on the 1st of that month (start day 1; the MVP 1 form). A date that does
+                 *     not start one of the household's periods is 422 `not_period_start`.
+                 */
                 period: components["parameters"]["Period"];
             };
             cookie?: never;
@@ -824,6 +837,63 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/households/{householdId}/budget-period": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The household's budget period setting
+         * @description Any member (SRS-PER-001, US-040). The start day in effect today, the current period
+         *     and the pending change with its transition period and suggested budget, if any.
+         */
+        get: operations["getBudgetPeriod"];
+        /**
+         * Change the start day (owner)
+         * @description Owner only (SRS-PER-002, AC-040-1, AC-040-3). The current period runs to its end; the
+         *     change takes effect the day after. When that day is not the new start day, a
+         *     transition period bridges the gap to the next one (BR-033). A pending change is
+         *     replaced (rule 4); the start day already in effect just drops it (AC-040-5). Periods,
+         *     budgets and targets that began are never recomputed (SRS-PER-004). A budget already
+         *     set for a future period whose dates change keeps its amount and is spread over the
+         *     new dates; one whose start is no longer a period start is no longer shown (OQ-30).
+         *     Field codes for `start_day`: `required`, `out_of_range` (1–28).
+         */
+        put: operations["putBudgetPeriod"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/households/{householdId}/budget-period/pending-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel the pending start-day change (owner)
+         * @description Owner only (S-22). Drops the change that has not taken effect; without one nothing
+         *     changes. Future budgets are fitted to the periods as above (OQ-30).
+         */
+        delete: operations["cancelBudgetPeriodChange"];
         options?: never;
         head?: never;
         patch?: never;
@@ -957,6 +1027,50 @@ export interface components {
         Quantity: string;
         /** @example 2026-11 */
         Period: string;
+        /**
+         * @description A budget period (ADR-0031, BR-032): `YYYY-MM` when the period is exactly that
+         *     calendar month, otherwise its start date `YYYY-MM-DD`.
+         * @example 2026-11
+         * @example 2026-11-25
+         */
+        PeriodKey: string;
+        /** @description A budget period as a date range (BR-032); `is_transition` marks a transition period (BR-033). */
+        PeriodRange: {
+            period: components["schemas"]["PeriodKey"];
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            day_count: number;
+            is_transition: boolean;
+        };
+        /** @description The household's budget period setting (SRS-PER-001, 002; S-22). */
+        BudgetPeriodSettings: {
+            /** @description Start day of the regular periods in effect today. */
+            start_day: number;
+            current_period: components["schemas"]["PeriodRange"];
+            pending_change: components["schemas"]["PendingPeriodChange"] | null;
+        };
+        /** @description A start-day change that takes effect after the current period (BR-033). */
+        PendingPeriodChange: {
+            start_day: number;
+            /**
+             * Format: date
+             * @description The day after the current period ends.
+             */
+            effective_from: string;
+            /** @description null when the next period already starts on the new day (BR-033 rule 2). */
+            transition_period: components["schemas"]["PeriodRange"] | null;
+            /**
+             * @description Suggested budget of the transition period (BR-033 rule 3): the latest budget
+             *     before it × its days ÷ 30, rounded half up to Rp1.000. null without a transition
+             *     period or an earlier budget.
+             */
+            suggested_amount: components["schemas"]["Money"] | null;
+        };
+        PutBudgetPeriodRequest: {
+            start_day: number;
+        };
         /** @enum {string} */
         Role: "owner" | "member";
         /** @enum {string} */
@@ -1471,10 +1585,15 @@ export interface components {
             amount: number;
             reason?: string | null;
         };
+        /** @description The budget of one budget period (ADR-0031). */
         MonthlyBudget: {
             /** Format: uuid */
             id: string;
-            period: components["schemas"]["Period"];
+            period: components["schemas"]["PeriodKey"];
+            /** Format: date */
+            period_start: string;
+            /** Format: date */
+            period_end: string;
             amount: components["schemas"]["Money"];
             /** @constant */
             currency: "IDR";
@@ -1483,7 +1602,7 @@ export interface components {
             updated_at: string;
         };
         Segment: {
-            period: components["schemas"]["Period"];
+            period: components["schemas"]["PeriodKey"];
             /** Format: date */
             segment_start: string;
             /** Format: date */
@@ -1748,7 +1867,12 @@ export interface components {
         CategoryId: string;
         TransactionId: string;
         ImportId: string;
-        Period: components["schemas"]["Period"];
+        /**
+         * @description The budget period (ADR-0031): its start date `YYYY-MM-DD`, or `YYYY-MM` for a period
+         *     that starts on the 1st of that month (start day 1; the MVP 1 form). A date that does
+         *     not start one of the household's periods is 422 `not_period_start`.
+         */
+        Period: components["schemas"]["PeriodKey"];
         Page: number;
         PageSize: number;
         XRequestedWith: "pfa-web";
@@ -3061,6 +3185,11 @@ export interface operations {
             header?: never;
             path: {
                 householdId: components["parameters"]["HouseholdId"];
+                /**
+                 * @description The budget period (ADR-0031): its start date `YYYY-MM-DD`, or `YYYY-MM` for a period
+                 *     that starts on the 1st of that month (start day 1; the MVP 1 form). A date that does
+                 *     not start one of the household's periods is 422 `not_period_start`.
+                 */
                 period: components["parameters"]["Period"];
             };
             cookie?: never;
@@ -3087,6 +3216,11 @@ export interface operations {
             header?: never;
             path: {
                 householdId: components["parameters"]["HouseholdId"];
+                /**
+                 * @description The budget period (ADR-0031): its start date `YYYY-MM-DD`, or `YYYY-MM` for a period
+                 *     that starts on the 1st of that month (start day 1; the MVP 1 form). A date that does
+                 *     not start one of the household's periods is 422 `not_period_start`.
+                 */
                 period: components["parameters"]["Period"];
             };
             cookie?: never;
@@ -3127,6 +3261,11 @@ export interface operations {
             header?: never;
             path: {
                 householdId: components["parameters"]["HouseholdId"];
+                /**
+                 * @description The budget period (ADR-0031): its start date `YYYY-MM-DD`, or `YYYY-MM` for a period
+                 *     that starts on the 1st of that month (start day 1; the MVP 1 form). A date that does
+                 *     not start one of the household's periods is 422 `not_period_start`.
+                 */
                 period: components["parameters"]["Period"];
             };
             cookie?: never;
@@ -3147,6 +3286,90 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getBudgetPeriod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetPeriodSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putBudgetPeriod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "start_day": 25
+                 *     }
+                 */
+                "application/json": components["schemas"]["PutBudgetPeriodRequest"];
+            };
+        };
+        responses: {
+            /** @description Setting after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetPeriodSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    cancelBudgetPeriodChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting after the cancel. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetPeriodSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getDashboard: {

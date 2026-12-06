@@ -61,7 +61,7 @@ func ParseQuestion(text string) (string, bool) {
 var monthName = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
 
 // MonthName is "Desember".
-func MonthName(p calendar.Period) string { return monthName[p.Month-1] }
+func MonthName(p calendar.Period) string { return monthName[p.Start.Month()-1] }
 
 func dayMonth(d calendar.Date) string {
 	t := d.Time()
@@ -99,7 +99,7 @@ func TodayAnswer(v money.IDR) string { return "Hari ini: " + Rp(v) }
 
 // MonthAnswer answers the month's figures (AC-035-3).
 func MonthAnswer(p calendar.Period, budget *money.IDR, actual money.IDR) string {
-	head := fmt.Sprintf("%s %d: terpakai %s", MonthName(p), p.Year, Rp(actual))
+	head := fmt.Sprintf("%s %d: terpakai %s", MonthName(p), p.Start.Year(), Rp(actual))
 	if budget == nil {
 		return head + fmt.Sprintf(". Anggaran %s belum diatur.", MonthName(p))
 	}
@@ -116,7 +116,7 @@ func CategoriesAnswer(p calendar.Period, rows []NamedAmount) string {
 		return "Belum ada pengeluaran bulan ini."
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Kategori terbesar %s %d:", MonthName(p), p.Year)
+	fmt.Fprintf(&b, "Kategori terbesar %s %d:", MonthName(p), p.Start.Year())
 	for i, r := range rows {
 		fmt.Fprintf(&b, "\n%d. %s %s", i+1, r.Name, Rp(r.Amount))
 	}

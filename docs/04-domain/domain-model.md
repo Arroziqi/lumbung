@@ -2,9 +2,9 @@
 id: DOMAIN-MODEL
 title: Domain Model
 status: Living
-version: 1.3.0
+version: 1.4.0
 owner: Tech Lead
-last_updated: 2026-12-01
+last_updated: 2026-12-06
 related: [SRS-MVP1, BUDGET-ENGINE, DB-SCHEMA, ARCH-OVERVIEW]
 ---
 
@@ -146,11 +146,13 @@ rows; it is added when a consumer needs categories without spending.
 ### Aggregates
 | Aggregate | Fields | Invariants |
 | --------- | ------ | ---------- |
-| `MonthlyBudget` (root) with `Allocation` entities (segments) and revision logs | id, household_id, period, amount, currency, current_revision; allocations: segment fields, target?, status, revision_number | one per (household, period); amount 0..1e12; segments cover period exactly; Σ targets of tracked current+planned segments = last allocatable; closed targets immutable |
+| `MonthlyBudget` (root) with `Allocation` entities (segments) and revision logs | id, household_id, period (start, end; ADR-0031), amount, currency, current_revision; allocations: segment fields, target?, status, revision_number | one per (household, period start); amount 0..1e12; segments cover period exactly; Σ targets of tracked current+planned segments = last allocatable; closed targets immutable |
 | `BudgetRevision` (append-only) | number, amount, reason, changed_by, created_at | numbers consecutive from 1 |
 | `AllocationRevision` (append-only) | allocation_id, number, target?, reason, triggered_by?, created_at | reason ∈ `initial_allocation`, `week_rollover`, `budget_changed`, `transaction_correction` |
 
-Algorithm: [budget engine](budget-engine.md).
+| `PeriodSetting` (MVP 3) | household's start-day changes: effective_from, start_day 1–28, transition_end? | start day 1 before the first change; at most one change after today (BR-033 rule 4); a change takes effect the day after the period it was made in; past changes never removed (SRS-PER-004) |
+
+Algorithm: [budget engine](budget-engine.md) (§9 for periods).
 
 ### Public contract
 ```go
@@ -160,6 +162,16 @@ type BudgetReader interface {
     Budget(ctx context.Context, a actor.Actor, period calendar.Period) (BudgetView, bool, error)
 }
 ```
+```go
+// PeriodReader (MVP 3, M12.3, ADR-0031): the household's budget periods.
+type PeriodReader interface {
+    PeriodOf(ctx context.Context, householdID ids.ID, d calendar.Date) (calendar.Period, error)
+    Periods(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]calendar.Period, error)
+}
+```
+`calendar.Period` is a date range `[Start, End]` keyed by `Start`; `calendar.Month(y, m)`
+is the start-day-1 case. Reporting and capture switch to `PeriodReader` in M12.4.
+
 Implemented in M4.1. A range read (`Segments(from, to)`) is added with the weekly report
 (M4.2) if reading period by period proves too slow.
 
@@ -256,8 +268,8 @@ erDiagram
                       bigint subtotal }
   MONTHLY_BUDGETS { uuid id PK
                     uuid household_id
-                    smallint period_year
-                    smallint period_month
+                    date period_start
+                    date period_end
                     bigint amount }
   MONTHLY_BUDGET_REVISIONS { uuid id PK
                              uuid monthly_budget_id FK

@@ -2,7 +2,7 @@
 id: GOV-OPEN-QUESTIONS
 title: Open Questions
 status: Accepted
-version: 1.12.0
+version: 1.13.0
 owner: Product Owner
 last_updated: 2026-12-06
 ---
@@ -46,6 +46,7 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-27 | Roles and notification defaults | Resolved 2026-12-06 | the proposal: members record and plan; owner manages period, income categories, recipes, sections; reminders off except the recap |
 | OQ-28 | MVP 3 phases | Resolved 2026-12-06 | (a) 3a income + period → 3b trends, forecast, insights → 3c meals and shopping → 3d reminders |
 | OQ-29 | Navigation with Dapur (six destinations) | Resolved 2026-12-06 | (a) bar: Ringkasan, Transaksi, Dapur, Anggaran, Laporan; Pengaturan in the avatar menu |
+| OQ-30 | Future budgets when the start day changes | Open (recommendation implemented in M12.3) | (a) keep the amount, spread it over the new dates; a budget whose start is no longer a period start is hidden |
 
 ---
 
@@ -427,3 +428,20 @@ resolved before the named phase. Resolved questions stay here as a record.
 - Recommendation: (a). Pengaturan is used rarely; Dapur will be used daily. Six items
   crowd 390 px screens; hiding Dapur in another page buries a daily feature.
 - **Resolution (2026-12-06, Product Owner): (a).** UX spec MVP 3 §2.
+
+### OQ-30 — Future budgets when the start day changes
+- Raised: 2026-12-06 (M12.3) · Blocking: no (the recommendation is implemented and easy to
+  change) · Affects: BR-033, budgeting `ChangeStartDay`, database schema §6
+- Context: the owner may set budgets up to 12 months ahead (SRS-BUD-002). A start-day
+  change can move the dates of a future period that already has a budget (Januari 2027
+  budget Rp3.000.000, then start day 1 → 25 makes 1–24 Jan a transition period), or make
+  its start date no period start at all (a 25 Jan budget, then the change is cancelled).
+  BR-033 and SRS-PER-004 protect only periods that began.
+- Options: (a) keep the amount and spread it over the new dates (nothing in it started,
+  like a budget change); a budget whose start is no longer a period start is kept but not
+  shown; the owner sees the transition notice with the suggested amount and can adjust;
+  (b) refuse the change while such a budget exists; (c) delete those future budgets.
+- Recommendation: (a). (b) blocks AC-040-5 (change back after budgeting the transition
+  period) with no way out, since budgets cannot be deleted; (c) loses the owner's input.
+  (a) keeps every row: refitted allocations are marked `superseded_at`, their revisions
+  stay (database schema §6).
