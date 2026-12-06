@@ -28,7 +28,11 @@ MVP 1 is a web app: a Next.js frontend (`apps/web`) and a Go modular-monolith AP
   period, trends, a forecast, rule-based insights, meals and shopping, and reminders by
   chat. Its documents are PRD/SRS/stories `*-mvp3.md`, ADR-0031..0034, the UX spec
   additions, budget engine §9 and `docs/09-engineering/delivery-plan-mvp3.md`.
-- **Next:** M12.0 (design prototype for MVP 3), then M12 (income and the budget period).
+- **MVP 3 is developed on the `mvp3` branch** (since 2026-12-06): milestone branches start
+  from `mvp3` and their PRs target `mvp3`. `main` stays a working MVP 2 that the Product
+  Owner uses; MVP 3 code reaches `main` only when the Product Owner says so.
+- **Progress:** M12.0 (prototype) merged to main (#54). M12.1 (ledger income) → `mvp3` (#55).
+- **Next:** M12.2 (income by chat, `sisa uang`, S-05 Pemasukan & sisa), then M12.3 (budget period).
 
 The local environment is native (no Docker, ADR-0017). Database schema, API contract, and domain model are `Living`: refine them
 alongside the code when development reveals problems (documentation standards §1).
