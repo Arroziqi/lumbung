@@ -107,6 +107,11 @@
       ${sub('MVP 2 · Kartu Telegram (S-16) · Bubble bot (S-20, hanya prototipe)')}
       <div class="ds-grid ds-grid-2"><div class="card stack-md"><div class="card-head"><h2>Telegram</h2></div><div class="tg-code"><div class="qr-placeholder" role="img" aria-label="Contoh QR">${I('link')}<span class="xs">QR</span></div><span class="help">Berlaku 10 menit</span></div></div>
         <div class="chat-log"><div class="bubble bubble-me">teh 10k</div><div class="bubble bubble-bot"><strong>Tercatat</strong> · <strong>Rp10.000</strong><div class="bubble-actions"><button class="btn btn-secondary btn-sm">Batalkan</button></div></div></div></div>
+      ${sub('MVP 3 · Kartu temuan · Daftar centang + tanda kali · Kartu hari (S-05, S-23, S-25)')}
+      <div class="ds-grid ds-grid-2"><div class="stack u-gap-2"><article class="insight-card" aria-label="Contoh temuan"><div class="grow"><h3 class="t-label u-m-0">${I('info', 'class="ic-sm"')} Belanja Dapur naik</h3><p class="small u-m-0 u-mt-1">Rp1.200.000, 30% di atas biasanya.</p><p class="small muted u-m-0">Cek rencana belanja bulanan.</p></div><button class="btn btn-ghost btn-sm">Sembunyikan</button></article>
+        <div class="day-card is-today"><div class="row between"><strong>Rabu <span class="muted xs">25 Nov</span></strong><span class="num small">Rp45.000</span></div><div class="kv"><dt>Makan siang</dt><dd>Sayur asem (4 porsi)</dd></div></div></div>
+        <ul class="tick-list card"><li><label><input type="checkbox"> <span>Jagung 4 pcs</span></label><span class="num small">±Rp12.000</span></li><li class="done"><label><input type="checkbox" checked> <span>Telur 0,25 kg</span></label><span class="num small">Rp7.000</span></li>
+          <li><span class="grow">Le Mineral <span class="muted xs">Rp75.000 (3)</span></span><span class="times" aria-label="1 dari 3 dibeli">✅❌❌</span></li><li><span class="grow">Pemasukan</span><span class="num small income">+Rp7.500.000</span></li></ul></div>
       ${sub('Kartu (lihat Ringkasan untuk organisme lengkap: kartu minggu, kartu laju, sheet form, top bar, sidebar, bottom nav)')}
       <a class="btn btn-secondary" href="#/overview">Buka Ringkasan</a>`;
 

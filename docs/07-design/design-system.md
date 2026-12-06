@@ -2,9 +2,9 @@
 id: DESIGN-SYSTEM
 title: Lumbung Design System
 status: Accepted
-version: 1.4.0
+version: 1.5.0
 owner: Product Designer
-last_updated: 2026-12-03
+last_updated: 2026-12-06
 related: [UX-SPEC, ADR-0014]
 ---
 
@@ -84,6 +84,7 @@ flowchart LR
 | `text` / `text-muted` | 17.07:1 / 6.73:1 | 15.91:1 / 6.57:1 | Body / secondary text |
 | `primary`, `on-primary` | brand.700 / white (5.44:1) | brand.400 / neutral.950 (9.83:1) | Primary actions |
 | `primary-soft`, `primary-text` | brand.50 / brand.700 | brand.950 / brand.400 | Selected states, positive status |
+| `income-soft`, `income-text` (MVP 3) | brand.50 / brand.700 | brand.950 / brand.400 | Income amounts with a "+" sign; same values as `primary-*`, so the sign and the word carry the meaning |
 | `tint`, `tint-text` | brand.75 / brand.800 (6.88:1) | brand.925 / brand.300 (9.35:1) | Table headers, month headers |
 | `warning-*`, `danger-*`, `info-*` | soft background + text ≥ 4.5:1 | same | Status only, always with text or an icon |
 | `focus-ring` | blue.600 | blue.300 | Focus outline and focused control border |
@@ -206,6 +207,10 @@ CSS file per layer: `base.css` → `atoms.css` → `molecules.css` → `organism
 | Issue note (MVP 2) | `.issue-note` | Alert icon + text in warning tone + fix pills (`.pills` of `.pill`); `.issue-inline` for compact rows |
 | Stepper (MVP 2) | `.stepper` | Numbered steps; the current one is bold and underlined with a filled number, not color only |
 | Code (MVP 2) | `code`, `.code-block` | `font-family-mono` on `surface-muted` |
+| Insight card (MVP 3) | `.insight-card` | info icon + title + numbers line + suggestion + **Sembunyikan**; wraps below 14 rem |
+| Tick list (MVP 3) | `.tick-list` | checkbox + label (struck through when done) + estimate/actual + "Tidak perlu"; 44 px rows |
+| Times marks (MVP 3) | `.times` | ✅❌❌ with a text alternative "1 dari 3 dibeli" |
+| Day card (MVP 3) | `.day-card` | a day's meals as `.kv` rows with its cost; today outlined in `primary` |
 
 ### 5.3 Organisms
 
@@ -226,6 +231,8 @@ CSS file per layer: `base.css` → `atoms.css` → `molecules.css` → `organism
 | Telegram card (`.tg-code`, `.qr-placeholder` until the QR library is chosen) | S-16 (MVP 2) |
 | Import group card (`.import-group`, skipped rows struck through) · sticky action bar (`.sticky-foot`) | S-19 (MVP 2) |
 | Chat preview (`.chat-log`, `.bubble-me`, `.bubble-bot`, `.bubble-actions`) — prototype only, reviews bot copy | S-20 (MVP 2) |
+| Week grid (`table.data.week-grid`, days × meals with row and column headers) from 1024 px; day cards below | S-23 (MVP 3) |
+| Navigation (MVP 3, OQ-29): bottom bar Ringkasan · Transaksi · Dapur · Anggaran · Laporan; Pengaturan from the avatar | App shell |
 
 ### 5.4 Templates
 
@@ -258,6 +265,7 @@ CSS file per layer: `base.css` → `atoms.css` → `molecules.css` → `organism
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.5.0 | 2026-12-06 | MVP 3 (M12.0): income color roles (tokens 2.3.0, aliases of primary), insight card, tick list, times marks, day card, week grid; navigation with Dapur. |
 | 1.4.0 | 2026-12-03 | Price change badge atom (FR-23). |
 | 1.3.0 | 2026-12-02 | MVP 2 draft components: mode switch, issue note, stepper, code, Telegram card, import group card, chat preview; core token `font.family.mono` (tokens 2.2.0). |
 | 1.2.1 | 2026-12-02 | App shell breakpoint moved from 768 to 1024 px: tablets get the bottom nav and floating "+ Catat". |

@@ -2,7 +2,7 @@
 id: DELIVERY-PLAN-MVP3
 title: Delivery Plan — MVP 3
 status: Accepted
-version: 1.0.0
+version: 1.1.0
 owner: Product Owner
 last_updated: 2026-12-06
 related: [PRD-MVP3, SRS-MVP3, US-MVP3, DELIVERY-PLAN-MVP2, TEST-STRATEGY]
@@ -102,5 +102,6 @@ item history; reminders need both.
 
 | Date | Note |
 | ---- | ---- |
+| 2026-12-06 | M12.0 (branch `design/mvp3-prototype`): prototype screens S-21..S-26, the S-05 cards, the S-06 type switch and navigation with Dapur (OQ-29); tokens 2.3.0 (`income-*`, aliases of `primary-*`); design system 1.5.0; style guide section. Checks: overflow and error scan `[]` on both viewports and all states including the new routes; light and dark. Waiting for the Product Owner's review. |
 | 2026-12-06 | All MVP 3 planning documents and ADR-0031..ADR-0034 accepted by the Product Owner; M12.0 (prototype) next. |
 | 2026-12-06 | Planning documents drafted from the Product Owner's scope (D3-01..D3-07) and OQ-22..OQ-28 resolutions (D3-08..D3-14). OQ-29 resolved (a): Dapur in the bottom bar, Pengaturan in the avatar menu. |
