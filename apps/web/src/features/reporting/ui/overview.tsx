@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import { formatRange, isMonthKey } from '@/features/budgeting';
 import { CategoryIcon, openIncomeEntry } from '@/features/ledger';
 import { cn } from '@/shared/lib/cn';
 import { formatIDR } from '@/shared/lib/money';
@@ -197,7 +198,7 @@ function PaceCard({ d, householdId, isOwner }: { d: Dashboard; householdId: stri
   return (
     <section className={card} aria-labelledby="pace-title">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="pace-title" className="text-heading text-text">{t('title', { month: formatMonthName(d.period) })}</h2>
+        <h2 id="pace-title" className="text-heading text-text">{t('title', { month: isMonthKey(d.period) ? formatMonthName(d.period) : formatRange(d.period_start, d.period_end) })}</h2>
         {budget !== null ? <Link href={budgetHref} className="text-body-sm font-semibold text-primary-text hover:underline">{t('detail')}</Link> : null}
       </div>
       {insight}

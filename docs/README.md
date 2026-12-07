@@ -31,7 +31,7 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 4 | US-MVP1 | [User stories — MVP 1](02-requirements/user-stories-mvp1.md) | Accepted | 1.4.0 |
 | 4 | US-MVP2 | [User stories — MVP 2](02-requirements/user-stories-mvp2.md) | Accepted | 1.1.0 |
 | 4 | US-MVP3 | [User stories — MVP 3](02-requirements/user-stories-mvp3.md) | Accepted | 1.0.0 |
-| 5 | DOMAIN-MODEL | [Domain model](04-domain/domain-model.md) | Living | 1.4.0 |
+| 5 | DOMAIN-MODEL | [Domain model](04-domain/domain-model.md) | Living | 1.5.0 |
 | 5 | BUDGET-ENGINE | [Budget engine](04-domain/budget-engine.md) | Accepted | 1.1.0 |
 | 6 | API-CONTRACT | [OpenAPI contract](../contracts/openapi/openapi.yaml) | Living | 1.12.0 |
 | 6 | DB-SCHEMA | [Database schema](05-data/database-schema.md) | Living | 1.21.0 |
@@ -46,14 +46,14 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 7 | UX-SPEC-MVP3 | [UX specification — MVP 3 additions](07-design/ux-specification-mvp3.md) | Accepted | 1.0.0 |
 | 7 | DESIGN-SYSTEM | [Design system](07-design/design-system.md) | Accepted | 1.5.0 |
 | 7 | DESIGN | [Design tokens + prototype](../design/README.md) | Accepted | 2.2.0 |
-| 7 | TEST-STRATEGY | [Testing strategy](08-quality/testing-strategy.md) | Accepted | 1.12.0 |
+| 7 | TEST-STRATEGY | [Testing strategy](08-quality/testing-strategy.md) | Accepted | 1.19.0 |
 | 7 | RELEASE-READINESS | [Release readiness](08-quality/release-readiness.md) | Living | 1.0.0 |
 | 7 | RELEASE-READINESS-MVP2 | [Release readiness — MVP 2](08-quality/release-readiness-mvp2.md) | Living | 1.0.0 |
 | 7 | MANUAL-TESTS | [Manual test scenarios](08-quality/manual-test-scenarios.md) | Living | 1.8.0 |
 | 7 | ENG-STANDARDS | [Engineering standards](09-engineering/engineering-standards.md) | Accepted | 1.1.0 |
 | 7 | DELIVERY-PLAN | [Delivery plan](09-engineering/delivery-plan.md) | Accepted | 1.15.1 |
 | 7 | DELIVERY-PLAN-MVP2 | [Delivery plan — MVP 2](09-engineering/delivery-plan-mvp2.md) | Accepted | 1.20.0 |
-| 7 | DELIVERY-PLAN-MVP3 | [Delivery plan — MVP 3](09-engineering/delivery-plan-mvp3.md) | Accepted | 1.3.0 |
+| 7 | DELIVERY-PLAN-MVP3 | [Delivery plan — MVP 3](09-engineering/delivery-plan-mvp3.md) | Accepted | 1.4.0 |
 | 7 | DEPLOYMENT | [Deployment runbook](09-engineering/deployment.md) | Living | 1.3.0 |
 
 Agent operating manual: [`AGENTS.md`](../AGENTS.md). Skills: [`.agents/skills/`](../.agents/skills/README.md).

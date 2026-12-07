@@ -421,7 +421,7 @@ func TestBudgeting_ContractCoverage(t *testing.T) {
 	t.Run("matrix", TestBudgeting_AuthorizationAndValidation)
 	t.Run("periods", TestPeriods_Authorization)
 	t.Run("us040", TestPeriods_US040)
-	for _, op := range []string{"listBudgets", "getBudget", "putBudget", "listBudgetRevisions", "getBudgetPeriod", "putBudgetPeriod", "cancelBudgetPeriodChange"} {
+	for _, op := range []string{"listBudgets", "getBudget", "putBudget", "listBudgetRevisions", "getBudgetPeriod", "putBudgetPeriod", "cancelBudgetPeriodChange", "listBudgetPeriods"} {
 		if !contracttest.Covered(op) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}

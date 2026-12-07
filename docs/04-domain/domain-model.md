@@ -2,9 +2,9 @@
 id: DOMAIN-MODEL
 title: Domain Model
 status: Living
-version: 1.4.0
+version: 1.5.0
 owner: Tech Lead
-last_updated: 2026-12-06
+last_updated: 2026-12-07
 related: [SRS-MVP1, BUDGET-ENGINE, DB-SCHEMA, ARCH-OVERVIEW]
 ---
 
@@ -163,14 +163,22 @@ type BudgetReader interface {
 }
 ```
 ```go
-// PeriodReader (MVP 3, M12.3, ADR-0031): the household's budget periods.
+// PeriodReader (MVP 3, M12.3–M12.4, ADR-0031): the household's budget periods.
+type PeriodInfo struct {
+    calendar.Period      // [Start, End], keyed by Start
+    Transition bool      // a transition period (BR-033)
+}
 type PeriodReader interface {
-    PeriodOf(ctx context.Context, householdID ids.ID, d calendar.Date) (calendar.Period, error)
-    Periods(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]calendar.Period, error)
+    PeriodOf(ctx context.Context, householdID ids.ID, d calendar.Date) (PeriodInfo, error)
+    Periods(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]PeriodInfo, error)
+    // Resolve reads an API period value (start date, or YYYY-MM for a period starting
+    // on the 1st); validation errors invalid_format, not_period_start on field.
+    Resolve(ctx context.Context, householdID ids.ID, field, raw string) (PeriodInfo, error)
 }
 ```
 `calendar.Period` is a date range `[Start, End]` keyed by `Start`; `calendar.Month(y, m)`
-is the start-day-1 case. Reporting and capture switch to `PeriodReader` in M12.4.
+is the start-day-1 case. Reporting uses `PeriodReader` for the dashboard, the weekly and
+period reports and the recap (M12.4); capture gets the period through the overview.
 
 Implemented in M4.1. A range read (`Segments(from, to)`) is added with the weekly report
 (M4.2) if reading period by period proves too slow.

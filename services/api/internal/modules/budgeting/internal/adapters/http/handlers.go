@@ -28,6 +28,7 @@ type Handlers struct {
 	Settings      app.GetPeriodSettings
 	Change        app.ChangeStartDay
 	Cancel        app.CancelPeriodChange
+	Periods       app.ListPeriods
 	RequireAuth   func(http.Handler) http.Handler
 	RequireMember func(http.Handler) http.Handler
 }
@@ -46,6 +47,10 @@ func (h *Handlers) Routes(r chi.Router) {
 		r.Get("/", h.settings)
 		r.Put("/", h.changeStartDay)
 		r.Delete("/pending-change", h.cancelChange)
+	})
+	r.Route("/households/{householdId}/budget-periods", func(r chi.Router) {
+		r.Use(h.RequireAuth, h.RequireMember)
+		r.Get("/", h.listPeriods)
 	})
 }
 
@@ -273,4 +278,22 @@ func (h *Handlers) cancelChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpserver.WriteJSON(w, http.StatusOK, toSettings(s))
+}
+
+func (h *Handlers) listPeriods(w http.ResponseWriter, r *http.Request) {
+	a, ok := actorOf(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	list, err := h.Periods.Execute(r.Context(), a, q.Get("from"), q.Get("to"))
+	if err != nil {
+		httpserver.WriteError(w, r, err)
+		return
+	}
+	out := make([]periodDTO, 0, len(list))
+	for _, p := range list {
+		out = append(out, toPeriod(p.Period, p.Transition))
+	}
+	httpserver.WriteJSON(w, http.StatusOK, map[string]any{"data": out})
 }

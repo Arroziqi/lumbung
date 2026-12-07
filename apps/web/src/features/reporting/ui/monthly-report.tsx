@@ -1,7 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { PeriodNav } from '@/features/budgeting';
 import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { formatIDR } from '@/shared/lib/money';
@@ -10,8 +10,7 @@ import { Notice } from '@/shared/ui/notice';
 import { PriceChangeBadge, usePriceChangeText } from '@/shared/ui/price-change-badge';
 import { ScrollRegion } from '@/shared/ui/scroll-region';
 import { useMonthlyReport, type MonthlyReport } from '../api/monthly';
-import { addPeriod, formatPercent, formatPeriod, formatWeek } from '../model/format';
-import { todayIn } from '../model/weeks';
+import { formatPercent, formatWeek } from '../model/format';
 import { CategoryBars } from './category-bars';
 import { ReportTabs } from './report-tabs';
 
@@ -28,12 +27,11 @@ const statusClass: Record<string, string> = {
  * its budget, categories, the biggest items and the month's weeks with the targets the
  * budget held (frozen ones stay as they were). Every figure is the server's.
  */
-export function MonthlyReportPage({ householdId, period, timeZone }: { householdId: string; period: string; timeZone: string }) {
+export function MonthlyReportPage({ householdId, period }: { householdId: string; period: string }) {
   const t = useTranslations('reporting.monthly');
   const te = useTranslations('errors');
   const q = useMonthlyReport(householdId, period);
   const base = `/h/${householdId}/reports/monthly`;
-  const current = todayIn(timeZone).slice(0, 7);
 
   let body: ReactNode;
   if (q.isPending) {
@@ -57,12 +55,8 @@ export function MonthlyReportPage({ householdId, period, timeZone }: { household
   return (
     <>
       <h1 className="text-title text-text">{t('title')}</h1>
-      <ReportTabs householdId={householdId} active="monthly" period={current} />
-      <nav aria-label={t('monthNav')} className="flex items-center justify-between rounded-md border border-border bg-surface px-2 py-1 shadow-1">
-        <Link className="rounded-sm px-3 py-2 text-label text-primary-text hover:bg-surface-muted" href={`${base}/${addPeriod(period, -1)}`} aria-label={t('prevMonth')}>‹</Link>
-        <h2 className="text-label text-text">{formatPeriod(period)}</h2>
-        <Link className="rounded-sm px-3 py-2 text-label text-primary-text hover:bg-surface-muted" href={`${base}/${addPeriod(period, 1)}`} aria-label={t('nextMonth')}>›</Link>
-      </nav>
+      <ReportTabs householdId={householdId} active="monthly" />
+      <PeriodNav householdId={householdId} period={period} hrefOf={(k) => `${base}/${k}`} />
       {body}
     </>
   );

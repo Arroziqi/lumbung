@@ -38,13 +38,14 @@ type OverviewSavings struct {
 	RateTenths *int64
 }
 
-// OverviewMonth is the current month's budget figures.
+// OverviewMonth is the current budget period's figures (SRS-PER-005).
 type OverviewMonth struct {
-	Period    calendar.Period
-	Budget    *money.IDR // nil when the month has no budget
-	Actual    money.IDR
-	Remaining *money.IDR // budget − actual; negative when over
-	Over      bool
+	Period     calendar.Period
+	Transition bool       // a transition period (BR-033)
+	Budget     *money.IDR // nil when the period has no budget
+	Actual     money.IDR
+	Remaining  *money.IDR // budget − actual; negative when over
+	Over       bool
 }
 
 // OverviewWeek is the current week's figures (budget engine §5).
@@ -89,7 +90,7 @@ func (o overview) Overview(ctx context.Context, a actor.Actor) (Overview, error)
 	out := Overview{
 		AsOf: d.AsOf,
 		Month: OverviewMonth{
-			Period: d.AsOf.Period(), Budget: d.Month.Budget, Actual: d.Month.Actual, Remaining: d.Month.Remaining, Over: d.Month.Over,
+			Period: d.Period.Period, Transition: d.Period.Transition, Budget: d.Month.Budget, Actual: d.Month.Actual, Remaining: d.Month.Remaining, Over: d.Month.Over,
 		},
 		Week: OverviewWeek{
 			Start: d.CurrentWeek.Start, End: d.CurrentWeek.End, Target: d.CurrentWeek.Target, Actual: d.CurrentWeek.Actual,

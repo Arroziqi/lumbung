@@ -83,6 +83,44 @@ func (f *fakeBudgets) Budget(_ context.Context, _ actor.Actor, p calendar.Period
 	return b, ok, f.err
 }
 
+// fakePeriods derives regular periods with one start day (calendar months by default).
+type fakePeriods struct{ day int }
+
+func (f fakePeriods) start() int { return max(f.day, 1) }
+
+func (f fakePeriods) PeriodOf(_ context.Context, _ ids.ID, d calendar.Date) (PeriodInfo, error) {
+	return PeriodInfo{Period: calendar.PeriodOf(d, f.start())}, nil
+}
+
+func (f fakePeriods) Periods(ctx context.Context, h ids.ID, from, to calendar.Date) ([]PeriodInfo, error) {
+	var out []PeriodInfo
+	for d := from; !d.After(to); {
+		p, _ := f.PeriodOf(ctx, h, d)
+		out = append(out, p)
+		d = p.End.AddDays(1)
+	}
+	return out, nil
+}
+
+func (f fakePeriods) Resolve(ctx context.Context, h ids.ID, field, raw string) (PeriodInfo, error) {
+	d, err := calendar.ParseDate(raw)
+	if err != nil {
+		m, err := calendar.ParsePeriod(raw)
+		if err != nil {
+			return PeriodInfo{}, apperr.Validation(apperr.FieldError{Field: field, Code: "invalid_format"})
+		}
+		d = m.Start
+	}
+	if d.Year() < 2000 {
+		return PeriodInfo{}, apperr.Validation(apperr.FieldError{Field: field, Code: "invalid_format"})
+	}
+	p, _ := f.PeriodOf(ctx, h, d)
+	if p.Start != d {
+		return PeriodInfo{}, apperr.Validation(apperr.FieldError{Field: field, Code: "not_period_start"})
+	}
+	return p, nil
+}
+
 func date(s string) calendar.Date {
 	d, err := calendar.ParseDate(s)
 	if err != nil {
@@ -98,7 +136,7 @@ func setup(now string) (GetDashboard, *fakeSpending, *fakeTx, *fakeBudgets, acto
 	tx := &fakeTx{}
 	bud := &fakeBudgets{have: map[calendar.Period]domain.Budget{}}
 	a := actor.Actor{UserID: ids.New(), HouseholdID: ids.New(), Role: actor.RoleMember, Timezone: jkt}
-	return GetDashboard{Deps: &Deps{Spending: sp, Income: fakeIncome{}, Transactions: tx, Budgets: bud, Clock: fixed(t)}}, sp, tx, bud, a
+	return GetDashboard{Deps: &Deps{Spending: sp, Income: fakeIncome{}, Transactions: tx, Budgets: bud, Periods: fakePeriods{}, Clock: fixed(t)}}, sp, tx, bud, a
 }
 
 func TestGetDashboard_TodayInTheHouseholdTimezone(t *testing.T) {

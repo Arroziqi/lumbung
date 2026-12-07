@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"sort"
 	"time"
 
 	"lumbung/services/api/internal/kernel/actor"
@@ -19,7 +20,9 @@ var minDate = calendar.NewDate(2000, time.January, 1)
 
 // Dashboard is the overview as of a date (contract Dashboard, SRS-RPT-001).
 type Dashboard struct {
-	AsOf         calendar.Date
+	AsOf calendar.Date
+	// Period is the household's budget period containing AsOf (SRS-PER-005).
+	Period       PeriodInfo
 	Month        domain.Month
 	Pace         domain.Pace
 	CurrentWeek  domain.Week
@@ -60,15 +63,20 @@ func AsOf(raw string, today calendar.Date) (calendar.Date, error) {
 	return d, nil
 }
 
-// Execute reads ledger once per kind of figure and the budgets of the months the as-of
-// month and its week touch, then computes every figure in the domain.
+// Execute reads ledger once per kind of figure and the budgets of the budget periods the
+// as-of period and its week touch, then computes every figure in the domain. "Month"
+// figures are the household's budget period's (SRS-PER-005).
 func (uc GetDashboard) Execute(ctx context.Context, a actor.Actor, date string) (Dashboard, error) {
 	td := today(a, uc.Clock.Now())
 	asOf, err := AsOf(date, td)
 	if err != nil {
 		return Dashboard{}, err
 	}
-	p := asOf.Period()
+	cur, err := uc.Periods.PeriodOf(ctx, a.HouseholdID, asOf)
+	if err != nil {
+		return Dashboard{}, err
+	}
+	p := cur.Period
 	ws := calendar.MondayOnOrBefore(asOf)
 	prev := ws.AddDays(-7)
 	from, to := minOf(p.First(), prev), maxOf(p.Last(), ws.AddDays(6))
@@ -78,9 +86,13 @@ func (uc GetDashboard) Execute(ctx context.Context, a actor.Actor, date string) 
 	}
 	actual := actuals(byDay)
 
+	week, err := uc.Periods.Periods(ctx, a.HouseholdID, ws, ws.AddDays(6))
+	if err != nil {
+		return Dashboard{}, err
+	}
 	var budgets []domain.Budget
 	var month *money.IDR
-	for _, q := range periods(p, ws.Period(), ws.AddDays(6).Period()) {
+	for _, q := range periods(append([]calendar.Period{p}, plain(week)...)...) {
 		b, found, err := uc.Budgets.Budget(ctx, a, q)
 		if err != nil {
 			return Dashboard{}, err
@@ -109,15 +121,16 @@ func (uc GetDashboard) Execute(ctx context.Context, a actor.Actor, date string) 
 	if err != nil {
 		return Dashboard{}, err
 	}
-	week := domain.WeekView(ws, budgets, td, actual)
+	wk := domain.WeekView(ws, sorted(budgets), td, actual)
 	previous := actual(prev, ws.AddDays(-1))
 	return Dashboard{
 		AsOf:         asOf,
+		Period:       cur,
 		Month:        domain.MonthFigures(month, monthActual),
-		Pace:         domain.MonthPace(asOf, month, actual),
-		CurrentWeek:  week,
+		Pace:         domain.PeriodPace(p, asOf, month, actual),
+		CurrentWeek:  wk,
 		PreviousWeek: previous,
-		WeekChange:   domain.WeekChange(week.Actual, previous),
+		WeekChange:   domain.WeekChange(wk.Actual, previous),
 		Categories:   domain.Breakdown(cats, monthActual),
 		Recent:       recent,
 		Savings:      domain.SavingsFigures(income, monthActual),
@@ -135,7 +148,22 @@ func actuals(byDay map[string]money.IDR) domain.Actuals {
 	}
 }
 
-// periods lists distinct periods in order.
+func plain(ps []PeriodInfo) []calendar.Period {
+	out := make([]calendar.Period, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, p.Period)
+	}
+	return out
+}
+
+// sorted orders budgets by period start (week segments in date order).
+func sorted(bs []domain.Budget) []domain.Budget {
+	out := append([]domain.Budget(nil), bs...)
+	sort.Slice(out, func(i, j int) bool { return out[i].Period.Start.Before(out[j].Period.Start) })
+	return out
+}
+
+// periods lists distinct periods in order of first appearance.
 func periods(ps ...calendar.Period) []calendar.Period {
 	var out []calendar.Period
 	for _, p := range ps {

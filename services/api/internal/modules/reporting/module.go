@@ -32,6 +32,7 @@ type Deps struct {
 	Income       ledger.IncomeReader
 	Transactions ledger.TransactionReader
 	Budgets      budgeting.BudgetReader
+	Periods      budgeting.PeriodReader
 }
 
 // Module wires the module's use cases and adapters.
@@ -43,7 +44,7 @@ type Module struct {
 
 // New constructs the module.
 func New(d Deps) *Module {
-	core := &app.Deps{Spending: spending{d.Spending}, Income: d.Income, Transactions: transactions{d.Transactions}, Budgets: budgets{d.Budgets}, Clock: d.Clock}
+	core := &app.Deps{Spending: spending{d.Spending}, Income: d.Income, Transactions: transactions{d.Transactions}, Budgets: budgets{d.Budgets}, Periods: periods{d.Periods}, Clock: d.Clock}
 	return &Module{http: &http.Handlers{
 		Dashboard:   app.GetDashboard{Deps: core},
 		Weekly:      app.GetWeeklyReport{Deps: core},
@@ -132,6 +133,35 @@ func (t transactions) Recent(ctx context.Context, householdID ids.ID, upTo calen
 		out = append(out, app.TransactionSummary{ID: x.ID, Date: x.Date, Category: ref(x.Category), Total: x.Total, ItemCount: x.ItemCount, Title: x.Title, CreatedBy: x.CreatedBy})
 	}
 	return out, nil
+}
+
+// periods adapts budgeting.PeriodReader to the app port.
+type periods struct{ r budgeting.PeriodReader }
+
+func pinfo(v budgeting.PeriodInfo) app.PeriodInfo {
+	return app.PeriodInfo{Period: v.Period, Transition: v.Transition}
+}
+
+func (p periods) PeriodOf(ctx context.Context, householdID ids.ID, d calendar.Date) (app.PeriodInfo, error) {
+	v, err := p.r.PeriodOf(ctx, householdID, d)
+	return pinfo(v), err
+}
+
+func (p periods) Periods(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]app.PeriodInfo, error) {
+	vs, err := p.r.Periods(ctx, householdID, from, to)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]app.PeriodInfo, 0, len(vs))
+	for _, v := range vs {
+		out = append(out, pinfo(v))
+	}
+	return out, nil
+}
+
+func (p periods) Resolve(ctx context.Context, householdID ids.ID, field, raw string) (app.PeriodInfo, error) {
+	v, err := p.r.Resolve(ctx, householdID, field, raw)
+	return pinfo(v), err
 }
 
 // budgets adapts budgeting.BudgetReader to the app port.

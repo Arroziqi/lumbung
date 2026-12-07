@@ -1,18 +1,13 @@
 'use client';
 
-import { useParams, useRouter } from 'next/navigation';
-import { useEffect } from 'react';
-import { periodIn } from '@/features/budgeting';
+import { useParams } from 'next/navigation';
+import { useCallback } from 'react';
+import { CurrentPeriodRedirect } from '@/features/budgeting';
 import { HouseholdShell } from '@/features/household';
 
-// /h/{id}/budgets opens the current month in the household timezone.
-function Redirect({ householdId, timeZone }: { householdId: string; timeZone: string }) {
-  const router = useRouter();
-  useEffect(() => router.replace(`/h/${householdId}/budgets/${periodIn(timeZone)}`), [householdId, timeZone, router]);
-  return null;
-}
-
+// /h/{id}/budgets opens the household's current budget period (ADR-0031).
 export default function BudgetsIndex() {
   const { householdId } = useParams<{ householdId: string }>();
-  return <HouseholdShell householdId={householdId}>{(h) => <Redirect householdId={h.id} timeZone={h.timezone} />}</HouseholdShell>;
+  const hrefOf = useCallback((key: string) => `/h/${householdId}/budgets/${key}`, [householdId]);
+  return <HouseholdShell householdId={householdId}>{(h) => <CurrentPeriodRedirect householdId={h.id} hrefOf={hrefOf} />}</HouseholdShell>;
 }

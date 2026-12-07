@@ -33,7 +33,11 @@ func (d *Deps) resolve(ctx context.Context, householdID ids.ID, raw string) (cal
 // YYYY-MM-DD, or YYYY-MM for a period that starts on the 1st of that month. Any other
 // date is not a period of the household: 422 not_period_start.
 func ResolvePeriod(tl domain.Timeline, raw string) (calendar.Period, error) {
-	invalid := apperr.Validation(apperr.FieldError{Field: "period", Code: "invalid_format"})
+	return resolveOn(tl, "period", raw)
+}
+
+func resolveOn(tl domain.Timeline, field, raw string) (calendar.Period, error) {
+	invalid := apperr.Validation(apperr.FieldError{Field: field, Code: "invalid_format"})
 	var start calendar.Date
 	switch len(raw) {
 	case len("2006-01"):
@@ -56,7 +60,7 @@ func ResolvePeriod(tl domain.Timeline, raw string) (calendar.Period, error) {
 	}
 	p := tl.PeriodOf(start)
 	if p.Start != start {
-		return calendar.Period{}, apperr.Validation(apperr.FieldError{Field: "period", Code: "not_period_start"})
+		return calendar.Period{}, apperr.Validation(apperr.FieldError{Field: field, Code: "not_period_start"})
 	}
 	return p, nil
 }
@@ -221,20 +225,78 @@ func (d *Deps) refit(ctx context.Context, a actor.Actor, tl domain.Timeline, td 
 	return nil
 }
 
+// PeriodInfo is a period with its transition flag (PeriodReader, budget-periods list).
+type PeriodInfo struct {
+	calendar.Period
+	Transition bool
+}
+
+func infos(tl domain.Timeline, ps ...calendar.Period) []PeriodInfo {
+	out := make([]PeriodInfo, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, PeriodInfo{Period: p, Transition: tl.IsTransition(p)})
+	}
+	return out
+}
+
 // PeriodOf answers the PeriodReader contract: the household's period containing d.
-func (d *Deps) PeriodOf(ctx context.Context, householdID ids.ID, day calendar.Date) (calendar.Period, error) {
+func (d *Deps) PeriodOf(ctx context.Context, householdID ids.ID, day calendar.Date) (PeriodInfo, error) {
 	tl, err := d.timeline(ctx, householdID)
 	if err != nil {
-		return calendar.Period{}, err
+		return PeriodInfo{}, err
 	}
-	return tl.PeriodOf(day), nil
+	return infos(tl, tl.PeriodOf(day))[0], nil
 }
 
 // PeriodsBetween answers the PeriodReader contract: the periods overlapping [from, to].
-func (d *Deps) PeriodsBetween(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]calendar.Period, error) {
+func (d *Deps) PeriodsBetween(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]PeriodInfo, error) {
 	tl, err := d.timeline(ctx, householdID)
 	if err != nil {
 		return nil, err
 	}
-	return tl.Periods(from, to), nil
+	return infos(tl, tl.Periods(from, to)...), nil
+}
+
+// ResolveInfo answers the PeriodReader contract: ResolvePeriod with errors on field.
+func (d *Deps) ResolveInfo(ctx context.Context, householdID ids.ID, field, raw string) (PeriodInfo, error) {
+	tl, err := d.timeline(ctx, householdID)
+	if err != nil {
+		return PeriodInfo{}, err
+	}
+	p, err := resolveOn(tl, field, raw)
+	if err != nil {
+		return PeriodInfo{}, err
+	}
+	return infos(tl, p)[0], nil
+}
+
+// maxListDays bounds the budget-periods list (about two years).
+const maxListDays = 731
+
+// ListPeriods returns the household's periods overlapping [from, to] (any member; S-10,
+// S-12 navigation, labels by range).
+type ListPeriods struct{ *Deps }
+
+// Execute validates the dates (YYYY-MM-DD, from ≤ to, at most 731 days).
+func (uc ListPeriods) Execute(ctx context.Context, a actor.Actor, rawFrom, rawTo string) ([]PeriodInfo, error) {
+	var errs []apperr.FieldError
+	parse := func(field, raw string) calendar.Date {
+		if raw == "" {
+			errs = append(errs, apperr.FieldError{Field: field, Code: "required"})
+			return calendar.Date{}
+		}
+		v, err := calendar.ParseDate(raw)
+		if err != nil || v.Year() < 2000 || v.Year() > 9999 {
+			errs = append(errs, apperr.FieldError{Field: field, Code: "invalid_format"})
+		}
+		return v
+	}
+	from, to := parse("from", rawFrom), parse("to", rawTo)
+	if len(errs) == 0 && (to.Before(from) || from.DaysUntil(to) > maxListDays) {
+		errs = append(errs, apperr.FieldError{Field: "to", Code: "out_of_range"})
+	}
+	if len(errs) > 0 {
+		return nil, apperr.Validation(errs...)
+	}
+	return uc.PeriodsBetween(ctx, a.HouseholdID, from, to)
 }

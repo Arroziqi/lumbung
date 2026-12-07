@@ -4,8 +4,6 @@ import (
 	"context"
 
 	"lumbung/services/api/internal/kernel/actor"
-	"lumbung/services/api/internal/kernel/apperr"
-	"lumbung/services/api/internal/kernel/calendar"
 	"lumbung/services/api/internal/kernel/money"
 	"lumbung/services/api/internal/modules/reporting/internal/domain"
 )
@@ -13,9 +11,9 @@ import (
 // topCount is the length of "Barang terbesar" (SRS-RPT-003, contract maxItems).
 const topCount = 10
 
-// MonthlyReport is the report of one period (contract MonthlyReport).
+// MonthlyReport is the report of one budget period (contract MonthlyReport).
 type MonthlyReport struct {
-	Period     calendar.Period
+	Period     PeriodInfo
 	Month      domain.Month
 	Categories []domain.Share[CategoryRef]
 	Weeks      []domain.Week
@@ -24,25 +22,18 @@ type MonthlyReport struct {
 	PriceChanges []PriceChange
 }
 
-// GetMonthlyReport builds the monthly report (any member; US-020, US-021).
+// GetMonthlyReport builds the report of a budget period (any member; US-020, US-021,
+// SRS-PER-005).
 type GetMonthlyReport struct{ *Deps }
-
-// ParseReportPeriod reads "YYYY-MM" (years 2000–9999).
-func ParseReportPeriod(raw string) (calendar.Period, error) {
-	p, err := calendar.ParsePeriod(raw)
-	if err != nil || p.Start.Year() < 2000 || p.Start.Year() > 9999 {
-		return calendar.Period{}, apperr.Validation(apperr.FieldError{Field: "period", Code: "invalid_format"})
-	}
-	return p, nil
-}
 
 // Execute reads the period's daily spending, categories and items once, and its budget
 // (reconciled first), then computes every figure in the domain.
 func (uc GetMonthlyReport) Execute(ctx context.Context, a actor.Actor, period string) (MonthlyReport, error) {
-	p, err := ParseReportPeriod(period)
+	info, err := uc.Periods.Resolve(ctx, a.HouseholdID, "period", period)
 	if err != nil {
 		return MonthlyReport{}, err
 	}
+	p := info.Period
 	byDay, err := uc.Spending.ByDay(ctx, a.HouseholdID, p.First(), p.Last())
 	if err != nil {
 		return MonthlyReport{}, err
@@ -73,7 +64,7 @@ func (uc GetMonthlyReport) Execute(ctx context.Context, a actor.Actor, period st
 		amount = &v
 	}
 	return MonthlyReport{
-		Period:       p,
+		Period:       info,
 		Month:        domain.MonthFigures(amount, total),
 		Categories:   domain.Breakdown(cats, total),
 		Weeks:        domain.MonthWeeks(p, budget, today(a, uc.Clock.Now()), actual),

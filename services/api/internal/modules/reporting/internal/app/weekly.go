@@ -52,7 +52,7 @@ func WeekRange(rawFrom, rawTo string) (from, to calendar.Date, err error) {
 }
 
 // Execute reads daily spending once (from the week before the range) and the budgets of
-// every month the weeks touch, then builds the report in the domain.
+// every budget period the weeks touch (SRS-PER-003), then builds the report in the domain.
 func (uc GetWeeklyReport) Execute(ctx context.Context, a actor.Actor, rawFrom, rawTo string) (domain.WeeklyReport, error) {
 	from, to, err := WeekRange(rawFrom, rawTo)
 	if err != nil {
@@ -64,9 +64,13 @@ func (uc GetWeeklyReport) Execute(ctx context.Context, a actor.Actor, rawFrom, r
 	if err != nil {
 		return domain.WeeklyReport{}, err
 	}
+	ps, err := uc.Periods.Periods(ctx, a.HouseholdID, first, last)
+	if err != nil {
+		return domain.WeeklyReport{}, err
+	}
 	var budgets []domain.Budget
-	for p := first.Period(); !p.First().After(last); p = p.Add(1) {
-		b, found, err := uc.Budgets.Budget(ctx, a, p)
+	for _, p := range ps {
+		b, found, err := uc.Budgets.Budget(ctx, a, p.Period)
 		if err != nil {
 			return domain.WeeklyReport{}, err
 		}

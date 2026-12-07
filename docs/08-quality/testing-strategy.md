@@ -2,9 +2,9 @@
 id: TEST-STRATEGY
 title: Testing Strategy
 status: Accepted
-version: 1.18.0
+version: 1.19.0
 owner: Tech Lead
-last_updated: 2026-12-06
+last_updated: 2026-12-07
 related: [SRS-MVP1, US-MVP1, BUDGET-ENGINE]
 ---
 
@@ -132,6 +132,7 @@ no duplicate rollovers); the lock itself is guarded by the changes test.
 | E2E-14 | MVP 2 chat recording: link → `teh 10k #makan` through the fake Bot API → "Tercatat" with **Batalkan** → the overview's recent list and week card show it → **Batalkan** → the reply is edited to "Dibatalkan" and the overview is empty again (US-028, US-030) |
 | E2E-15 | MVP 2 weekly recap: link → **Rekap mingguan** on by default in Profil ("Setiap Senin pukul 07.00") → the recap job runs at the test clock (a Wednesday, so this week's Monday 07:00 has passed) → the recap of the week before arrives ("target tidak dilacak" without a budget) → **Mati** in Profil, kept after a reload, nothing more is sent (US-036) |
 | E2E-16 | MVP 3 income: S-14 Pemasukan tab lists Gaji → S-06 **Pemasukan** → `5jt`, Gaji, a note → "Pemasukan tersimpan · +Rp5.000.000" → the dashboard's week and month actual unchanged, not in recent transactions → S-08 row with "+" and "Pemasukan", both totals → **Jenis** filter Pemasukan / Pengeluaran / Semua → S-09 shows the amount, edit to `5,5jt` (US-038, SRS-INC-001..004) |
+| E2E-17 | MVP 3 budget period: this month's budget Rp3.000.000 → S-22 on Rumah tangga: start day 25 → "Berlaku setelah {last day}", "Periode transisi 1–24 {next month} (24 hari)", suggested Rp2.400.000 → **Atur anggaran periode transisi** → S-10 with the badge "Periode transisi · 24 hari", **Atur anggaran (usul: Rp2.400.000)** → its weeks, all planned, Σ targets Rp2.400.000 → **Periode berikutnya** "25 … – 24 …" (US-040, AC-040-1, AC-040-2, BR-032, BR-033) |
 | E2E-12 | MVP 2 import: CSV → proposed columns → fix a price, skip a row, join two transactions → Simpan semua → Transaksi filtered to the imported dates → same file again shows the duplicate warning; a WhatsApp export from S-06 opens in Impor (one transaction per message, category picked); a pasted spreadsheet range (US-032..US-034, BR-030) |
 
 Telegram (M9.2, ADR-0029): no test calls Telegram. Go tests start the fake Bot API
@@ -165,6 +166,7 @@ A journey runs once the milestone that builds it lands (ADR-0020 §5). Status
 | E2E-13 | runs in full (`telegram.spec.ts`, M9.3); the a11y scan adds S-16 with a link code | — |
 | E2E-14 | runs in full (`telegram.spec.ts`, M9.4a) | — |
 | E2E-15 | runs in full (`telegram.spec.ts`, M10.2a); the a11y scan adds S-16 with the recap switch | — |
+| E2E-17 | runs in full (`budgeting.spec.ts`, M12.4); dates follow the E2E clock | — |
 | E2E-16 | runs in full (`income.spec.ts`, M12.1); M12.2 adds E2E-16b: S-05 **Pemasukan & sisa** empty state (sisa "—", no rate) → **Catat pemasukan** → `7,5jt` Gaji → Rp7.500.000 / Rp1.950.000 / Rp5.550.000 / 74,0% → **Lihat** filters Transaksi to income (US-041) | — |
 
 Feature tests outside the E2E IDs follow the same rule. The AC-011-4 test (`budgeting.spec.ts`)

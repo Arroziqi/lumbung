@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Controller, useForm, type Path } from 'react-hook-form';
 import { useLogout, type User } from '@/features/identity';
 import { ApiError } from '@/shared/api/problem';
@@ -53,8 +53,9 @@ export function SettingsIndex({ household }: { household: Household }) {
 /**
  * S-15 Rumah tangga (US-008): owners edit name and timezone (AC-008-1); members see them
  * read-only (AC-008-3). Everyone may leave (AC-008-2), except the only owner (BR-013).
+ * children (S-22 Periode anggaran, from budgeting) come before "Keluar dari rumah tangga".
  */
-export function HouseholdSettings({ household, me }: { household: Household; me: User }) {
+export function HouseholdSettings({ household, me, children }: { household: Household; me: User; children?: ReactNode }) {
   const t = useTranslations('household');
   const te = useTranslations('errors');
   const router = useRouter();
@@ -142,6 +143,7 @@ export function HouseholdSettings({ household, me }: { household: Household; me:
           ) : null}
         </form>
       </section>
+      {children}
       <section className="grid gap-3 rounded-md border border-border bg-surface p-4 shadow-1 sm:p-6" aria-labelledby="leave-title">
         <h2 id="leave-title" className="text-heading text-text">{t('leave.title')}</h2>
         <p className="text-body-sm text-text-muted">{t('leave.lead')}</p>

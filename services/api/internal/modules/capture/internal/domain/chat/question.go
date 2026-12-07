@@ -44,13 +44,13 @@ func ParseQuestion(text string) (string, bool) {
 		return AskRecent, true
 	case has("sisa uang", "uang sisa", "rasio tabungan") || has("pemasukan") && has("bulan ini", "periode ini"):
 		return AskIncome, true
-	case has("kategori bulan ini", "paling boros"):
+	case has("kategori bulan ini", "kategori periode ini", "paling boros"):
 		return AskCategories, true
 	case has("minggu ini") && has("sisa", "target", "habis", "pengeluaran", "terpakai", "berapa", "budget", "anggaran"):
 		return AskWeek, true
 	case has("hari ini") && has("habis", "pengeluaran", "terpakai", "berapa", "keluar"):
 		return AskToday, true
-	case has("bulan ini") && has("sisa", "habis", "pengeluaran", "terpakai", "berapa", "budget", "anggaran"):
+	case has("bulan ini", "periode ini") && has("sisa", "habis", "pengeluaran", "terpakai", "berapa", "budget", "anggaran"):
 		return AskMonth, true
 	case strings.HasSuffix(t, "?"):
 		return AskUnknown, true
@@ -62,6 +62,36 @@ var monthName = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Jun
 
 // MonthName is "Desember".
 func MonthName(p calendar.Period) string { return monthName[p.Start.Month()-1] }
+
+// PeriodLabel names a budget period (BR-032 rule 2, SRS-PER-005): the month name for a
+// calendar month ("Desember 2026"), otherwise its range ("25 Nov – 24 Des 2026",
+// "25 Des 2026 – 24 Jan 2027").
+func PeriodLabel(p calendar.Period) string {
+	if p.IsMonth() {
+		return fmt.Sprintf("%s %d", MonthName(p), p.Start.Year())
+	}
+	if p.Start.Year() != p.End.Year() {
+		return fmt.Sprintf("%s %d – %s %d", dayMonth(p.Start), p.Start.Year(), dayMonth(p.End), p.End.Year())
+	}
+	return periodRange(p.Start, p.End) + fmt.Sprintf(" %d", p.End.Year())
+}
+
+// budgetOf is what the "Anggaran … belum diatur" line names: the month for a calendar
+// month, else "periode ini".
+func budgetOf(p calendar.Period) string {
+	if p.IsMonth() {
+		return MonthName(p)
+	}
+	return "periode ini"
+}
+
+// spanWord is "bulan ini" for a calendar month and "periode ini" otherwise.
+func spanWord(p calendar.Period) string {
+	if p.IsMonth() {
+		return "bulan ini"
+	}
+	return "periode ini"
+}
 
 func dayMonth(d calendar.Date) string {
 	t := d.Time()
@@ -75,14 +105,14 @@ type WeekFigures struct {
 	Actual     money.IDR
 	Remaining  *money.IDR
 	Over       bool
-	Month      calendar.Period // the month whose budget is missing, when Target is nil
+	Month      calendar.Period // the budget period whose budget is missing, when Target is nil
 }
 
 // WeekAnswer answers week questions (AC-035-1, AC-035-8).
 func WeekAnswer(w WeekFigures) string {
 	head := fmt.Sprintf("Minggu ini (%s – %s): ", dayMonth(w.Start), dayMonth(w.End))
 	if w.Target == nil {
-		return head + fmt.Sprintf("terpakai %s. Anggaran %s belum diatur.", Rp(w.Actual), MonthName(w.Month))
+		return head + fmt.Sprintf("terpakai %s. Anggaran %s belum diatur.", Rp(w.Actual), budgetOf(w.Month))
 	}
 	if w.Over {
 		return head + fmt.Sprintf("target %s, terpakai %s, lebih %s · Di atas target", Rp(*w.Target), Rp(w.Actual), Rp(w.Actual-*w.Target))
@@ -97,11 +127,11 @@ func WeekAnswer(w WeekFigures) string {
 // TodayAnswer answers today's spending (AC-035-2).
 func TodayAnswer(v money.IDR) string { return "Hari ini: " + Rp(v) }
 
-// MonthAnswer answers the month's figures (AC-035-3).
+// MonthAnswer answers the budget period's figures (AC-035-3, SRS-PER-005).
 func MonthAnswer(p calendar.Period, budget *money.IDR, actual money.IDR) string {
-	head := fmt.Sprintf("%s %d: terpakai %s", MonthName(p), p.Start.Year(), Rp(actual))
+	head := fmt.Sprintf("%s: terpakai %s", PeriodLabel(p), Rp(actual))
 	if budget == nil {
-		return head + fmt.Sprintf(". Anggaran %s belum diatur.", MonthName(p))
+		return head + fmt.Sprintf(". Anggaran %s belum diatur.", budgetOf(p))
 	}
 	rem := *budget - actual
 	if rem < 0 {
@@ -110,13 +140,13 @@ func MonthAnswer(p calendar.Period, budget *money.IDR, actual money.IDR) string 
 	return head + fmt.Sprintf(" dari anggaran %s, sisa %s.", Rp(*budget), Rp(rem))
 }
 
-// CategoriesAnswer lists the month's top categories (AC-035-4).
+// CategoriesAnswer lists the budget period's top categories (AC-035-4, SRS-PER-005).
 func CategoriesAnswer(p calendar.Period, rows []NamedAmount) string {
 	if len(rows) == 0 {
-		return "Belum ada pengeluaran bulan ini."
+		return "Belum ada pengeluaran " + spanWord(p) + "."
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Kategori terbesar %s %d:", MonthName(p), p.Start.Year())
+	fmt.Fprintf(&b, "Kategori terbesar %s:", PeriodLabel(p))
 	for i, r := range rows {
 		fmt.Fprintf(&b, "\n%d. %s %s", i+1, r.Name, Rp(r.Amount))
 	}
