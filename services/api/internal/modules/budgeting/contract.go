@@ -42,23 +42,50 @@ type BudgetReader interface {
 	Budget(ctx context.Context, a actor.Actor, p calendar.Period) (b BudgetView, found bool, err error)
 }
 
+// PeriodInfo is one of the household's budget periods (BR-032); Transition marks a
+// transition period (BR-033).
+type PeriodInfo struct {
+	calendar.Period
+	Transition bool
+}
+
 // PeriodReader gives other modules the household's budget periods (ADR-0031 decision 2,
 // BR-032, BR-033): regular periods from the start day and stored transition periods.
 type PeriodReader interface {
 	// PeriodOf returns the household's period containing d.
-	PeriodOf(ctx context.Context, householdID ids.ID, d calendar.Date) (calendar.Period, error)
+	PeriodOf(ctx context.Context, householdID ids.ID, d calendar.Date) (PeriodInfo, error)
 	// Periods returns the household's periods overlapping [from, to], in order.
-	Periods(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]calendar.Period, error)
+	Periods(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]PeriodInfo, error)
+	// Resolve reads a period value of the API (the start date, or YYYY-MM for a period
+	// starting on the 1st). Errors are apperr validation errors on field: invalid_format,
+	// not_period_start.
+	Resolve(ctx context.Context, householdID ids.ID, field, raw string) (PeriodInfo, error)
 }
 
 type periods struct{ d *app.Deps }
 
-func (p periods) PeriodOf(ctx context.Context, householdID ids.ID, d calendar.Date) (calendar.Period, error) {
-	return p.d.PeriodOf(ctx, householdID, d)
+func info(v app.PeriodInfo) PeriodInfo { return PeriodInfo{Period: v.Period, Transition: v.Transition} }
+
+func (p periods) PeriodOf(ctx context.Context, householdID ids.ID, d calendar.Date) (PeriodInfo, error) {
+	v, err := p.d.PeriodOf(ctx, householdID, d)
+	return info(v), err
 }
 
-func (p periods) Periods(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]calendar.Period, error) {
-	return p.d.PeriodsBetween(ctx, householdID, from, to)
+func (p periods) Periods(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]PeriodInfo, error) {
+	vs, err := p.d.PeriodsBetween(ctx, householdID, from, to)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]PeriodInfo, 0, len(vs))
+	for _, v := range vs {
+		out = append(out, info(v))
+	}
+	return out, nil
+}
+
+func (p periods) Resolve(ctx context.Context, householdID ids.ID, field, raw string) (PeriodInfo, error) {
+	v, err := p.d.ResolveInfo(ctx, householdID, field, raw)
+	return info(v), err
 }
 
 type reader struct{ uc app.ReadBudget }

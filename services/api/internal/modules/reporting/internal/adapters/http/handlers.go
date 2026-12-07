@@ -128,8 +128,11 @@ func toDashboard(d app.Dashboard) map[string]any {
 		})
 	}
 	return map[string]any{
-		"as_of":  d.AsOf.String(),
-		"period": d.AsOf.Period().String(),
+		"as_of":         d.AsOf.String(),
+		"period":        d.Period.String(),
+		"period_start":  d.Period.Start.String(),
+		"period_end":    d.Period.End.String(),
+		"is_transition": d.Period.Transition,
 		"month": map[string]any{
 			"budget_amount": amount(d.Month.Budget), "actual_amount": int64(d.Month.Actual), "remaining_amount": amount(d.Month.Remaining),
 			"utilization_percent": percent(d.Month.Utilization), "over_budget": d.Month.Over,
@@ -230,7 +233,8 @@ func (h *Handlers) monthly(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	httpserver.WriteJSON(w, http.StatusOK, map[string]any{
-		"period": rep.Period.String(), "budget_amount": amount(rep.Month.Budget), "actual_amount": int64(rep.Month.Actual),
+		"period": rep.Period.String(), "period_start": rep.Period.Start.String(), "period_end": rep.Period.End.String(),
+		"is_transition": rep.Period.Transition, "budget_amount": amount(rep.Month.Budget), "actual_amount": int64(rep.Month.Actual),
 		"remaining_amount": amount(rep.Month.Remaining), "utilization_percent": percent(rep.Month.Utilization),
 		"category_breakdown": shares(rep.Categories), "weeks": weeks, "top_items": items, "price_changes": changes,
 	})

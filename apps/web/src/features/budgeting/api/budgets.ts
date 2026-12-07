@@ -26,6 +26,7 @@ export function useBudget(householdId: string, period: string) {
         throw e;
       }
     },
+    enabled: period !== '',
   });
 }
 

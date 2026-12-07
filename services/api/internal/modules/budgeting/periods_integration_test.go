@@ -31,6 +31,7 @@ type periodSettings struct {
 func TestPeriods_Authorization(t *testing.T) {
 	w := newWorld(t)
 	e, base := w.e, "/households/"+w.hid+"/budget-period"
+	list := "/households/" + w.hid + "/budget-periods?from=2026-12-01&to=2027-03-31"
 	e.clock.day("2026-12-09")
 	tests := []struct {
 		who, token, method, path string
@@ -53,6 +54,13 @@ func TestPeriods_Authorization(t *testing.T) {
 		{"non-member cancels", w.strangers, "DELETE", base + "/pending-change", nil, 404, "not_found"},
 		{"anonymous cancels", "", "DELETE", base + "/pending-change", nil, 401, "unauthenticated"},
 		{"owner cancels", w.ownerTok, "DELETE", base + "/pending-change", nil, 200, ""},
+		{"owner lists periods", w.ownerTok, "GET", list, nil, 200, ""},
+		{"member lists periods", w.memberTok, "GET", list, nil, 200, ""},
+		{"non-member lists periods", w.strangers, "GET", list, nil, 404, "not_found"},
+		{"anonymous lists periods", "", "GET", list, nil, 401, "unauthenticated"},
+		{"periods without from", w.memberTok, "GET", "/households/" + w.hid + "/budget-periods?to=2027-03-31", nil, 422, "validation_failed"},
+		{"periods to before from", w.memberTok, "GET", "/households/" + w.hid + "/budget-periods?from=2027-03-31&to=2027-03-01", nil, 422, "validation_failed"},
+		{"periods over two years", w.memberTok, "GET", "/households/" + w.hid + "/budget-periods?from=2026-01-01&to=2028-01-03", nil, 422, "validation_failed"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.who, func(t *testing.T) {
@@ -157,6 +165,22 @@ func TestPeriods_US040(t *testing.T) {
 	s = decode[periodSettings](t, e.do("PUT", per, w.ownerTok, map[string]any{"start_day": 1}))
 	if s.PendingChange == nil || s.PendingChange.EffectiveFrom != "2027-01-25" || s.PendingChange.TransitionPeriod.End != "2027-01-31" {
 		t.Fatalf("change during a transition: %+v", s.PendingChange)
+	}
+	ps := decode[struct{ Data []periodRange }](t, e.do("GET", "/households/"+w.hid+"/budget-periods?from=2026-12-15&to=2027-03-05", w.memberTok, nil)).Data
+	wantPeriods := []periodRange{
+		{Period: "2026-12", Start: "2026-12-01", End: "2026-12-31", DayCount: 31},
+		{Period: "2027-01-01", Start: "2027-01-01", End: "2027-01-24", DayCount: 24, IsTransition: true},
+		{Period: "2027-01-25", Start: "2027-01-25", End: "2027-01-31", DayCount: 7, IsTransition: true},
+		{Period: "2027-02", Start: "2027-02-01", End: "2027-02-28", DayCount: 28},
+		{Period: "2027-03", Start: "2027-03-01", End: "2027-03-31", DayCount: 31},
+	}
+	if len(ps) != len(wantPeriods) {
+		t.Fatalf("periods %+v", ps)
+	}
+	for i := range wantPeriods {
+		if ps[i] != wantPeriods[i] {
+			t.Fatalf("period %d = %+v; want %+v", i, ps[i], wantPeriods[i])
+		}
 	}
 	if s.PendingChange.SuggestedAmount == nil || *s.PendingChange.SuggestedAmount != 700_000 {
 		t.Fatalf("suggested = %v; want 3.000.000 × 7 ÷ 30", s.PendingChange.SuggestedAmount)

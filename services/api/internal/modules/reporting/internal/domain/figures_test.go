@@ -111,7 +111,7 @@ func TestBreakdown_SRS_RPT_005(t *testing.T) {
 
 // AC-018-4: budget Rp2.000.000, 25 of 30 days, Rp1.845.000 spent → Rp178.333 above plan.
 func TestMonthPace_AC_018_4(t *testing.T) {
-	p := MonthPace(d("2026-11-25"), idr(2_000_000), table(map[string]int64{"2026-11-03": 845_000, "2026-11-25": 1_000_000, "2026-11-26": 7, "2026-10-31": 9}))
+	p := PeriodPace(calendar.Month(2026, time.November), d("2026-11-25"), idr(2_000_000), table(map[string]int64{"2026-11-03": 845_000, "2026-11-25": 1_000_000, "2026-11-26": 7, "2026-10-31": 9}))
 	if p.DaysInMonth != 30 || p.DaysElapsed != 25 || p.ActualToDate != 1_845_000 {
 		t.Fatalf("pace: %+v", p)
 	}
@@ -127,7 +127,7 @@ func TestMonthPace_AC_018_4(t *testing.T) {
 }
 
 func TestMonthPace_NoBudget(t *testing.T) {
-	p := MonthPace(d("2027-02-28"), nil, table(map[string]int64{"2027-02-01": 5}))
+	p := PeriodPace(calendar.Month(2027, time.February), d("2027-02-28"), nil, table(map[string]int64{"2027-02-01": 5}))
 	if p.DaysInMonth != 28 || p.DaysElapsed != 28 || p.PlannedToDate != nil || p.Difference != nil || p.ActualToDate != 5 {
 		t.Fatalf("pace: %+v", p)
 	}

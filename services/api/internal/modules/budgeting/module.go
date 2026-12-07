@@ -56,7 +56,7 @@ func New(d Deps) *Module {
 	}
 	return &Module{correct: app.RebalanceOnCorrection{Deps: core}, reader: reader{app.ReadBudget{Deps: core}}, periods: periods{core}, http: &http.Handlers{
 		Put: app.PutBudget{Deps: core}, Get: app.GetBudget{Deps: core}, List: app.ListBudgets{Deps: core}, Revisions: app.ListRevisions{Deps: core},
-		Settings: app.GetPeriodSettings{Deps: core}, Change: app.ChangeStartDay{Deps: core}, Cancel: app.CancelPeriodChange{Deps: core},
+		Settings: app.GetPeriodSettings{Deps: core}, Change: app.ChangeStartDay{Deps: core}, Cancel: app.CancelPeriodChange{Deps: core}, Periods: app.ListPeriods{Deps: core},
 		RequireAuth: auth.Require(d.Tokens), RequireMember: auth.RequireMember(d.Members),
 	}}
 }

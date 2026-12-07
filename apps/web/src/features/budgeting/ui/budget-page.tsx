@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
 import { ApiError } from '@/shared/api/problem';
@@ -9,7 +8,9 @@ import { Button } from '@/shared/ui/button';
 import { Field, Input } from '@/shared/ui/field';
 import { Notice } from '@/shared/ui/notice';
 import { useBudget, useBudgetRevisions, usePutBudget, type BudgetDetail } from '../api/budgets';
-import { addPeriod, formatPercent, formatPeriod, formatSegment } from '../model/period';
+import { usePeriodsAround } from '../api/periods';
+import { formatPercent, formatPeriod, formatPeriodLabel, formatSegment, isMonthKey, suggestedBudget } from '../model/period';
+import { PeriodNav } from './period-nav';
 
 const statusClass: Record<string, string> = {
   closed: 'bg-surface-muted text-text-muted',
@@ -18,15 +19,21 @@ const statusClass: Record<string, string> = {
 };
 
 /**
- * S-10 Anggaran (US-015..US-017): the month's budget, spending and remaining; the
- * weekly targets (untracked weeks say so); the history. Owners set or change it; a new
- * month starts from last month's amount (AC-015-2).
+ * S-10 Anggaran (US-015..US-017, US-040): the budget period's budget, spending and
+ * remaining; the weekly targets (untracked weeks say so); the history. Owners set or
+ * change it; a new period starts from the last period's amount (AC-015-2), a transition
+ * period from last amount × days ÷ 30 (BR-033 rule 3). Periods are the household's
+ * (ADR-0031), labelled by month or range (BR-032 rule 2).
  */
 export function BudgetPage({ householdId, period, isOwner }: { householdId: string; period: string; isOwner: boolean }) {
   const t = useTranslations('budgeting');
   const te = useTranslations('errors');
   const budget = useBudget(householdId, period);
-  const previous = useBudget(householdId, addPeriod(period, -1));
+  const around = usePeriodsAround(householdId, period);
+  const prevKey = around.data?.prev?.period;
+  const previous = useBudget(householdId, prevKey ?? '');
+  const cur = around.data?.current;
+  const label = cur ? formatPeriodLabel(cur) : isMonthKey(period) ? formatPeriod(period) : period;
   const revisions = useBudgetRevisions(householdId, period, Boolean(budget.data));
   const put = usePutBudget(householdId, period);
   const [editing, setEditing] = useState(false);
@@ -79,13 +86,7 @@ export function BudgetPage({ householdId, period, isOwner }: { householdId: stri
     </form>
   );
 
-  const nav = (
-    <nav aria-label={t('monthNav')} className="flex items-center justify-between rounded-md border border-border bg-surface px-2 py-1 shadow-1">
-      <Link className="rounded-sm px-3 py-2 text-label text-primary-text hover:bg-surface-muted" href={`${base}/${addPeriod(period, -1)}`} aria-label={t('prevMonth')}>‹</Link>
-      <h2 className="text-label text-text">{formatPeriod(period)}</h2>
-      <Link className="rounded-sm px-3 py-2 text-label text-primary-text hover:bg-surface-muted" href={`${base}/${addPeriod(period, 1)}`} aria-label={t('nextMonth')}>›</Link>
-    </nav>
-  );
+  const nav = <PeriodNav householdId={householdId} period={period} hrefOf={(k) => `${base}/${k}`} />;
 
   let body;
   if (budget.isPending) {
@@ -93,10 +94,11 @@ export function BudgetPage({ householdId, period, isOwner }: { householdId: stri
   } else if (budget.isError) {
     body = <Notice tone="danger">{te('internal_error')}</Notice>;
   } else if (!budget.data) {
-    const suggestion = previous.data?.budget.amount;
+    const last = prevKey ? previous.data?.budget.amount : undefined;
+    const suggestion = last !== undefined && cur?.is_transition ? suggestedBudget(last, cur.day_count) : last;
     body = (
       <section className="grid gap-3 rounded-md border border-border bg-surface p-6 shadow-1">
-        <h2 className="text-heading text-text">{t('emptyTitle', { period: formatPeriod(period) })}</h2>
+        <h2 className="text-heading text-text">{t('emptyTitle', { period: label })}</h2>
         <p className="text-body text-text-muted">{isOwner ? t('emptyLeadOwner') : t('emptyLeadMember')}</p>
         {isOwner ? (editing ? form : (
           <Button className="w-fit" onClick={() => startEdit(suggestion)}>
@@ -106,7 +108,7 @@ export function BudgetPage({ householdId, period, isOwner }: { householdId: stri
       </section>
     );
   } else {
-    body = <Detail d={budget.data} isOwner={isOwner} editing={editing} form={form} onEdit={() => startEdit(budget.data?.budget.amount)} />;
+    body = <Detail d={budget.data} monthly={isMonthKey(budget.data.budget.period)} isOwner={isOwner} editing={editing} form={form} onEdit={() => startEdit(budget.data?.budget.amount)} />;
   }
 
   return (
@@ -135,7 +137,7 @@ export function BudgetPage({ householdId, period, isOwner }: { householdId: stri
   );
 }
 
-function Detail({ d, isOwner, editing, form, onEdit }: { d: BudgetDetail; isOwner: boolean; editing: boolean; form: React.ReactNode; onEdit: () => void }) {
+function Detail({ d, monthly, isOwner, editing, form, onEdit }: { d: BudgetDetail; monthly: boolean; isOwner: boolean; editing: boolean; form: React.ReactNode; onEdit: () => void }) {
   const t = useTranslations('budgeting');
   const over = d.remaining_amount < 0;
   const pct = d.utilization_percent;
@@ -144,7 +146,7 @@ function Detail({ d, isOwner, editing, form, onEdit }: { d: BudgetDetail; isOwne
     <>
       <section className="grid gap-3 rounded-md border border-border bg-surface p-4 shadow-1 sm:p-6" aria-labelledby="budget-title">
         <div className="flex items-center justify-between gap-2">
-          <h2 id="budget-title" className="text-heading text-text">{t('monthly')}</h2>
+          <h2 id="budget-title" className="text-heading text-text">{t(monthly ? 'monthly' : 'periodBudget')}</h2>
           {isOwner && !editing ? <Button size="sm" variant="secondary" onClick={onEdit}>{t('change')}</Button> : null}
         </div>
         {editing ? form : null}

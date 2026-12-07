@@ -73,7 +73,7 @@ func newChatEnvAt(t *testing.T, chat capture.ChatConfig, clk clock.Clock) *env {
 	house := household.New(household.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Users: ident.Directory(), Limiter: ratelimit.New(clock.System{}), WebBaseURL: "http://web.test"})
 	led := ledger.New(ledger.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), Users: ident.Directory()})
 	bud := budgeting.New(budgeting.Deps{UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), Spending: led.Spending(), Users: ident.Directory()})
-	rep := reporting.New(reporting.Deps{Clock: clk, Tokens: e.tokens, Members: house.Resolver(), Spending: led.Spending(), Income: led.Income(), Transactions: led.Transactions(), Budgets: bud.Budgets()})
+	rep := reporting.New(reporting.Deps{Clock: clk, Tokens: e.tokens, Members: house.Resolver(), Spending: led.Spending(), Income: led.Income(), Transactions: led.Transactions(), Budgets: bud.Budgets(), Periods: bud.Periods()})
 	bud.Subscribe(bus)
 	capt := capture.New(capture.Deps{
 		UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), History: led.History(), Writer: led.Writer(),

@@ -70,7 +70,7 @@ export function WeeklyReportPage({ householdId, timeZone }: { householdId: strin
         <h1 className="text-title text-text">{t('title')}</h1>
         <p className="text-body-sm text-text-muted">{t('subtitle', { range: formatWeek(from, to) })}</p>
       </div>
-      <ReportTabs householdId={householdId} active="weekly" period={todayIn(timeZone).slice(0, 7)} />
+      <ReportTabs householdId={householdId} active="weekly" />
       {body}
     </>
   );

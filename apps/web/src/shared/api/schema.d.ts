@@ -876,6 +876,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/households/{householdId}/budget-periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The household's budget periods overlapping a date range
+         * @description Any member (SRS-PER-001, 005). Regular periods and transition periods in date
+         *     order, for navigation and labels by range (ADR-0031). Field codes: `from`/`to`
+         *     `required`, `invalid_format`; `to` `out_of_range` (before `from` or more than 731
+         *     days after it).
+         */
+        get: operations["listBudgetPeriods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/households/{householdId}/budget-period/pending-change": {
         parameters: {
             query?: never;
@@ -911,13 +936,16 @@ export interface paths {
         /**
          * Dashboard figures as of a date (default today in the household timezone)
          * @description Any member (SRS-RPT-001, US-018). Read-only; the budgets read are reconciled first
-         *     (ADR-0007). With `as_of` = the given date and `period` = its month:
+         *     (ADR-0007). With `as_of` = the given date and `period` = the household's budget
+         *     period containing it (ADR-0031, SRS-PER-005; the calendar month for start day 1),
+         *     given by `period_start`..`period_end`, `is_transition` for a transition period:
          *     - `month`: budget of the period; `actual_amount` = spending from the first day of
          *       the period to `as_of` (BR-004); `remaining_amount` = budget − actual;
          *       `utilization_percent` = actual ÷ budget × 100 (1 decimal, null without a budget
          *       or when it is 0); `over_budget` = actual > budget.
          *     - `current_week`: the Monday–Sunday week containing `as_of` (budget engine §5);
-         *       its actual covers the whole week, across months.
+         *       its actual covers the whole week, across periods; its target is the sum of its
+         *       segments in each period (BR-005, AC-040-4).
          *     - `previous_week_actual`: spending of the week before; `week_change` per SRS-RPT-004.
          *     - `category_breakdown`: spending per category from the first day of the period to
          *       `as_of`, largest first (ties by name), zero omitted, percent of that actual
@@ -931,7 +959,8 @@ export interface paths {
          *       `savings_rate_percent` = net ÷ income × 100 (1 decimal, null when income is 0).
          *     Percents have one decimal, rounded half away from zero. Deleted transactions never
          *     count (SRS-RPT-006). Field codes for `date`: `invalid_format`, `date_in_future`,
-         *     `date_too_old` (before 2000-01-01).
+         *     `date_too_old` (before 2000-01-01). The `month` object and the `pace` field
+         *     `days_in_month` keep their MVP 1 names; they describe the budget period.
          */
         get: operations["getDashboard"];
         put?: never;
@@ -982,7 +1011,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Monthly report for a period
+         * Report of a budget period
          * @description Any member (SRS-RPT-003, 005, US-020, US-021). Read-only; the period's budget is
          *     reconciled first (ADR-0007). Figures cover the whole month (so far, for the current
          *     month): `actual_amount` (BR-004), `remaining_amount` = budget − actual,
@@ -993,7 +1022,9 @@ export interface paths {
          *     budget holds — frozen targets of closed weeks stay as they were (AC-021-1, BR-011).
          *     `top_items`: up to 10 item names by spend, grouped ignoring case (latest spelling),
          *     `times_bought` = number of item lines. Deleted transactions never count
-         *     (SRS-RPT-006). Field code for `period`: `invalid_format`.
+         *     (SRS-RPT-006). The period is one of the household's budget periods (ADR-0031,
+         *     SRS-PER-005): "month" above reads "period"; `weeks` are its segments.
+         *     Field codes for `period`: `invalid_format`, `not_period_start`.
          */
         get: operations["getMonthlyReport"];
         put?: never;
@@ -1684,7 +1715,13 @@ export interface components {
         Dashboard: {
             /** Format: date */
             as_of: string;
-            period: components["schemas"]["Period"];
+            period: components["schemas"]["PeriodKey"];
+            /** Format: date */
+            period_start: string;
+            /** Format: date */
+            period_end: string;
+            /** @description A transition period (BR-033). */
+            is_transition: boolean;
             month: {
                 /** @description null when no budget is set. */
                 budget_amount: components["schemas"]["Money"] | null;
@@ -1752,7 +1789,13 @@ export interface components {
             total_target: components["schemas"]["Money"] | null;
         };
         MonthlyReport: {
-            period: components["schemas"]["Period"];
+            period: components["schemas"]["PeriodKey"];
+            /** Format: date */
+            period_start: string;
+            /** Format: date */
+            period_end: string;
+            /** @description A transition period (BR-033). */
+            is_transition: boolean;
             budget_amount: components["schemas"]["Money"] | null;
             actual_amount: components["schemas"]["Money"];
             remaining_amount: components["schemas"]["SignedMoney"] | null;
@@ -3347,6 +3390,36 @@ export interface operations {
             422: components["responses"]["ValidationFailed"];
         };
     };
+    listBudgetPeriods: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Periods, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PeriodRange"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
     cancelBudgetPeriodChange: {
         parameters: {
             query?: never;
@@ -3433,7 +3506,8 @@ export interface operations {
     getMonthlyReport: {
         parameters: {
             query: {
-                period: components["schemas"]["Period"];
+                /** @description The period's start date, or `YYYY-MM` for a period starting on the 1st. */
+                period: components["schemas"]["PeriodKey"];
             };
             header?: never;
             path: {

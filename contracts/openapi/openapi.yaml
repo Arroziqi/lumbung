@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.21.0
+  version: 1.22.0
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1); flexible entry (MVP 2).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -1224,6 +1224,37 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
+  /households/{householdId}/budget-periods:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+    get:
+      tags: [budgeting]
+      operationId: listBudgetPeriods
+      summary: The household's budget periods overlapping a date range
+      description: |
+        Any member (SRS-PER-001, 005). Regular periods and transition periods in date
+        order, for navigation and labels by range (ADR-0031). Field codes: `from`/`to`
+        `required`, `invalid_format`; `to` `out_of_range` (before `from` or more than 731
+        days after it).
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Periods, oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/PeriodRange' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
   /households/{householdId}/budget-period/pending-change:
     parameters:
       - $ref: '#/components/parameters/HouseholdId'
@@ -1254,13 +1285,16 @@ paths:
       summary: Dashboard figures as of a date (default today in the household timezone)
       description: |
         Any member (SRS-RPT-001, US-018). Read-only; the budgets read are reconciled first
-        (ADR-0007). With `as_of` = the given date and `period` = its month:
+        (ADR-0007). With `as_of` = the given date and `period` = the household's budget
+        period containing it (ADR-0031, SRS-PER-005; the calendar month for start day 1),
+        given by `period_start`..`period_end`, `is_transition` for a transition period:
         - `month`: budget of the period; `actual_amount` = spending from the first day of
           the period to `as_of` (BR-004); `remaining_amount` = budget − actual;
           `utilization_percent` = actual ÷ budget × 100 (1 decimal, null without a budget
           or when it is 0); `over_budget` = actual > budget.
         - `current_week`: the Monday–Sunday week containing `as_of` (budget engine §5);
-          its actual covers the whole week, across months.
+          its actual covers the whole week, across periods; its target is the sum of its
+          segments in each period (BR-005, AC-040-4).
         - `previous_week_actual`: spending of the week before; `week_change` per SRS-RPT-004.
         - `category_breakdown`: spending per category from the first day of the period to
           `as_of`, largest first (ties by name), zero omitted, percent of that actual
@@ -1274,7 +1308,8 @@ paths:
           `savings_rate_percent` = net ÷ income × 100 (1 decimal, null when income is 0).
         Percents have one decimal, rounded half away from zero. Deleted transactions never
         count (SRS-RPT-006). Field codes for `date`: `invalid_format`, `date_in_future`,
-        `date_too_old` (before 2000-01-01).
+        `date_too_old` (before 2000-01-01). The `month` object and the `pace` field
+        `days_in_month` keep their MVP 1 names; they describe the budget period.
       parameters:
         - name: date
           in: query
@@ -1334,7 +1369,7 @@ paths:
     get:
       tags: [reporting]
       operationId: getMonthlyReport
-      summary: Monthly report for a period
+      summary: Report of a budget period
       description: |
         Any member (SRS-RPT-003, 005, US-020, US-021). Read-only; the period's budget is
         reconciled first (ADR-0007). Figures cover the whole month (so far, for the current
@@ -1346,12 +1381,15 @@ paths:
         budget holds — frozen targets of closed weeks stay as they were (AC-021-1, BR-011).
         `top_items`: up to 10 item names by spend, grouped ignoring case (latest spelling),
         `times_bought` = number of item lines. Deleted transactions never count
-        (SRS-RPT-006). Field code for `period`: `invalid_format`.
+        (SRS-RPT-006). The period is one of the household's budget periods (ADR-0031,
+        SRS-PER-005): "month" above reads "period"; `weeks` are its segments.
+        Field codes for `period`: `invalid_format`, `not_period_start`.
       parameters:
         - name: period
           in: query
           required: true
-          schema: { $ref: '#/components/schemas/Period' }
+          description: The period's start date, or `YYYY-MM` for a period starting on the 1st.
+          schema: { $ref: '#/components/schemas/PeriodKey' }
       responses:
         '200':
           description: Monthly report.
@@ -2242,10 +2280,13 @@ components:
         title: { type: string, description: Description or first item name. }
     Dashboard:
       type: object
-      required: [as_of, period, month, pace, current_week, previous_week_actual, week_change, category_breakdown, recent_transactions, savings]
+      required: [as_of, period, period_start, period_end, is_transition, month, pace, current_week, previous_week_actual, week_change, category_breakdown, recent_transactions, savings]
       properties:
         as_of: { type: string, format: date }
-        period: { $ref: '#/components/schemas/Period' }
+        period: { $ref: '#/components/schemas/PeriodKey' }
+        period_start: { type: string, format: date }
+        period_end: { type: string, format: date }
+        is_transition: { type: boolean, description: A transition period (BR-033). }
         month:
           type: object
           required: [budget_amount, actual_amount, remaining_amount, utilization_percent, over_budget]
@@ -2355,9 +2396,12 @@ components:
             - type: 'null'
     MonthlyReport:
       type: object
-      required: [period, budget_amount, actual_amount, remaining_amount, utilization_percent, category_breakdown, weeks, top_items, price_changes]
+      required: [period, period_start, period_end, is_transition, budget_amount, actual_amount, remaining_amount, utilization_percent, category_breakdown, weeks, top_items, price_changes]
       properties:
-        period: { $ref: '#/components/schemas/Period' }
+        period: { $ref: '#/components/schemas/PeriodKey' }
+        period_start: { type: string, format: date }
+        period_end: { type: string, format: date }
+        is_transition: { type: boolean, description: A transition period (BR-033). }
         budget_amount:
           oneOf:
             - $ref: '#/components/schemas/Money'

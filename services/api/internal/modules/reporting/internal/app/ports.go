@@ -78,6 +78,22 @@ type Budgets interface {
 	Budget(ctx context.Context, a actor.Actor, p calendar.Period) (b domain.Budget, found bool, err error)
 }
 
+// PeriodInfo is one of the household's budget periods; Transition marks a transition
+// period (BR-032, BR-033).
+type PeriodInfo struct {
+	calendar.Period
+	Transition bool
+}
+
+// Periods reads the household's budget periods from budgeting (PeriodReader, ADR-0031).
+type Periods interface {
+	PeriodOf(ctx context.Context, householdID ids.ID, d calendar.Date) (PeriodInfo, error)
+	// Periods lists the periods overlapping [from, to], in order.
+	Periods(ctx context.Context, householdID ids.ID, from, to calendar.Date) ([]PeriodInfo, error)
+	// Resolve reads an API period value (start date or YYYY-MM); validation errors on field.
+	Resolve(ctx context.Context, householdID ids.ID, field, raw string) (PeriodInfo, error)
+}
+
 // Clock returns the current instant.
 type Clock interface{ Now() time.Time }
 
@@ -87,5 +103,6 @@ type Deps struct {
 	Income       Income
 	Transactions Transactions
 	Budgets      Budgets
+	Periods      Periods
 	Clock        Clock
 }

@@ -113,4 +113,64 @@ test.describe('budgeting', () => {
     }
     expect(planned).toBe(100_000); // the raise comes out of the later weeks only (BR-007)
   });
+
+  test('E2E-17 (US-040): owner sets start day 25 → transition period announced → budget set for it → Anggaran shows its weeks', async ({ page }, info) => {
+    // Every date follows the E2E clock: the household starts on day 1, so the current
+    // period is the calendar month and the change makes the 1st–24th of next month a
+    // transition period (BR-033, TV-016 kind).
+    const today = jakartaDate();
+    const [y, m] = today.split('-').map(Number) as [number, number];
+    const utc = (yy: number, mm: number, dd: number) => new Date(Date.UTC(yy, mm - 1, dd));
+    const short = new Intl.DateTimeFormat('id-ID', { month: 'short', timeZone: 'UTC' });
+    const full = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    const next = utc(y, m + 1, 1);
+    const ny = next.getUTCFullYear();
+    const transition = `1–24 ${short.format(next)} ${ny}`;
+    const after = utc(ny, next.getUTCMonth() + 2, 24);
+    const nextRange = `25 ${short.format(next)}${after.getUTCFullYear() !== ny ? ` ${ny}` : ''} – 24 ${short.format(after)} ${after.getUTCFullYear()}`;
+
+    await register(page, newUser(info, 'period'));
+    await createHousehold(page, 'Keluarga Ani');
+    const nav = page.getByRole('navigation', { name: 'Navigasi rumah tangga' });
+    await nav.getByRole('link', { name: 'Anggaran' }).click(); // the current period (start day 1: this month)
+    await page.getByRole('button', { name: 'Atur anggaran' }).click();
+    await page.getByLabel('Anggaran bulan ini').fill('3jt');
+    await page.getByRole('button', { name: 'Simpan' }).click();
+    await expect(page.getByText('Anggaran disimpan.')).toBeVisible();
+
+    // S-22 on Rumah tangga (AC-040-1).
+    await nav.getByRole('link', { name: 'Pengaturan' }).click();
+    await page.getByRole('link', { name: 'Rumah tangga' }).click();
+    const section = page.getByRole('region', { name: 'Periode anggaran' });
+    await expect(section.getByText(/^Periode berjalan: /)).toBeVisible();
+    await section.getByRole('combobox', { name: 'Mulai tiap tanggal' }).click();
+    await page.getByRole('option', { name: '25', exact: true }).click();
+    await section.getByRole('button', { name: 'Simpan' }).click();
+    await expect(section.getByText('Perubahan periode dijadwalkan.')).toBeVisible();
+    const notice = section.getByRole('status').filter({ hasText: 'Berlaku setelah' });
+    await expect(notice).toContainText(`Berlaku setelah ${full.format(utc(y, m + 1, 0))}.`);
+    await expect(notice).toContainText(`Periode transisi ${transition} (24 hari). Lalu tiap tanggal 25.`);
+    await expect(notice).toContainText('Saran anggaran periode transisi Rp2.400.000.'); // 3.000.000 × 24 ÷ 30
+
+    // The transition period has its own budget and weeks (AC-040-2).
+    await section.getByRole('link', { name: 'Atur anggaran periode transisi' }).click();
+    await expect(page.getByRole('heading', { name: `Belum ada anggaran untuk ${transition}` })).toBeVisible();
+    await expect(page.getByText('Periode transisi · 24 hari')).toBeVisible();
+    await page.getByRole('button', { name: 'Atur anggaran (usul: Rp2.400.000)' }).click();
+    await expect(page.getByLabel('Anggaran bulan ini')).toHaveValue('2400000');
+    await page.getByRole('button', { name: 'Simpan' }).click();
+    await expect(page.getByText('Anggaran disimpan.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Anggaran periode' })).toBeVisible();
+    const weeks = page.getByRole('region', { name: 'Target per minggu' });
+    await expect(weeks.getByLabel('Total target')).toHaveText('Rp2.400.000');
+    const rows = await weekRows(weeks);
+    expect(rows.length).toBeGreaterThanOrEqual(4);
+    for (const r of rows) expect(r.status).toBe('Akan datang');
+
+    // Then regular periods from the 25th, labelled by range (BR-032 rule 2).
+    await page.getByRole('link', { name: 'Periode berikutnya' }).click();
+    await expect(page.getByRole('heading', { name: `Belum ada anggaran untuk ${nextRange}` })).toBeVisible();
+    await page.getByRole('link', { name: 'Periode sebelumnya' }).click();
+    await expect(page.getByLabel('Jumlah anggaran')).toHaveText('Rp2.400.000');
+  });
 });

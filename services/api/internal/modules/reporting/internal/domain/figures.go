@@ -52,7 +52,7 @@ func Status(start, end, today calendar.Date) string {
 	}
 }
 
-// Segment is one week ∩ month of a monthly budget, as budgeting returns it.
+// Segment is one week ∩ period of a period budget, as budgeting returns it.
 type Segment struct {
 	calendar.Segment
 	Period calendar.Period
@@ -60,7 +60,7 @@ type Segment struct {
 	Status string
 }
 
-// Budget is a reconciled monthly budget with its segments in start order.
+// Budget is a reconciled period budget with its segments in start order.
 type Budget struct {
 	Period   calendar.Period
 	Amount   money.IDR
@@ -86,24 +86,24 @@ type Week struct {
 	Segments   []WeekSegment
 }
 
-// WeekView builds the week starting on Monday ws from the budgets found for the months
-// it touches (a month absent from budgets has none) — budget engine §5:
+// WeekView builds the week starting on Monday ws from the budgets found for the budget
+// periods it touches (a period absent from budgets has none) — budget engine §5, §9:
 // target = Σ non-null segment targets (nil if none), actual over the whole week,
-// untracked when a segment is null or a touched month has no budget, status from the
-// whole week (BR-005, OQ-13).
+// untracked when a segment is null or a day of the week is in no budget's period, status
+// from the whole week (BR-005, OQ-13). A week spanning two periods has a segment in each.
 func WeekView(ws calendar.Date, budgets []Budget, today calendar.Date, actual Actuals) Week {
 	we := ws.AddDays(6)
 	w := Week{Start: ws, End: we, Actual: actual(ws, we)}
-	periods := []calendar.Period{ws.Period()}
-	if we.Period() != ws.Period() {
-		periods = append(periods, we.Period())
+	for d := ws; !d.After(we); d = d.AddDays(1) {
+		if !covered(budgets, d) {
+			w.Untracked = true
+			break
+		}
 	}
 	var target money.IDR
 	tracked := false
-	for _, p := range periods {
-		b, ok := find(budgets, p)
-		if !ok {
-			w.Untracked = true
+	for _, b := range budgets {
+		if b.Period.End.Before(ws) || b.Period.Start.After(we) {
 			continue
 		}
 		for _, s := range b.Segments {
@@ -129,13 +129,13 @@ func WeekView(ws calendar.Date, budgets []Budget, today calendar.Date, actual Ac
 	return w
 }
 
-func find(budgets []Budget, p calendar.Period) (Budget, bool) {
+func covered(budgets []Budget, d calendar.Date) bool {
 	for _, b := range budgets {
-		if b.Period == p {
-			return b, true
+		if b.Period.Contains(d) {
+			return true
 		}
 	}
-	return Budget{}, false
+	return false
 }
 
 // Change is week-over-week change (SRS-RPT-004): amount = current − previous,
@@ -211,7 +211,7 @@ func Breakdown[C any](rows []Share[C], total money.IDR) []Share[C] {
 	return out
 }
 
-// PaceDay is one day of the month on the pace chart.
+// PaceDay is one day of the period on the pace chart.
 type PaceDay struct {
 	Date       calendar.Date
 	Cumulative *money.IDR // nil after the as-of date
@@ -233,10 +233,9 @@ func planned(budget money.IDR, day, days int) money.IDR {
 	return money.IDR(divRound(new(big.Int).Mul(big.NewInt(int64(budget)), big.NewInt(int64(day))), int64(days)))
 }
 
-// MonthPace builds the pace of asOf's month: for every day the planned cumulative, and
-// up to asOf the cumulative actual.
-func MonthPace(asOf calendar.Date, budget *money.IDR, actual Actuals) Pace {
-	p := asOf.Period()
+// PeriodPace builds the pace of budget period p as of asOf (a day of p): for every day the
+// planned cumulative, and up to asOf the cumulative actual.
+func PeriodPace(p calendar.Period, asOf calendar.Date, budget *money.IDR, actual Actuals) Pace {
 	n := p.Days()
 	pc := Pace{DaysInMonth: n, DaysElapsed: p.First().DaysUntil(asOf) + 1, Days: make([]PaceDay, 0, n)}
 	var cum money.IDR
