@@ -47,10 +47,10 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-28 | MVP 3 phases | Resolved 2026-12-06 | (a) 3a income + period → 3b trends, forecast, insights → 3c meals and shopping → 3d reminders |
 | OQ-29 | Navigation with Dapur (six destinations) | Resolved 2026-12-06 | (a) bar: Ringkasan, Transaksi, Dapur, Anggaran, Laporan; Pengaturan in the avatar menu |
 | OQ-30 | Future budgets when the start day changes | Open (recommendation implemented in M12.3) | (a) keep the amount, spread it over the new dates; a budget whose start is no longer a period start is hidden |
-| OQ-31 | Integrasi: one place in Pengaturan for chat channels | Open | Recommendation: (a) new screen, Profil card moved |
-| OQ-32 | "Enter phone numbers" for other people | Open | Recommendation: (a) per-person invite links, no phone numbers stored |
-| OQ-33 | Who may write to the household through the bot | Open | Recommendation: (a) members only now |
-| OQ-34 | Telegram groups | Open | Recommendation: (b) one group ↔ one household, privacy mode off |
+| OQ-31 | Integrasi: one place in Pengaturan for chat channels | Resolved 2026-12-17 | (a) new screen Pengaturan → Integrasi; the Profil card moves there |
+| OQ-32 | "Enter phone numbers" for other people | Resolved 2026-12-17 | (a) per-person invite links (7 days, single use), shared by WhatsApp; no phone numbers stored |
+| OQ-33 | Who may write to the household through the bot | Resolved 2026-12-17 | (a) members only; Pencatat role maybe later |
+| OQ-34 | Telegram groups | Resolved 2026-12-17 | (b) one group ↔ one household, linked members only, replies in the group, privacy mode off |
 
 ---
 
@@ -473,6 +473,7 @@ resolved before the named phase. Resolved questions stay here as a record.
 - Options: (a) this screen, Profil card moved; (b) this screen and the Profil card kept
   as is (two places); (c) keep everything in Profil.
 - Recommendation: (a).
+- **Resolution (2026-12-17, Product Owner): (a).**
 
 ### OQ-32 — "Enter phone numbers" for other people
 - Raised: 2026-12-17 · Blocking: yes · Affects: SRS-CHN-001..005, identity/household
@@ -488,6 +489,7 @@ resolved before the named phase. Resolved questions stay here as a record.
   invitations: each member links themselves as today.
 - Recommendation: (a). It works with what Telegram allows, stores no phone numbers and
   reuses the link-code design (SRS-CHN-002) with a longer validity for invitations.
+- **Resolution (2026-12-17, Product Owner): (a).**
 
 ### OQ-33 — Who may write to the household through the bot
 - Raised: 2026-12-17 · Blocking: yes · Affects: authorization (constitution, SRS MVP 3
@@ -502,6 +504,7 @@ resolved before the named phase. Resolved questions stay here as a record.
   recorded under the owner's name with "via <nama>" in the description.
 - Recommendation: (a) now, (b) later if needed. (b) is a real authorization change
   (new role, users without email, what they may see); (c) hides who recorded.
+- **Resolution (2026-12-17, Product Owner): (a).**
 
 ### OQ-34 — Telegram groups
 - Raised: 2026-12-17 · Blocking: yes (for groups) · Affects: D2-10, SRS-CHN-007/009,
@@ -521,3 +524,4 @@ resolved before the named phase. Resolved questions stay here as a record.
   (c) as (b) but with privacy mode on: members write `/catat teh 10k` or mention the bot.
 - Recommendation: (b). (c) is safer for chatter but makes recording slower than private
   chat, which defeats the purpose of a group.
+- **Resolution (2026-12-17, Product Owner): (b).**
