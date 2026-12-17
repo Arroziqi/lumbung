@@ -1,0 +1,30 @@
+SeaBank
+Bukti Transaksi
+Rp 3.500
+Dari
+BudiSantoso
+SeaBank:********4321
+Ke
+思
+warungjajan,WRGJJN
+JAKARTA UTARA
+Nama Acquirer
+GoPay
+9360-0000-1111-2222-333
+NominalTransaksi
+Rp 3.500
+BiayaTransaksi
+GRATIS
+JumlahTotal
+Rp 3.500
+No. Transaksi
+2026121600000000000000001
+No.Referensi
+00000000AB1C
+Terminal ID
+A01
+MetodeTransaksi
+QRIS
+Waktu Transaksi
+16 Des 2026,15:12
+Resi ini merupakanbukti transaksi yang sah

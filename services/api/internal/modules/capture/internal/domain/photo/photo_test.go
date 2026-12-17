@@ -267,3 +267,72 @@ func TestCompose_Rule8(t *testing.T) {
 		}
 	}
 }
+
+// The Product Owner's SeaBank QRIS proof (2026-12-17), names and numbers replaced: OCR
+// glued the labels (JumlahTotal, NominalTransaksi) and read the store icon as 思. It is
+// one payment of its total, never a list of items (BR-039 rules 2, 3).
+const ocrSeaBank = "SeaBank\nBukti Transaksi\nRp 3.500\nDari\nBudiSantoso\nSeaBank:********4321\nKe\n思\nwarungjajan,WRGJJN\nJAKARTA UTARA\nNama Acquirer\nGoPay\n9360-0000-1111-2222-333\nNominalTransaksi\nRp 3.500\nBiayaTransaksi\nGRATIS\nJumlahTotal\nRp 3.500\nNo. Transaksi\n2026121600000000000000001\nNo.Referensi\n00000000AB1C\nTerminal ID\nA01\nMetodeTransaksi\nQRIS\nWaktu Transaksi\n16 Des 2026,15:12\nResi ini merupakanbukti transaksi yang sah"
+
+func TestSeaBankProof_IsOnePayment(t *testing.T) {
+	rows := Rows(Lines(ocrSeaBank))
+	if KindOf(rows) != KindPayment || ItemRows(rows) != 0 {
+		t.Fatalf("kind %s, item rows %d: %q", KindOf(rows), ItemRows(rows), rows)
+	}
+	if v, _ := PaymentAmount(rows); v != 3500 {
+		t.Fatalf("amount %d", v)
+	}
+	if p := Payee(rows); p != "warungjajan,WRGJJN" {
+		t.Fatalf("payee %q", p)
+	}
+	got := Compose(Input{OCRText: ocrSeaBank, Caption: "jajan", Today: today})
+	want := Reading{Kind: KindPayment, Text: "jajan 3500 2026-12-16", Description: "warungjajan,WRGJJN"}
+	if got != want {
+		t.Fatalf("got %+v", got)
+	}
+	// without a caption the payee is the name, without the comma the parser splits on
+	if got := Compose(Input{OCRText: ocrSeaBank, Today: today}); got.Text != "warungjajan WRGJJN 3500 2026-12-16" {
+		t.Fatalf("no caption: %+v", got)
+	}
+}
+
+func TestLabels_GluedAndBoundaries_Rule2(t *testing.T) {
+	cases := []struct {
+		row, label, rest string
+		ok               bool
+	}{
+		{"JumlahTotal Rp 3.500", "jumlah total", "Rp 3.500", true},
+		{"No.Referensi 00000000AB1C", "no referensi", "00000000AB1C", true},
+		{"Total PembayaranRp27.500", "total pembayaran", "Rp27.500", true},
+		{"Ke: Warung Bu Siti", "ke", "Warung Bu Siti", true},
+		{"Kecap 5.000", "", "", false},
+		{"Totalan 5.000", "", "", false},
+		{"Bank BCA-1234567890", "bank", "BCA-1234567890", true},
+	}
+	for _, c := range cases {
+		l, rest, ok := anyLabel(c.row)
+		if ok != c.ok || l != c.label || rest != c.rest {
+			t.Errorf("%q: %q %q %v", c.row, l, rest, ok)
+		}
+	}
+	if got := Lines("Ke\n思\n  \nwarung"); strings.Join(got, "|") != "Ke|warung" {
+		t.Errorf("noise: %q", got)
+	}
+}
+
+func TestKindOf_ProofAndCashReceipt_Rule3(t *testing.T) {
+	cases := []struct {
+		name string
+		in   string
+		want Kind
+	}{
+		{"proof with number rows stays one payment", "Transaksi Berhasil\nQRIS\nRp27.500\nKode Merchant 123456\nTerminal 2 001\nTotal Pembayaran Rp27.500", KindPayment},
+		{"proof without amount", "Transfer Berhasil\nBUDI", KindUnknown},
+		{"cash receipt paid by QRIS is a receipt", "TOKO A\nTEH 3.500\nROTI 12.000\nTOTAL 15.500\nQRIS 15.500\nKEMBALI 0", KindReceipt},
+		{"receipt without proof words", "TEH 3.500\nROTI 12.000\nTOTAL 15.500", KindReceipt},
+	}
+	for _, c := range cases {
+		if got := KindOf(Rows(Lines(c.in))); got != c.want {
+			t.Errorf("%s: %s; want %s", c.name, got, c.want)
+		}
+	}
+}

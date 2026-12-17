@@ -116,6 +116,13 @@ func TestParsePhoto_US050(t *testing.T) {
 		t.Fatalf("list %+v", r.Drafts)
 	}
 
+	// AC-050-6: a SeaBank QRIS proof is one payment of its total, never a list of its
+	// rows (the Product Owner's photo, names and numbers replaced)
+	r = decode[photoReading](t, w.e.photoReq(w.hid, w.member, "seabank-qris.jpg", pngImage, "jajan", true))
+	if r.Kind != "payment" || len(r.Drafts) != 1 || len(r.Drafts[0].Items) != 1 || r.Drafts[0].Items[0].Name != "jajan" || r.Drafts[0].TotalAmount != 3500 {
+		t.Fatalf("seabank %+v", r.Drafts)
+	}
+
 	// AC-050-4: nothing read
 	r = decode[photoReading](t, w.e.photoReq(w.hid, w.member, "no-amount.png", pngImage, "bensin", true))
 	if r.Kind != "unknown" || r.Text != nil || len(r.Drafts) != 0 || r.OCRText == "" {

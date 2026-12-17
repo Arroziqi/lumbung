@@ -3,6 +3,8 @@ package photo
 import (
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 var reNonWord = regexp.MustCompile(`[^\p{L}\p{N}]+`)
@@ -15,7 +17,7 @@ func wordsOf(s string) []string {
 // Labels of BR-039 rule 2, as word lists; the longest is matched first.
 var (
 	totalLabels = [][]string{
-		{"total", "bayar"}, {"total", "pembayaran"}, {"total", "transfer"}, {"jumlah", "transfer"},
+		{"jumlah", "total"}, {"nominal", "transaksi"}, {"total", "bayar"}, {"total", "pembayaran"}, {"total", "transfer"}, {"jumlah", "transfer"},
 		{"total", "transaksi"}, {"nominal", "transfer"}, {"nominal"}, {"total"}, {"jumlah"}, {"amount"},
 	}
 	payeeLabels = [][]string{
@@ -27,7 +29,9 @@ var (
 		{"cashback"}, {"diskon"}, {"potongan"}, {"poin"}, {"kembali"}, {"kembalian"}, {"fee"},
 	}
 	otherLabels = [][]string{
-		{"tanggal", "transaksi"}, {"waktu", "transaksi"}, {"no", "referensi"}, {"nomor", "referensi"},
+		{"tanggal", "transaksi"}, {"waktu", "transaksi"}, {"metode", "transaksi"}, {"nama", "acquirer"}, {"no", "transaksi"}, {"nomor", "transaksi"},
+		{"jenis", "transaksi"}, {"kode", "merchant"}, {"lokasi", "merchant"}, {"terminal", "id"},
+		{"nmid"}, {"lokasi"}, {"kode"}, {"id"}, {"no", "referensi"}, {"nomor", "referensi"},
 		{"no", "ref"}, {"id", "transaksi"}, {"kode", "transaksi"}, {"metode", "pembayaran"},
 		{"sumber", "dana"}, {"tanggal"}, {"waktu"}, {"jam"}, {"bank"}, {"berita"}, {"catatan"},
 		{"keterangan"}, {"metode"}, {"referensi"}, {"status"}, {"dari"}, {"pengirim"},
@@ -48,40 +52,47 @@ var (
 )
 
 // labelIn returns the label of set that the row starts with, and the rest of the row.
+// OCR often loses the spaces of a label (`JumlahTotal`, `No.Referensi`), so the label's
+// letters are matched ignoring spaces and punctuation; the label must then end at a word
+// boundary (`Ke` is not the start of `Kecap`) or before a glued upper-case value
+// (`JumlahTotalRp`, `KeWARUNG`) for a label of several words.
 func labelIn(row string, set [][]string) (label string, rest string, ok bool) {
-	w := wordsOf(row)
 	for _, l := range set {
-		if len(w) < len(l) {
-			continue
-		}
-		match := true
-		for i := range l {
-			if w[i] != l[i] {
-				match = false
-				break
-			}
-		}
-		if match {
-			return strings.Join(l, " "), restAfter(row, len(l)), true
+		if end, ok := matchLabel(row, l); ok {
+			return strings.Join(l, " "), strings.TrimSpace(strings.TrimLeft(row[end:], " :;-=.,")), true
 		}
 	}
 	return "", "", false
 }
 
-// restAfter drops the first n words of row (punctuation between them included).
-func restAfter(row string, n int) string {
-	s := row
-	for range n {
-		loc := reWord.FindStringIndex(s)
-		if loc == nil {
-			return ""
+// matchLabel returns the byte offset in row just after the label l.
+func matchLabel(row string, l []string) (int, bool) {
+	want := []rune(strings.Join(l, ""))
+	i, k := 0, 0
+	for k < len(want) {
+		if i >= len(row) {
+			return 0, false
 		}
-		s = s[loc[1]:]
+		r, size := utf8.DecodeRuneInString(row[i:])
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			if unicode.ToLower(r) != want[k] {
+				return 0, false
+			}
+			k++
+		case k == 0:
+			return 0, false // a label starts the row
+		}
+		i += size
 	}
-	return strings.TrimSpace(strings.TrimLeft(s, " :;-=.,"))
+	if i < len(row) {
+		next, _ := utf8.DecodeRuneInString(row[i:])
+		if unicode.IsLetter(next) && (len(l) == 1 || !unicode.IsUpper(next)) {
+			return 0, false
+		}
+	}
+	return i, true
 }
-
-var reWord = regexp.MustCompile(`[\p{L}\p{N}]+`)
 
 // anyLabel returns the label of any kind the row starts with.
 func anyLabel(row string) (string, string, bool) {
@@ -120,6 +131,55 @@ func isStatus(row string) bool {
 	for _, w := range wordsOf(row) {
 		if statusWords[w] {
 			return true
+		}
+	}
+	return false
+}
+
+// proofMarks are found in a transfer, QRIS or e-wallet proof, matched in the text
+// without spaces (OCR loses them): BR-039 rule 3.
+var proofMarks = []string{
+	"berhasil", "sukses", "success", "transfer", "qris", "merchant", "referensi", "rekening",
+	"penerima", "sumberdana", "nmid", "idtransaksi", "notransaksi", "buktibayar", "buktipembayaran",
+	"seabank", "gopay", "shopeepay", "ovo", "linkaja", "jago", "livin", "brimo", "mybca", "bcamobile",
+	"jenius", "flip", "dana",
+}
+
+// receiptMarks are found on a shop's cash register receipt (BR-039 rule 3): words of
+// at least four letters are matched without spaces, short ones as whole words.
+var (
+	receiptMarks      = []string{"tunai", "kembali", "subtotal", "kasir", "npwp", "hargajual", "andahemat", "totalitem", "jumlahbarang"}
+	receiptShortWords = map[string]bool{"ppn": true, "dpp": true, "qty": true}
+)
+
+func compact(rows []string) string {
+	return reNonWord.ReplaceAllString(strings.ToLower(strings.Join(rows, " ")), "")
+}
+
+// Proof reports a transfer, QRIS or e-wallet proof.
+func Proof(rows []string) bool {
+	c := compact(rows)
+	for _, m := range proofMarks {
+		if strings.Contains(c, m) {
+			return true
+		}
+	}
+	return false
+}
+
+// CashReceipt reports a shop's cash register receipt.
+func CashReceipt(rows []string) bool {
+	c := compact(rows)
+	for _, m := range receiptMarks {
+		if strings.Contains(c, m) {
+			return true
+		}
+	}
+	for _, r := range rows {
+		for _, w := range wordsOf(r) {
+			if receiptShortWords[w] {
+				return true
+			}
 		}
 	}
 	return false

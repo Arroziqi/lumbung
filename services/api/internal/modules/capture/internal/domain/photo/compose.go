@@ -57,14 +57,18 @@ func Compose(in Input) Reading {
 	return Reading{Kind: KindUnknown} // rule 8d
 }
 
-var reDigits = regexp.MustCompile(`[0-9][0-9.,:/-]*`)
+var (
+	reDigits = regexp.MustCompile(`[0-9][0-9.,:/-]*`)
+	// reSplitters are characters the parser splits items on (`teh 10k, gula 5k`).
+	reSplitters = regexp.MustCompile(`[,;|+&]+`)
+)
 
 // nameOf makes an item name from the payee without its digits (a store number or an
 // account would be read as an amount or a quantity: SPBUPERTAMINA34.123 →
 // SPBUPERTAMINA), else Transfer or Pembayaran.
 func nameOf(payee string, transfer bool) string {
 	var ws []string
-	for _, w := range strings.Fields(reDigits.ReplaceAllString(payee, " ")) {
+	for _, w := range strings.Fields(reSplitters.ReplaceAllString(reDigits.ReplaceAllString(payee, " "), " ")) {
 		if hasLetter(w) {
 			ws = append(ws, strings.Trim(w, "-.,:"))
 		}

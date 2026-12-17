@@ -236,10 +236,21 @@ pure function of capture's `domain/photo` package.
    `Tujuan`, `Ke`, `Kepada`, `Merchant`, `Nama Merchant`, `Bank`, `Berita`, `Catatan`,
    `Keterangan`, `Metode`, `No. Referensi`, `ID Transaksi`, `Total`, `Total Bayar`,
    `Total Pembayaran`, `Jumlah`, `Nominal`, `Biaya`, `Biaya Admin`, …) joins the line
-   after it.
-3. **Kind.** `receipt` when at least two rows are item rows (letters, then an amount at
-   the end; not a label, footer or fee row); otherwise `payment` when a payment amount is
-   found (rule 4); otherwise `unknown`.
+   after it. Labels are matched ignoring the spaces OCR loses (`JumlahTotal`,
+   `No.Referensi`); a one-word label must end at a word boundary (`Ke` is not the start
+   of `Kecap`). A line of at most 3 characters without a Latin letter or a digit (an app
+   icon read as `思`) is dropped.
+3. **Kind.** A transfer, QRIS or e-wallet proof is `payment`: one entry for its total,
+   whatever other rows it shows. It is a proof when its text (spaces ignored) has
+   `berhasil`, `sukses`, `transfer`, `qris`, `merchant`, `referensi`, `rekening`,
+   `penerima`, `sumber dana`, `nmid`, `id transaksi`, `no transaksi`, `bukti bayar` or a
+   bank or e-wallet name (SeaBank, GoPay, ShopeePay, OVO, DANA, LinkAja, Jago, Livin,
+   BRImo, myBCA, Jenius, Flip), and no cash register word (`tunai`, `kembali`,
+   `subtotal`, `kasir`, `npwp`, `harga jual`, `anda hemat`, `total item`,
+   `jumlah barang`, or the words `ppn`, `dpp`, `qty`). Otherwise `receipt` when at least
+   two rows are item rows (letters, then an amount at the end; not a label, footer or fee
+   row); otherwise `payment` when a payment amount is found (rule 4); otherwise
+   `unknown`. A shop receipt paid by QRIS stays a receipt (it has cash register words).
 4. **Payment amount.** The amount of the first row labelled `Total Bayar`,
    `Total Pembayaran`, `Total Transfer`, `Jumlah Transfer`, `Nominal`, `Total`, `Jumlah`
    or `Amount`, when above 0; else the first amount above 0 in a row that is not about a
@@ -262,8 +273,9 @@ pure function of capture's `domain/photo` package.
       unit (`TELURAYAM1KG` → `TELURAYAM 1KG`); a caption without an amount becomes the
       description;
    c. `payment`: `<name> <amount> <date>`, the name being the caption, else the payee,
-      else `Transfer` when the text says transfer, else `Pembayaran`; the payee becomes the
-      description when the caption gave the name;
+      else `Transfer` when the text says transfer, else `Pembayaran` (a payee used as the
+      name loses its digits and the characters the parser splits items on, `,;|+&`); the
+      payee becomes the description when the caption gave the name;
    d. `unknown`: no draft; the OCR text and caption are returned for the text mode.
 
 ## 4. Authorization matrix (additions)
@@ -347,7 +359,7 @@ Summary — normative sources: PRD MVP 3 §5 (NFR-17..NFR-20), constitution §6,
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
-| 1.1.0 | 2026-12-17 | §2.9 photo entry (SRS-PHO-001..006) and BR-039 for D3-15 (ADR-0035). |
+| 1.1.0 | 2026-12-17 | BR-039 rules 2, 3 and 8c made robust after the Product Owner's SeaBank QRIS test (glued labels, icon noise, proof words before item rows). §2.9 photo entry (SRS-PHO-001..006) and BR-039 for D3-15 (ADR-0035). |
 | 1.0.1 | 2026-12-06 | BR-036 rules 1 and 3 made precise during M12.2 (category from a description word, date, unknown tag, which corrections apply); no change of meaning. |
 | 1.0.0 | 2026-12-06 | Accepted by the Product Owner. |
 | 0.1.0 | 2026-12-06 | First draft from PRD MVP 3 0.2.0 (D3-01..D3-14). |

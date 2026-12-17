@@ -9,8 +9,9 @@ import (
 )
 
 var (
-	// rePrefix glues a currency to its number: "Rp 150.000" → "rp150.000".
-	rePrefix   = regexp.MustCompile(`(?i)(?:^|\s)(-?)(rp\.?|idr)\s*(\d)`)
+	// rePrefix glues a currency to its number and splits it from a word OCR glued it
+	// to: "Rp 150.000" → "Rp150.000", "PembayaranRp27.500" → "Pembayaran Rp27.500".
+	rePrefix   = regexp.MustCompile(`(?i)(-?)(rp\.?|idr)\s*(\d)`)
 	reFraction = regexp.MustCompile(`[.,]\d{2}$`)
 	reGrouped  = regexp.MustCompile(`^\d{1,3}(?:[.,]\d{3})+$`)
 	rePlain    = regexp.MustCompile(`^\d{1,12}$`)

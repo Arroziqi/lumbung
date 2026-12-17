@@ -192,6 +192,7 @@ Satisfies: SRS-PHO-001..005, BR-039 · Priority: Must
 | AC-050-2 | a shop receipt with three item rows and TOTAL | Ani picks it without a caption | three items with their prices, the receipt total checked (BR-020) |
 | AC-050-3 | a transfer proof Rp150.000 | caption `beras 5kg 100rb` and `telur 1kg 40rb` on two lines | the two items (Rp140.000) and a warning that the stated total Rp150.000 differs (BR-021) |
 | AC-050-4 | a photo with no amount read | **Baca foto** | "Tidak ada nominal yang terbaca" and **Tulis sendiri** opens the text mode with the read text |
+| AC-050-6 | a SeaBank QRIS proof "Bukti Transaksi Rp 3.500 … Jumlah Total Rp 3.500 … Terminal ID A01" | caption `jajan` | one item "jajan" Rp3.500 dated from the proof; none of the proof's rows become items |
 | AC-050-5 | the OCR service is off | **Baca foto** | "Pembaca foto sedang tidak aktif" and the text mode is offered |
 
 ---

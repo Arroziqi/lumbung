@@ -1,12 +1,17 @@
 package photo
 
-// KindOf tells a receipt from a payment proof (BR-039 rule 3): a receipt has at least
-// two item rows; otherwise a payment when a payment amount is found.
+// KindOf tells a receipt from a payment proof (BR-039 rule 3). A proof (transfer, QRIS
+// or e-wallet words) that is not a cash register receipt is a payment: one entry for its
+// total, whatever other numbers it shows. Otherwise a receipt has at least two item
+// rows, and anything else with an amount is a payment.
 func KindOf(rows []string) Kind {
-	if ItemRows(rows) >= 2 {
+	_, hasAmount := PaymentAmount(rows)
+	switch {
+	case Proof(rows) && !CashReceipt(rows):
+	case ItemRows(rows) >= 2:
 		return KindReceipt
 	}
-	if _, ok := PaymentAmount(rows); ok {
+	if hasAmount {
 		return KindPayment
 	}
 	return KindUnknown

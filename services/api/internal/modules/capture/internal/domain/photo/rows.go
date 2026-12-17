@@ -3,17 +3,32 @@ package photo
 import (
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
-// Lines splits OCR text into trimmed, non-empty lines.
+// Lines splits OCR text into trimmed lines, dropping empty ones and icon noise: a short
+// line (at most 3 characters) without a Latin letter or a digit, such as an app icon
+// read as `思`.
 func Lines(text string) []string {
 	var out []string
 	for _, l := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
-		if l = strings.Join(strings.Fields(l), " "); l != "" {
+		if l = strings.Join(strings.Fields(l), " "); l != "" && !noise(l) {
 			out = append(out, l)
 		}
 	}
 	return out
+}
+
+func noise(l string) bool {
+	if utf8.RuneCountInString(l) > 3 {
+		return false
+	}
+	for _, r := range l {
+		if r < unicode.MaxASCII && (unicode.IsLetter(r) || unicode.IsDigit(r)) {
+			return false
+		}
+	}
+	return true
 }
 
 // Rows joins OCR lines into rows (BR-039 rule 2): the OCR service returns a label and
