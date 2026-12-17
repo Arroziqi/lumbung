@@ -9,9 +9,11 @@ import (
 	"time"
 
 	"lumbung/services/api/internal/kernel/actor"
+	"lumbung/services/api/internal/kernel/apperr"
 	"lumbung/services/api/internal/kernel/calendar"
 	"lumbung/services/api/internal/kernel/ids"
 	"lumbung/services/api/internal/modules/capture/internal/domain/chat"
+	"lumbung/services/api/internal/modules/capture/internal/domain/photo"
 )
 
 // Chat processing of ADR-0025 rule 5 and ADR-0026: one update → one transaction that
@@ -45,6 +47,25 @@ type Incoming struct {
 	// targets what that message is about (BR-025).
 	ReplyTo int64
 	SentAt  time.Time
+	// PhotoID is the file of a photo message, already the size to read (SRS-PHO-006);
+	// Caption is its caption. Both empty for other messages.
+	PhotoID string
+	Caption string
+	// photo is what was read from the photo before the update's transaction.
+	photo *photoRead
+}
+
+// photoRead is a photo's OCR text, or why it could not be read; it lives in memory for
+// the update only (SRS-PHO-002).
+type photoRead struct {
+	text string
+	err  error
+}
+
+// PhotoFiles downloads a chat photo (adapters/telegram: getFile and the file download):
+// the image bytes, at most photo.MaxImageBytes+1, and a file name.
+type PhotoFiles interface {
+	Photo(ctx context.Context, fileID string) ([]byte, string, error)
 }
 
 // Update outcomes stored in the update log (SRS-CHT-010).
@@ -80,6 +101,9 @@ const (
 	// M10.2a.
 	OutcomeRecapOn  = "recap_on"
 	OutcomeRecapOff = "recap_off"
+	// M17.2: a photo with nothing read or an unreadable image; OCR off or failing.
+	OutcomePhotoUnread      = "photo_unread"
+	OutcomePhotoUnavailable = "photo_unavailable"
 )
 
 // ChatPerMinute is the message limit per Telegram user (SRS-CHT-011).
@@ -184,6 +208,9 @@ type HandleUpdate struct {
 	Writer  ChatWriter
 	// Questions (M10.1).
 	Overview Overviews
+	// Photos (M17.2): the download and the same reading as the web (ParsePhoto.Read).
+	Files  PhotoFiles
+	Photos ParsePhoto
 }
 
 // errRepeat marks an update processed before (SRS-CHT-009): its transaction rolls back.
@@ -191,6 +218,7 @@ var errRepeat = errors.New("capture: update already processed")
 
 // Execute logs the update and queues its replies.
 func (uc HandleUpdate) Execute(ctx context.Context, in Incoming) error {
+	in.photo = uc.readPhoto(ctx, in)
 	now := uc.Clock.Now()
 	err := uc.UoW.Do(ctx, func(ctx context.Context) error {
 		row := UpdateLog{UpdateID: in.UpdateID, ChatID: in.ChatID, MessageID: in.MessageID, FromID: in.FromID, ReceivedAt: now}
@@ -236,6 +264,31 @@ func (uc HandleUpdate) Execute(ctx context.Context, in Incoming) error {
 		return nil
 	}
 	return err
+}
+
+// readPhoto downloads and reads a linked member's private photo before the update's
+// transaction, so the slow OCR call (up to 10 s, SRS-PHO-004) holds no database
+// transaction open. Nil for anything else; the chat then answers per its rules.
+func (uc HandleUpdate) readPhoto(ctx context.Context, in Incoming) *photoRead {
+	if in.PhotoID == "" || !in.Private || in.CallbackID != "" {
+		return nil
+	}
+	if _, err := uc.Links.ByTelegram(ctx, in.FromID); err != nil {
+		return nil // unlinked (answered with the instructions) or a read error (retried)
+	}
+	if uc.Photos.OCR == nil || uc.Files == nil {
+		return &photoRead{err: apperr.Unavailable("ocr_unavailable", errors.New("OCR_URL not set"))}
+	}
+	image, name, err := uc.Files.Photo(ctx, in.PhotoID)
+	if err != nil {
+		return &photoRead{err: apperr.Unavailable("ocr_unavailable", err)}
+	}
+	caption := in.Caption
+	if r := []rune(caption); len(r) > photo.MaxCaptionLen {
+		caption = string(r[:photo.MaxCaptionLen])
+	}
+	text, err := uc.Photos.Read(ctx, image, name, caption)
+	return &photoRead{text: text, err: err}
 }
 
 // limit applies SRS-CHT-011: past 30 updates a minute a Telegram user gets one

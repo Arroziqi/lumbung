@@ -146,3 +146,47 @@ func TestIncoming(t *testing.T) {
 		t.Fatalf("other kind %+v", in)
 	}
 }
+
+// SRS-PHO-006: the size closest to 1600 px within 1 MiB.
+func TestPickPhoto(t *testing.T) {
+	sizes := []PhotoSize{
+		{FileID: "s", Width: 90, Height: 160, FileSize: 2000},
+		{FileID: "m", Width: 720, Height: 1280, FileSize: 90000},
+		{FileID: "l", Width: 1080, Height: 1920, FileSize: 400000},
+		{FileID: "xl", Width: 2160, Height: 3840, FileSize: 2 << 20},
+	}
+	if p, _ := PickPhoto(sizes); p.FileID != "l" { // 1920 is 320 from 1600, 1280 is 320 too: the larger
+		t.Fatalf("got %s", p.FileID)
+	}
+	sizes[2].FileSize = 3 << 20
+	if p, _ := PickPhoto(sizes); p.FileID != "m" {
+		t.Fatalf("over 1 MiB: got %s", p.FileID)
+	}
+	if p, _ := PickPhoto([]PhotoSize{{FileID: "a", Width: 4000, FileSize: 5 << 20}, {FileID: "b", Width: 3000, FileSize: 4 << 20}}); p.FileID != "b" {
+		t.Fatalf("all too large: got %s", p.FileID)
+	}
+	if _, ok := PickPhoto(nil); ok {
+		t.Fatal("no sizes")
+	}
+}
+
+// The download never puts the token in an error (ADR-0026).
+func TestClient_PhotoKeepsTokenOut(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/getFile") {
+			_, _ = w.Write([]byte(`{"ok":true,"result":{"file_path":"photos/a.jpg"}}`))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer srv.Close()
+	_, _, err := NewClient(srv.URL, "SECRET123").Photo(context.Background(), "a")
+	if err == nil || strings.Contains(err.Error(), "SECRET123") {
+		t.Fatalf("err %v", err)
+	}
+	srv.Close()
+	_, _, err = NewClient(srv.URL, "SECRET123").Photo(context.Background(), "a")
+	if err == nil || strings.Contains(err.Error(), "SECRET123") {
+		t.Fatalf("closed: %v", err)
+	}
+}

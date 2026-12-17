@@ -200,6 +200,7 @@ func (m *Module) chat(d Deps) {
 		Repo: repo, Links: links, Households: primary{d.Households}, Users: names{d.Users}, UoW: d.UoW, Clock: d.Clock, NewID: ids.New,
 		OnboardingURL: strings.TrimRight(d.WebBaseURL, "/") + "/onboarding",
 		State:         repo, History: histories{d.History}, Writer: writer{d.Writer},
+		Files: bot, Photos: m.http.ParsePhoto,
 	}
 	if d.Overview != nil {
 		handle.Overview = overviews{d.Overview}

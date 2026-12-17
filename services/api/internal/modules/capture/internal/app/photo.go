@@ -46,18 +46,9 @@ type PhotoResult struct {
 // Execute validates the input, reads the image, composes the parser text (BR-039) and
 // parses it like ParseEntry.
 func (uc ParsePhoto) Execute(ctx context.Context, a actor.Actor, image []byte, name, caption string) (PhotoResult, error) {
-	if err := validatePhoto(image, caption); err != nil {
+	text, err := uc.Read(ctx, image, name, caption)
+	if err != nil {
 		return PhotoResult{}, err
-	}
-	if uc.OCR == nil {
-		return PhotoResult{}, apperr.Unavailable("ocr_unavailable", errors.New("OCR_URL not set"))
-	}
-	text, err := uc.OCR.Read(ctx, image, name)
-	switch {
-	case errors.Is(err, ErrImageUnreadable):
-		return PhotoResult{}, apperr.Validation(apperr.FieldError{Field: "image", Code: "unreadable"})
-	case err != nil:
-		return PhotoResult{}, apperr.Unavailable("ocr_unavailable", err)
 	}
 	today := uc.Entry.today(a)
 	r := photo.Compose(photo.Input{OCRText: text, Caption: caption, Today: today})
@@ -74,6 +65,27 @@ func (uc ParsePhoto) Execute(ctx context.Context, a actor.Actor, image []byte, n
 		}
 	}
 	return out, nil
+}
+
+// Read validates the input and returns the image's OCR text, held in memory only
+// (SRS-PHO-002): a validation error for a bad image or caption (SRS-PHO-001), 503
+// ocr_unavailable when OCR is off or failing (SRS-PHO-004). The chat reads photos with it
+// too (SRS-PHO-006).
+func (uc ParsePhoto) Read(ctx context.Context, image []byte, name, caption string) (string, error) {
+	if err := validatePhoto(image, caption); err != nil {
+		return "", err
+	}
+	if uc.OCR == nil {
+		return "", apperr.Unavailable("ocr_unavailable", errors.New("OCR_URL not set"))
+	}
+	text, err := uc.OCR.Read(ctx, image, name)
+	switch {
+	case errors.Is(err, ErrImageUnreadable):
+		return "", apperr.Validation(apperr.FieldError{Field: "image", Code: "unreadable"})
+	case err != nil:
+		return "", apperr.Unavailable("ocr_unavailable", err)
+	}
+	return text, nil
 }
 
 // validatePhoto checks SRS-PHO-001: an image of a known type within the size limit, a

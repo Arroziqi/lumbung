@@ -31,7 +31,7 @@ func (r *Chat) InsertDraft(ctx context.Context, d app.ChatDraft) error {
 	}
 	return r.q(ctx).InsertChatDraft(ctx, sqlc.InsertChatDraftParams{
 		ID: d.ID, UserID: d.UserID, HouseholdID: d.HouseholdID, ChatID: d.ChatID, UpdateID: d.UpdateID,
-		Text: d.Text, RefDate: date(d.Ref), Fixes: fixes, AskedAt: ts(d.AskedAt), ExpiresAt: ts(d.ExpiresAt),
+		Text: d.Text, Description: pgtype.Text{String: d.Description, Valid: d.Description != ""}, RefDate: date(d.Ref), Fixes: fixes, AskedAt: ts(d.AskedAt), ExpiresAt: ts(d.ExpiresAt),
 	})
 }
 
@@ -46,7 +46,7 @@ func draftOf(x sqlc.CaptureChatDraft) (app.ChatDraft, error) {
 	d := app.ChatDraft{
 		ID: x.ID, UserID: x.UserID, HouseholdID: x.HouseholdID, ChatID: x.ChatID, UpdateID: x.UpdateID,
 		Text: x.Text, Ref: fromDate(x.RefDate), Rev: int(x.Rev), AskedAt: x.AskedAt.Time, ExpiresAt: x.ExpiresAt.Time,
-		Closed: x.ClosedAt.Valid,
+		Closed: x.ClosedAt.Valid, Description: x.Description.String,
 	}
 	if x.TransactionID.Valid {
 		id := ids.ID(x.TransactionID.Bytes)

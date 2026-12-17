@@ -27,7 +27,7 @@ func (q *Queries) CancelChatEntry(ctx context.Context, arg CancelChatEntryParams
 }
 
 const chatDraftForUpdate = `-- name: ChatDraftForUpdate :one
-SELECT id, user_id, household_id, chat_id, update_id, text, ref_date, fixes, rev, asked_at, expires_at, closed_at, outcome, transaction_id FROM capture.chat_drafts WHERE id = $1 FOR UPDATE
+SELECT id, user_id, household_id, chat_id, update_id, text, ref_date, fixes, rev, asked_at, expires_at, closed_at, outcome, transaction_id, description FROM capture.chat_drafts WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) ChatDraftForUpdate(ctx context.Context, id uuid.UUID) (CaptureChatDraft, error) {
@@ -48,6 +48,7 @@ func (q *Queries) ChatDraftForUpdate(ctx context.Context, id uuid.UUID) (Capture
 		&i.ClosedAt,
 		&i.Outcome,
 		&i.TransactionID,
+		&i.Description,
 	)
 	return i, err
 }
@@ -95,8 +96,8 @@ func (q *Queries) CloseChatDraft(ctx context.Context, arg CloseChatDraftParams) 
 }
 
 const insertChatDraft = `-- name: InsertChatDraft :exec
-INSERT INTO capture.chat_drafts (id, user_id, household_id, chat_id, update_id, text, ref_date, fixes, rev, asked_at, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 1, $9, $10)
+INSERT INTO capture.chat_drafts (id, user_id, household_id, chat_id, update_id, text, description, ref_date, fixes, rev, asked_at, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, $10, $11)
 `
 
 type InsertChatDraftParams struct {
@@ -106,6 +107,7 @@ type InsertChatDraftParams struct {
 	ChatID      int64
 	UpdateID    int64
 	Text        string
+	Description pgtype.Text
 	RefDate     pgtype.Date
 	Fixes       []byte
 	AskedAt     pgtype.Timestamptz
@@ -120,6 +122,7 @@ func (q *Queries) InsertChatDraft(ctx context.Context, arg InsertChatDraftParams
 		arg.ChatID,
 		arg.UpdateID,
 		arg.Text,
+		arg.Description,
 		arg.RefDate,
 		arg.Fixes,
 		arg.AskedAt,
@@ -208,7 +211,7 @@ func (q *Queries) MessageOfSubject(ctx context.Context, arg MessageOfSubjectPara
 }
 
 const openChatDraft = `-- name: OpenChatDraft :one
-SELECT id, user_id, household_id, chat_id, update_id, text, ref_date, fixes, rev, asked_at, expires_at, closed_at, outcome, transaction_id FROM capture.chat_drafts WHERE user_id = $1 AND closed_at IS NULL FOR UPDATE
+SELECT id, user_id, household_id, chat_id, update_id, text, ref_date, fixes, rev, asked_at, expires_at, closed_at, outcome, transaction_id, description FROM capture.chat_drafts WHERE user_id = $1 AND closed_at IS NULL FOR UPDATE
 `
 
 // The user's open draft, locked (one per user, uq_chat_drafts_open).
@@ -230,6 +233,7 @@ func (q *Queries) OpenChatDraft(ctx context.Context, userID uuid.UUID) (CaptureC
 		&i.ClosedAt,
 		&i.Outcome,
 		&i.TransactionID,
+		&i.Description,
 	)
 	return i, err
 }

@@ -46,13 +46,23 @@ const (
 	// TooFast answers the first message over 30 per minute (SRS-CHT-011, S-20).
 	TooFast = "Terlalu cepat, tunggu sebentar ya."
 	// Media answers a photo, voice note, sticker or other file (SRS-CHT-008, S-20).
-	Media = "Aku baru bisa baca teks. Untuk struk, ubah foto jadi tabel (lihat Format tabel Lumbung di aplikasi) lalu kirim teksnya."
+	Media = "Aku bisa baca teks dan foto struk atau bukti bayar. Suara, stiker, video dan file lain belum bisa: kirim teksnya, mis. teh 10k."
+	// PhotoUnread answers a photo in which no amount could be read (BR-039 rule 8d,
+	// SRS-PHO-006): the member writes it instead.
+	PhotoUnread = "Belum ada nominal yang terbaca dari foto ini. Tulis saja, mis. bensin 50k, atau kirim foto yang lebih jelas dan tegak."
+	// PhotoBadImage answers an image that cannot be read at all (not JPEG, PNG or WebP,
+	// over 1 MB, or undecodable; SRS-PHO-001).
+	PhotoBadImage = "Foto ini tidak bisa dibuka. Kirim sebagai foto biasa (bukan file), atau tulis saja, mis. bensin 50k."
+	// PhotoUnavailable answers a photo while the photo reader is off or failing
+	// (SRS-PHO-004): nothing was recorded.
+	PhotoUnavailable = "Pembaca foto sedang tidak aktif, jadi foto ini belum dicatat. Tulis saja, mis. bensin 50k, atau coba lagi nanti."
 	// ImportFile answers a CSV or XLSX document (SRS-CHT-008).
 	ImportFile = "File CSV atau Excel bisa diimpor lewat aplikasi: buka Lumbung → Transaksi → Impor."
 	// Help answers /bantuan (SRS-CHT-014).
 	Help = "Cara pakai Lumbung di Telegram:\n" +
 		"• Catat: teh 10k · teh 10k, gula 15k · bakso 25k kemarin · kopi 18k #makan\n" +
 		"• Tempel struk atau tabel juga bisa.\n" +
+		"• Foto: kirim foto struk atau bukti transfer/QRIS, beri keterangan mis. bensin.\n" +
 		"• Pemasukan: +5jt gaji · +500k #usaha\n" +
 		"• Batalkan: tekan Batalkan, atau balas batal.\n" +
 		"• Ubah (balas pesan Lumbung, atau langsung untuk catatan terakhir): harga teh 12k · kategori jajan · tanggal kemarin · tambah es batu 5k · hapus teh · ganti teh jadi teh botol\n" +

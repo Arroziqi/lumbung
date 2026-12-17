@@ -169,7 +169,8 @@ func TestChat_RateLimit_SRSCHT011(t *testing.T) {
 func TestChat_MediaAndHelp(t *testing.T) {
 	w := newChatWorld(t)
 	w.link(t, w.member, 601, "Budi")
-	if got := w.act(t, fakebot.Inject{FromID: 601, Photo: true}, 1)[0]; got.Text != chat.Media {
+	// without OCR_URL a photo is answered, not read (SRS-PHO-004, SRS-PHO-006)
+	if got := w.act(t, fakebot.Inject{FromID: 601, Photo: true}, 1)[0]; got.Text != chat.PhotoUnavailable {
 		t.Fatalf("photo %q", got.Text)
 	}
 	if got := w.act(t, fakebot.Inject{FromID: 601, Document: "Belanja Nov.xlsx"}, 1)[0]; got.Text != chat.ImportFile {

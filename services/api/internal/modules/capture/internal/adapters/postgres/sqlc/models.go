@@ -34,6 +34,7 @@ type CaptureChatDraft struct {
 	ClosedAt      pgtype.Timestamptz
 	Outcome       pgtype.Text
 	TransactionID pgtype.UUID
+	Description   pgtype.Text
 }
 
 type CaptureChatEntry struct {
