@@ -47,6 +47,10 @@ resolved before the named phase. Resolved questions stay here as a record.
 | OQ-28 | MVP 3 phases | Resolved 2026-12-06 | (a) 3a income + period → 3b trends, forecast, insights → 3c meals and shopping → 3d reminders |
 | OQ-29 | Navigation with Dapur (six destinations) | Resolved 2026-12-06 | (a) bar: Ringkasan, Transaksi, Dapur, Anggaran, Laporan; Pengaturan in the avatar menu |
 | OQ-30 | Future budgets when the start day changes | Open (recommendation implemented in M12.3) | (a) keep the amount, spread it over the new dates; a budget whose start is no longer a period start is hidden |
+| OQ-31 | Integrasi: one place in Pengaturan for chat channels | Resolved 2026-12-17 | (a) new screen Pengaturan → Integrasi; the Profil card moves there |
+| OQ-32 | "Enter phone numbers" for other people | Resolved 2026-12-17 | (a) per-person invite links (7 days, single use), shared by WhatsApp; no phone numbers stored |
+| OQ-33 | Who may write to the household through the bot | Resolved 2026-12-17 | (a) members only; Pencatat role maybe later |
+| OQ-34 | Telegram groups | Resolved 2026-12-17 | (b) one group ↔ one household, linked members only, replies in the group, privacy mode off |
 
 ---
 
@@ -445,3 +449,79 @@ resolved before the named phase. Resolved questions stay here as a record.
   period) with no way out, since budgets cannot be deleted; (c) loses the owner's input.
   (a) keeps every row: refitted allocations are marked `superseded_at`, their revisions
   stay (database schema §6).
+
+### OQ-31 — Integrasi: one place in Pengaturan for chat channels
+- Raised: 2026-12-17 (Product Owner request) · Blocking: yes, for the Integrasi work ·
+  Affects: UX spec MVP 3 (new screen S-27), S-16 Profil Telegram card (M9.3), SRS-CHN-*
+- Context: the Product Owner wants one web screen where connecting Telegram (and later
+  other channels) is "fill something in and it works": their own account, who else may
+  write to the household through the bot, groups, a button to open the bot in a private
+  chat or add it to a group. Today only the Profil **Telegram** card exists: it links the
+  caller's own account with a one-time code / `t.me/<bot>?start=<code>`; each member links
+  themselves; groups get "use a private chat" (D2-10, SRS-CHN-007/009).
+- Proposal (UX): Pengaturan → **Integrasi** (`/h/{id}/settings/integrations`), every
+  member sees it; owner-only parts marked. Cards:
+  1. **Telegram — akun saya**: today's Profil card moved here (Hubungkan, QR, status,
+     Putuskan, Rekap mingguan). Profil keeps a one-line link "Atur di Integrasi".
+  2. **Telegram — anggota rumah tangga**: each member with linked / not linked. For a
+     member not linked: **Kirim undangan** makes that member's one-time link (OQ-32) and
+     offers **Bagikan lewat WhatsApp** (opens `wa.me/?text=…`) and **Salin tautan**.
+  3. **Telegram — grup** (OQ-34): **Tambahkan ke grup** (`t.me/<bot>?startgroup=<code>`),
+     the linked group's name, **Lepaskan grup**.
+  4. Buttons at the top: **Buka bot** (`t.me/<bot>`), and a "Segera" placeholder for
+     other channels (WhatsApp etc.), not built.
+- Options: (a) this screen, Profil card moved; (b) this screen and the Profil card kept
+  as is (two places); (c) keep everything in Profil.
+- Recommendation: (a).
+- **Resolution (2026-12-17, Product Owner): (a).**
+
+### OQ-32 — "Enter phone numbers" for other people
+- Raised: 2026-12-17 · Blocking: yes · Affects: SRS-CHN-001..005, identity/household
+- Context: the Bot API cannot find or message a user by phone number; a bot only learns a
+  number when that user shares their contact with it (a `request_contact` button). A bot
+  cannot start a conversation: the person must open the bot first.
+- Options: (a) **per-person invite link**: the owner picks a member (or a new person, see
+  OQ-33) and gets a one-time `t.me/<bot>?start=<code>` link (10 minutes is too short for
+  sharing: 7 days, single use) to send by WhatsApp; the phone number, if typed, is only
+  used to open `wa.me/<number>?text=<link>` and is not stored; (b) **contact share**: the
+  owner stores phone numbers; a person who opens the bot presses "Bagikan nomor" and is
+  linked when the number matches (phone numbers stored = personal data, NFR-14); (c) no
+  invitations: each member links themselves as today.
+- Recommendation: (a). It works with what Telegram allows, stores no phone numbers and
+  reuses the link-code design (SRS-CHN-002) with a longer validity for invitations.
+- **Resolution (2026-12-17, Product Owner): (a).**
+
+### OQ-33 — Who may write to the household through the bot
+- Raised: 2026-12-17 · Blocking: yes · Affects: authorization (constitution, SRS MVP 3
+  §4), identity, household, ledger `created_by`
+- Context: only household members can write today; every transaction has a creator user.
+  "Other people may write" (e.g. a helper, a driver) means non-members.
+- Options: (a) **members only**: other people are invited as household members first
+  (existing invitation), and the Telegram invite comes with it; no authorization change;
+  (b) **Pencatat** role: a new household role that can only record (and cancel its own
+  entries) by chat, no web login, no questions about money; created by the owner with a
+  name; needs an identity user without email and an ADR; (c) entries by a non-member are
+  recorded under the owner's name with "via <nama>" in the description.
+- Recommendation: (a) now, (b) later if needed. (b) is a real authorization change
+  (new role, users without email, what they may see); (c) hides who recorded.
+- **Resolution (2026-12-17, Product Owner): (a).**
+
+### OQ-34 — Telegram groups
+- Raised: 2026-12-17 · Blocking: yes (for groups) · Affects: D2-10, SRS-CHN-007/009,
+  ADR-0026 (needs a new ADR), the update log and rate limits
+- Context: a family group with the bot is the Product Owner's wish. Decisions: which
+  household a group writes to; who in the group may record; whether the bot replies in
+  the group; and privacy mode — with Telegram's default privacy mode a bot in a group
+  receives only commands, replies to its own messages and mentions, so a plain
+  "teh 10k" never reaches it unless privacy mode is turned off in BotFather (once, by the
+  bot owner) or the bot is a group admin.
+- Options: (a) keep private chats only (today); (b) **one group ↔ one household**: an
+  owner adds the bot with **Tambahkan ke grup** (`startgroup` code binds the group to the
+  household); in the group, only messages from linked members of that household are read
+  (others ignored silently); the bot answers as a reply to the message in the group;
+  drafts, Batalkan and corrections work per sender as in private; the weekly recap and
+  reminders stay private; privacy mode off (the Product Owner turns it off in BotFather);
+  (c) as (b) but with privacy mode on: members write `/catat teh 10k` or mention the bot.
+- Recommendation: (b). (c) is safer for chatter but makes recording slower than private
+  chat, which defeats the purpose of a group.
+- **Resolution (2026-12-17, Product Owner): (b).**
