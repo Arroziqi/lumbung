@@ -2,9 +2,9 @@
 id: GLOSSARY
 title: Glossary (Ubiquitous Language)
 status: Accepted
-version: 1.6.0
+version: 1.7.0
 owner: Product Owner
-last_updated: 2026-12-06
+last_updated: 2026-12-17
 ---
 
 # Glossary
@@ -30,6 +30,8 @@ UI labels (Bahasa Indonesia) are shown for reference; the English term is used i
 | `detailed entry` | Tambah item lain / detail | The same entry form with optional sections expanded: quantity, unit, price basis, extra items (like a receipt), description, notes. | ledger |
 | `entry suggestion` | Saran | Frequent item name or price shown as a pill under the field. | ledger |
 | `entry text` | Tulis atau tempel | Text a member types, pastes or sends by chat to record expenses: free text or a table (MVP 2, PRD-MVP2 FR-13). | capture |
+| `photo entry` | Foto | A photo of a receipt or a transfer/QRIS proof, with an optional caption, read into draft entries (MVP 3, FR-35, BR-039). The OCR text is never stored. | capture |
+| `caption` | Keterangan | The member's words sent with a photo, e.g. `bensin`: the item name, or the member's own list (BR-039 rule 7). | capture |
 | `entry parser` | — | Deterministic rules that turn entry text into an entry draft (MVP 2). | capture |
 | `entry draft` | Draf | Proposed transactions with items, not yet recorded, with uncertain fields marked (MVP 2). | capture |
 | `Lumbung table` | Format tabel Lumbung | Documented column order `nama \| jumlah \| satuan \| harga \| total` the parser always accepts (MVP 2). | capture |

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { IssueNote, noteMessage, stashImportText, TextEntryPanel, warningMessage, type DraftIssue, type DraftNote, type DraftWarning, type EntryDraft } from '@/features/capture';
+import { IssueNote, noteMessage, PhotoEntryPanel, stashImportText, TextEntryPanel, warningMessage, type DraftIssue, type DraftNote, type DraftWarning, type EntryDraft, type PhotoReading } from '@/features/capture';
 import { ApiError } from '@/shared/api/problem';
 import { formatIDR } from '@/shared/lib/money';
 import { Button } from '@/shared/ui/button';
@@ -21,11 +21,12 @@ import { formKey, itemSubtotal, newItem, todayIn, toRequest, totalPreview, valid
 import { applyFix, clearIssues, draftToForm } from '../model/draft';
 
 const entryModeKey = 'lumbung.entryMode';
-type Mode = 'form' | 'text';
+type Mode = 'form' | 'text' | 'photo';
 
 function storedMode(): Mode {
   try {
-    return window.localStorage.getItem(entryModeKey) === 'text' ? 'text' : 'form';
+    const m = window.localStorage.getItem(entryModeKey);
+    return m === 'text' || m === 'photo' ? m : 'form';
   } catch {
     return 'form';
   }
@@ -87,6 +88,8 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
   const [draftNotes, setDraftNotes] = useState<DraftNote[]>([]);
   const [draftItems, setDraftItems] = useState<number | null>(null);
   const [handoff, setHandoff] = useState<{ kind: 'messages' | 'tooMany'; count: number } | null>(null);
+  /** The form was filled from a photo (US-050): shown as a notice. */
+  const [fromPhoto, setFromPhoto] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const [form, setForm] = useState<EntryForm | null>(initial);
   const [errors, setErrors] = useState<EntryErrors>({});
@@ -105,6 +108,7 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
     setDraftNotes([]);
     setDraftItems(null);
     setHandoff(null);
+    setFromPhoto(false);
   }, [initial, allowText]);
 
   const chooseMode = (m: Mode) => {
@@ -133,7 +137,22 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
     setErrors({});
     setFormError(null);
     setShowMore(Boolean(d.description));
+    setFromPhoto(false);
     setMode('form');
+  };
+
+  /** A photo reading (US-050): its text stays for "Lihat teks", its draft fills the form. */
+  const loadPhoto = (r: PhotoReading) => {
+    setText(r.text ?? '');
+    loadDrafts(r.drafts);
+    setFromPhoto(true);
+  };
+
+  /** Nothing read from the photo, or the reader is off: write it in the text mode instead. */
+  const writeInstead = (value: string) => {
+    setText(value);
+    setHandoff(null);
+    setMode('text');
   };
 
   const fix = (issue: DraftIssue, value: string | null) => {
@@ -299,7 +318,7 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
           {allowText ? (
             <div className="border-b border-border px-4 py-2">
               <div role="group" aria-label={tc('mode.label')} className="flex rounded-sm bg-surface-muted p-1">
-                {(['form', 'text'] as const).map((m) => (
+                {(['form', 'text', 'photo'] as const).map((m) => (
                   <button key={m} type="button" aria-pressed={mode === m} onClick={() => chooseMode(m)}
                     className="min-h-11 flex-1 rounded-xs text-body-sm text-text-muted aria-pressed:bg-surface aria-pressed:font-semibold aria-pressed:text-text aria-pressed:shadow-1 focus-visible:outline-2 focus-visible:outline-focus-ring">
                     {tc(`mode.${m}`)}
@@ -322,11 +341,17 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
               <TextEntryPanel householdId={householdId} text={text} onTextChange={(v) => { setText(v); setHandoff(null); }} onDrafts={loadDrafts} />
             </div>
           ) : null}
-          <div className={mode === 'text' ? 'hidden' : 'grid gap-4 overflow-y-auto px-4 py-4'}>
+          {mode === 'photo' ? (
+            <div className="overflow-y-auto px-4 py-4">
+              <PhotoEntryPanel householdId={householdId} onRead={loadPhoto} onWriteInstead={writeInstead} />
+            </div>
+          ) : null}
+          <div className={mode !== 'form' ? 'hidden' : 'grid gap-4 overflow-y-auto px-4 py-4'}>
             {formError ? <Notice tone="danger">{formError}</Notice> : null}
             {msg('items') ? <Notice tone="danger">{msg('items')}</Notice> : null}
             {draftItems !== null ? (
               <div className="grid gap-2">
+                {fromPhoto ? <Notice tone="info">{tc('photo.fromPhoto')}</Notice> : null}
                 <Notice tone={issues.length ? 'warning' : 'info'}>
                   {issues.length ? tc('draft.issues', { count: issues.length }) : tc('draft.clean', { count: draftItems })}
                 </Notice>
@@ -340,7 +365,7 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
                   );
                 })}
                 {issueNotes(issues.filter((x) => x.item_index === null && ['line', 'columns', 'items'].includes(x.field)))}
-                <button type="button" className="w-fit text-body-sm font-semibold text-primary-text hover:underline" onClick={() => setMode('text')}>{tc('draft.showText')}</button>
+                <button type="button" className="w-fit text-body-sm font-semibold text-primary-text hover:underline" onClick={() => setMode('text')}>{fromPhoto ? tc('photo.showText') : tc('draft.showText')}</button>
               </div>
             ) : null}
             {form.items[0] ? itemBlock(form.items[0], 0, form.items.length) : null}
@@ -378,7 +403,7 @@ export function EntrySheet({ householdId, initial, title, submitLabel, timeZone,
               </div>
             </details>
           </div>
-          <div className={mode === 'text' ? 'hidden' : 'flex items-center justify-between gap-3 border-t border-border px-4 py-3'}>
+          <div className={mode !== 'form' ? 'hidden' : 'flex items-center justify-between gap-3 border-t border-border px-4 py-3'}>
             <div>
               <div className="text-caption text-text-muted">{form.items.length > 1 ? t('totalItems', { count: form.items.length }) : t('total')}</div>
               <output aria-label={t('total')} className="text-title text-text">{formatIDR(total)}</output>

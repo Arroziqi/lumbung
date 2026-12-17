@@ -103,6 +103,7 @@ func (a *App) buildModules() error {
 		UoW: a.UoW, Bus: a.Bus, Clock: a.Clock, Tokens: a.Tokens, Members: house.Resolver(), History: led.History(), Writer: led.Writer(),
 		Households: house.Primary(), Users: ident.Directory(), Overview: report.Overview(), Recaps: report.Recap(), WebBaseURL: a.Cfg.WebBaseURL,
 		Log: a.Log, Chat: capture.ChatConfig{Token: a.Cfg.TelegramBotToken, APIBase: a.Cfg.TelegramAPIBase, Fake: a.Cfg.TelegramFake, SelfURL: selfURL(a.Cfg.HTTPAddr)},
+		OCR: capture.OCRConfig{URL: a.Cfg.OCRURL, Fake: a.Cfg.OCRFake},
 	})
 	a.modules = []module{ident, house, led, budget, report, notif, capt}
 	for _, m := range a.modules {

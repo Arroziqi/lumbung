@@ -50,6 +50,14 @@ ADR-0026) and delivers replies from `capture.outbox`, retried every 5 s by the j
 bot at it (ADR-0029): `POST /updates` sends the bot a message (`{"from_id": 501, "text":
 "teh 10k"}`), `GET /sent?chat_id=501` lists its replies.
 
+## Photo entry (MVP 3, ADR-0035)
+
+Photo entry reads images with the self-hosted OCR service `ocr-struk` (own repository,
+Python + RapidOCR). Run it (see its README, port 8001) and set
+`OCR_URL=http://127.0.0.1:8001`; without it the API answers 503 `ocr_unavailable` and
+everything else works. `OCR_FAKE=true` (`APP_ENV=test` only) uses the built-in fake
+instead; the E2E run sets it.
+
 ## Layout
 
 ```

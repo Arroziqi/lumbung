@@ -664,7 +664,8 @@
     "mode": {
       "label": "Cara mencatat",
       "form": "Formulir",
-      "text": "Tulis atau tempel"
+      "text": "Tulis atau tempel",
+      "photo": "Foto"
     },
     "text": {
       "label": "Tulis atau tempel pengeluaran",
@@ -838,6 +839,31 @@
       "recapOff": "Mati",
       "recapLead": "Setiap Senin pukul 07.00",
       "recapFailed": "Gagal menyimpan. Coba lagi."
+    },
+    "photo": {
+      "label": "Foto struk atau bukti bayar",
+      "pick": "Pilih foto",
+      "pickHelp": "Struk belanja, bukti transfer, QRIS atau e-wallet (JPG, PNG, WebP)",
+      "change": "Ganti",
+      "previewAlt": "Foto yang dipilih",
+      "caption": "Keterangan (opsional)",
+      "captionPlaceholder": "mis. bensin",
+      "captionHelp": "Tulis barangnya. Nominal dan tanggal diambil dari foto.",
+      "read": "Baca foto",
+      "reading": "Membaca foto…",
+      "notStored": "Foto tidak disimpan.",
+      "pickFirst": "Pilih fotonya dulu.",
+      "captionTooLong": "Keterangan terlalu panjang (maks. 500 karakter).",
+      "nothingRead": "Tidak ada nominal yang terbaca dari foto.",
+      "unavailable": "Pembaca foto sedang tidak aktif. Coba lagi nanti atau tulis sendiri.",
+      "writeInstead": "Tulis sendiri",
+      "fromPhoto": "Dibaca dari foto. Periksa lalu simpan.",
+      "showText": "Lihat teks",
+      "errors": {
+        "format": "Foto tidak bisa dibaca. Pakai JPG, PNG atau WebP.",
+        "size": "Foto terlalu besar.",
+        "unreadable": "Foto tidak bisa dibaca. Pakai JPG, PNG atau WebP."
+      }
     }
   }
 }

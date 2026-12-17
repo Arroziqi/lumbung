@@ -17,6 +17,7 @@ import (
 // Handlers wires HTTP to the capture use cases.
 type Handlers struct {
 	Parse         app.ParseEntry
+	ParsePhoto    app.ParsePhoto
 	StartImport   app.StartImport
 	GetImport     app.GetImport
 	PreviewImport app.PreviewImport
@@ -39,6 +40,7 @@ func (h *Handlers) Routes(r chi.Router) {
 	u.Post("/me/telegram/link-code", h.createTelegramLinkCode)
 	m := r.With(h.RequireAuth, h.RequireMember)
 	m.Post("/households/{householdId}/entry-drafts/parse", h.parse)
+	m.Post("/households/{householdId}/entry-drafts/parse-photo", h.parsePhoto)
 	m.Post("/households/{householdId}/imports", h.startImport)
 	m.Get("/households/{householdId}/imports/{importId}", h.getImport)
 	m.Post("/households/{householdId}/imports/{importId}/preview", h.previewImport)

@@ -2,9 +2,9 @@
 id: UX-SPEC-MVP3
 title: UX Specification — MVP 3 additions
 status: Accepted
-version: 1.0.0
+version: 1.1.0
 owner: Product Designer
-last_updated: 2026-12-06
+last_updated: 2026-12-17
 related: [UX-SPEC, UX-SPEC-MVP2, PRD-MVP3, SRS-MVP3, US-MVP3, DESIGN-SYSTEM]
 ---
 
@@ -32,6 +32,7 @@ applies. Prototype screens are added in `design/prototype` before implementation
 | Where | Change |
 | ----- | ------ |
 | S-06 entry sheet | Type switch **Pengeluaran** · **Pemasukan** above the form; income has amount, date, income category, note. |
+| S-06 entry sheet (expense) | Mode switch gains **Foto** next to **Form** and **Tulis** (US-050, §3.3). |
 | S-05 Ringkasan | New cards: **Pemasukan & sisa** (income, spending, sisa, rate), **Perkiraan akhir periode**, **Temuan** (≤ 3). |
 | S-08 Transaksi | Income rows with "+" and the income tone; filter **Jenis**: Semua · Pengeluaran · Pemasukan. |
 | S-11/S-12 Laporan | New tab **Tren** (S-21). Period labels by range when the start day is not 1. |
@@ -82,6 +83,21 @@ six.
 | Target crossed | "⚠️ Minggu ini sudah Rp720.000 dari target Rp700.000." | — |
 | `/pengingat` | "Pengingat kamu:" with one row per switch | Nyala/Mati per row |
 
+### 3.3 S-06 mode **Foto** (US-050)
+
+- **Pilih foto** (file input, `accept="image/*"`, so phones offer the camera); a preview
+  of the chosen photo with **Ganti**.
+- **Keterangan (opsional)**, one or more lines, placeholder "mis. bensin"; help "Tulis
+  barangnya. Nominal dan tanggal diambil dari foto."
+- **Baca foto** → "Membaca foto…"; the photo is shrunk first (SRS-PHO-005). The drafts
+  fill the form like the text mode, with the notice "Dibaca dari foto"; **Lihat teks**
+  opens the text mode with the composed text.
+- Errors: no amount read → warning "Tidak ada nominal yang terbaca dari foto." with
+  **Tulis sendiri** (text mode prefilled with the caption and the OCR text); service off →
+  "Pembaca foto sedang tidak aktif. Coba lagi nanti atau tulis sendiri."; unsupported or
+  unreadable → "Foto tidak bisa dibaca. Pakai JPG, PNG atau WebP."
+- "Foto tidak disimpan." under the button, like "Belum ada yang disimpan" in **Tulis**.
+
 ## 4. States
 
 | State | Rule |
@@ -110,6 +126,7 @@ the line name; TimesMarks has a text alternative; charts have a table equivalent
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.1.0 | 2026-12-17 | §3.3 S-06 mode **Foto** (D3-15, US-050). |
 | 1.0.0 | 2026-12-06 | Accepted by the Product Owner. |
 | 0.2.0 | 2026-12-06 | Navigation decided (OQ-29 (a)). |
 | 0.1.0 | 2026-12-06 | First draft from PRD MVP 3 0.2.0. Navigation proposal in OQ-29. |

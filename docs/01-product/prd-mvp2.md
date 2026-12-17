@@ -57,7 +57,7 @@ as MVP 1. Nothing about budgets or reports changes.
 | - | -------- | ------ |
 | D2-01 | First chat channel | Telegram (Product Owner, 2026-12-02). WhatsApp after deployment (§3.3). |
 | D2-02 | Understanding text | Deterministic rule-based parser, built to cover real shorthand broadly (§4.2). No AI or LLM in MVP 2 (constitution P6). |
-| D2-03 | Receipts and photos | No in-app OCR. The user turns a photo into text with their own tool and pastes or sends the text; the app reads the table formats in §4.3. |
+| D2-03 | Receipts and photos | No in-app OCR. The user turns a photo into text with their own tool and pastes or sends the text; the app reads the table formats in §4.3. *Superseded in MVP 3 by D3-15 (photo entry, ADR-0035).* |
 | D2-04 | Input paths | Chat (Telegram), free text and pasted tables on the web, file import (CSV, XLSX). |
 | D2-05 | Chat features | Record, correct or cancel, ask about spending, weekly recap. |
 | D2-06 | Backend authority | Parsing happens on the server; clients show what the server understood (constitution A4). |

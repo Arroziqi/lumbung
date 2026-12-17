@@ -37,6 +37,7 @@ func TestConstructors_KindsAndCodes(t *testing.T) {
 		{"unauthenticated custom", Unauthenticated("token_expired"), KindUnauthenticated, "token_expired"},
 		{"bad request", BadRequest("bad_json", "malformed body"), KindBadRequest, "bad_json"},
 		{"rate limited", RateLimited(), KindRateLimited, "rate_limited"},
+		{"unavailable", Unavailable("ocr_unavailable", nil), KindUnavailable, "ocr_unavailable"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

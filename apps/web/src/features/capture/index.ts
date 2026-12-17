@@ -4,6 +4,8 @@ export { useParseEntry, type DraftIssue, type DraftItem, type DraftNote, type Dr
 export { noteMessage, warningMessage } from './model/messages';
 export { IssueNote } from './ui/issue-note';
 export { TextEntryPanel } from './ui/text-entry-panel';
+export { PhotoEntryPanel } from './ui/photo-entry-panel';
+export { useParsePhoto, type PhotoReading } from './api/photo';
 export { ImportPage } from './ui/import-page';
 export { stashImportText } from './model/import';
 export { TelegramCard } from './ui/telegram-card';

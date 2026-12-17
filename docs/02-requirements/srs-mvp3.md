@@ -2,9 +2,9 @@
 id: SRS-MVP3
 title: Software Requirements Specification — MVP 3
 status: Accepted
-version: 1.0.1
+version: 1.1.0
 owner: Tech Lead
-last_updated: 2026-12-06
+last_updated: 2026-12-17
 related: [PRD-MVP3, SRS-MVP1, SRS-MVP2, BUDGET-ENGINE, GOV-OPEN-QUESTIONS]
 ---
 
@@ -113,6 +113,17 @@ of report figures (P4).
 | SRS-NTF-003 | A timed reminder missed while the API was off MUST be sent once at the next start if still within its day, and skipped after that; a crossing alert is sent when the crossing is detected (D3-06). | Must | D3-06 |
 | SRS-NTF-004 | Reminders MUST go through the chat outbox (ADR-0025 rule 5) and the job runner (ADR-0027); content comes from public contracts only. | Must | D3-05 |
 
+### 2.9 Photo entry
+
+| ID | Requirement | Priority | Source |
+| -- | ----------- | -------- | ------ |
+| SRS-PHO-001 | A member MUST be able to send one image (JPEG, PNG or WebP by content, at most 1 MiB) with an optional caption (at most 500 characters) and get draft entries read per BR-039 (`parseEntryPhoto`). Nothing is recorded. | Must | FR-35 |
+| SRS-PHO-002 | The image and its OCR text MUST NOT be stored or logged; they are held in memory for the request only (ADR-0035). | Must | FR-35, NFR-20 |
+| SRS-PHO-003 | The OCR engine MUST be the self-hosted service of ADR-0035; turning its text into drafts MUST be deterministic (BR-039) and go through the entry parser (SRS-PRS-001..010). | Must | D3-15 |
+| SRS-PHO-004 | When the OCR service is not configured, fails, or does not answer within 10 s, the operation MUST answer 503 `ocr_unavailable`; an image the service cannot decode is 422 `image` `unreadable`. | Must | FR-35 |
+| SRS-PHO-005 | The web MUST shrink a photo to at most 1600 px on the longest side before sending, show what was read, put the drafts in the entry form, and let the member move the text to the text mode to correct it. When nothing could be read, it MUST say so and offer the text mode with the OCR text. | Must | FR-35 |
+| SRS-PHO-006 | By chat, a photo with a caption MUST be read the same way (M17.2); until then SRS-CHT-008's reply stays. | Should | D3-15 |
+
 ### 2.8 Chat additions
 
 | ID | Requirement | Priority | Source |
@@ -211,6 +222,62 @@ household's data before release (delivery plan MVP 3).
 
 ---
 
+### BR-039 Reading a photo
+The OCR service returns lines in reading order (ADR-0035). Each step below is a separate
+pure function of capture's `domain/photo` package.
+
+1. **Amounts.** A photo amount is a token with `Rp`/`IDR` (spaces optional), or digits
+   grouped by `.` or `,` in threes, optionally with a fraction of two digits
+   (`Rp 150.000,00`, `IDR 150,000.00`, `28.500`); the fraction is dropped. Plain digits
+   without `Rp` are not photo amounts (account and reference numbers), except at the end
+   of a receipt row (3–7 digits).
+2. **Rows.** A line that is only an amount joins the line before it when that line has
+   letters and no amount. A line that is only a label (`Tanggal`, `Waktu`, `Penerima`,
+   `Tujuan`, `Ke`, `Kepada`, `Merchant`, `Nama Merchant`, `Bank`, `Berita`, `Catatan`,
+   `Keterangan`, `Metode`, `No. Referensi`, `ID Transaksi`, `Total`, `Total Bayar`,
+   `Total Pembayaran`, `Jumlah`, `Nominal`, `Biaya`, `Biaya Admin`, …) joins the line
+   after it. Labels are matched ignoring the spaces OCR loses (`JumlahTotal`,
+   `No.Referensi`); a one-word label must end at a word boundary (`Ke` is not the start
+   of `Kecap`). A line of at most 3 characters without a Latin letter or a digit (an app
+   icon read as `思`) is dropped.
+3. **Kind.** A transfer, QRIS or e-wallet proof is `payment`: one entry for its total,
+   whatever other rows it shows. It is a proof when its text (spaces ignored) has
+   `berhasil`, `sukses`, `transfer`, `qris`, `merchant`, `referensi`, `rekening`,
+   `penerima`, `sumber dana`, `nmid`, `id transaksi`, `no transaksi`, `bukti bayar` or a
+   bank or e-wallet name (SeaBank, GoPay, ShopeePay, OVO, DANA, LinkAja, Jago, Livin,
+   BRImo, myBCA, Jenius, Flip), and no cash register word (`tunai`, `kembali`,
+   `subtotal`, `kasir`, `npwp`, `harga jual`, `anda hemat`, `total item`,
+   `jumlah barang`, or the words `ppn`, `dpp`, `qty`). Otherwise `receipt` when at least
+   two rows are item rows (letters, then an amount at the end; not a label, footer or fee
+   row); otherwise `payment` when a payment amount is found (rule 4); otherwise
+   `unknown`. A shop receipt paid by QRIS stays a receipt (it has cash register words).
+4. **Payment amount.** The amount of the first row labelled `Total Bayar`,
+   `Total Pembayaran`, `Total Transfer`, `Jumlah Transfer`, `Nominal`, `Total`, `Jumlah`
+   or `Amount`, when above 0; else the first amount above 0 in a row that is not about a
+   fee, balance, cashback, discount, points or change (`biaya`, `admin`, `saldo`,
+   `cashback`, `diskon`, `potongan`, `poin`, `kembali`).
+5. **Date.** The first date in the text: day, month name (Indonesian or English, full or
+   three letters) and year, spaces optional (`17 Des 2026`, `17Desember2026`);
+   `dd/mm/yyyy`, `dd-mm-yyyy`, `dd.mm.yyyy`; `yyyy-mm-dd`. An invalid date or one after
+   today is ignored (the entry gets today, BR-018).
+6. **Payee** (payment). The value of the first row labelled `Penerima`, `Tujuan`, `Ke`,
+   `Kepada`, `Merchant`, `Nama Merchant`, `Nama Toko` or `Toko`; else the first row after
+   the amount row that has letters, no amount and no date and is not a status or label
+   row (`berhasil`, `sukses`, `transaksi`, `pembayaran`, `transfer`, `detail`, …).
+7. **Caption.** Trimmed; lines joined by a space unless the caption itself has an amount
+   (BR-014), in which case it keeps its lines and is the member's own list.
+8. **Composed text** for the entry parser:
+   a. caption with an amount: the caption, then `total <amount>` when the photo has one
+      (BR-021 then warns about a different total), then the date;
+   b. `receipt`: the rows, with a space put between letters and a glued quantity with a
+      unit (`TELURAYAM1KG` → `TELURAYAM 1KG`); a caption without an amount becomes the
+      description;
+   c. `payment`: `<name> <amount> <date>`, the name being the caption, else the payee,
+      else `Transfer` when the text says transfer, else `Pembayaran` (a payee used as the
+      name loses its digits and the characters the parser splits items on, `,;|+&`); the
+      payee becomes the description when the caption gave the name;
+   d. `unknown`: no draft; the OCR text and caption are returned for the text mode.
+
 ## 4. Authorization matrix (additions)
 
 MVP 1 and MVP 2 matrices apply.
@@ -286,11 +353,13 @@ Summary — normative sources: PRD MVP 3 §5 (NFR-17..NFR-20), constitution §6,
 | FR-32 | SRS-SHP-001..006 | BR-037 | US-047, US-048 |
 | FR-33 | SRS-NTF-001..004 | BR-038 | US-049 |
 | FR-34 | SRS-CHT-015, 016 | BR-026 | US-039, US-041, US-043, US-044, US-049 |
+| FR-35 | SRS-PHO-001..006 | BR-039, BR-014..BR-022 | US-050 |
 
 ## Change log
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.1.0 | 2026-12-17 | BR-039 rules 2, 3 and 8c made robust after the Product Owner's SeaBank QRIS test (glued labels, icon noise, proof words before item rows). §2.9 photo entry (SRS-PHO-001..006) and BR-039 for D3-15 (ADR-0035). |
 | 1.0.1 | 2026-12-06 | BR-036 rules 1 and 3 made precise during M12.2 (category from a description word, date, unknown tag, which corrections apply); no change of meaning. |
 | 1.0.0 | 2026-12-06 | Accepted by the Product Owner. |
 | 0.1.0 | 2026-12-06 | First draft from PRD MVP 3 0.2.0 (D3-01..D3-14). |

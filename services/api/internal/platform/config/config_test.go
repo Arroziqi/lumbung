@@ -99,9 +99,12 @@ func TestLoadTelegram(t *testing.T) {
 		t.Fatalf("fake: %+v %v", c, err)
 	}
 	for name, m := range map[string]map[string]string{
-		"fake outside test": {"APP_ENV": "dev", "TELEGRAM_FAKE": "true"},
-		"bad fake":          {"TELEGRAM_FAKE": "maybe"},
-		"bad base":          {"TELEGRAM_API_BASE": "ftp://x"},
+		"fake outside test":     {"APP_ENV": "dev", "TELEGRAM_FAKE": "true"},
+		"ocr fake outside test": {"APP_ENV": "dev", "OCR_FAKE": "true"},
+		"bad ocr fake":          {"OCR_FAKE": "maybe"},
+		"bad ocr url":           {"OCR_URL": "localhost:8001"},
+		"bad fake":              {"TELEGRAM_FAKE": "maybe"},
+		"bad base":              {"TELEGRAM_API_BASE": "ftp://x"},
 	} {
 		m["DATABASE_URL"] = "postgres://x"
 		if _, err := load(env(m)); err == nil {
