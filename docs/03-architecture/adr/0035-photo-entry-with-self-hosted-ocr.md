@@ -1,7 +1,7 @@
 ---
 id: ADR-0035
 title: Photo entry through a self-hosted OCR service
-status: Proposed
+status: Accepted
 date: 2026-12-17
 deciders: [Product Owner, Tech Lead]
 ---
