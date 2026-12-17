@@ -144,6 +144,33 @@ test.describe('telegram', () => {
     await expect(page.getByRole('heading', { name: 'Belum ada transaksi' })).toBeVisible();
   });
 
+  test('E2E-24 (SRS-PHO-006): a QRIS proof photo with a caption is recorded by chat', async ({ page }, info) => {
+    const tg = telegramUser(info);
+    await register(page, newUser(info, 'photo'));
+    const householdId = await createHousehold(page, 'Keluarga Ani');
+    await page.goto(`/h/${householdId}/settings/profile`);
+    const card = page.getByRole('region', { name: 'Telegram' });
+    await card.getByRole('button', { name: 'Hubungkan Telegram' }).click();
+    const code = new URL((await card.getByRole('link', { name: 'Buka Telegram' }).getAttribute('href')) ?? '').searchParams.get('start');
+    await tell(page, tg, `/start ${code}`);
+    await expect(card).toContainText(`@ani${tg}`, { timeout: 10_000 });
+
+    // the fake Bot API serves photos/qris-bensin.jpg; the fake OCR reads its fixture
+    const res = await page.request.post(`${fake}/updates`, {
+      data: { from_id: tg, first_name: 'Ani', username: `ani${tg}`, photo_name: 'qris-bensin', text: 'bensin #transportasi' },
+    });
+    expect(res.ok()).toBeTruthy();
+    const recorded = (await sentTo(page, tg, 2)).at(-1)!;
+    expect(recorded.text).toContain('Tercatat · 1 item · Rp100.000');
+    expect(recorded.reply_markup?.inline_keyboard.flat().some((b) => b.text === 'Batalkan')).toBeTruthy();
+
+    // shown on the web like any transaction, titled by the payee (the description, BR-039)
+    await page.getByRole('navigation', { name: 'Navigasi rumah tangga' }).getByRole('link', { name: 'Ringkasan', exact: true }).click();
+    const row = page.getByRole('region', { name: 'Transaksi terakhir' }).getByRole('link', { name: /SPBUPERTAMINA/ });
+    await expect(row).toContainText('Transportasi');
+    await expect(row).toContainText('Rp100.000');
+  });
+
   test('E2E-15 (US-036): weekly recap on by default, delivered for the ended week, switched off in Profil', async ({ page }, info) => {
     const tg = telegramUser(info);
     await register(page, newUser(info, 'rekap'));

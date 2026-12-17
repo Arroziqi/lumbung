@@ -612,7 +612,8 @@ CREATE TABLE capture.chat_drafts (
     household_id   UUID        NOT NULL,
     chat_id        BIGINT      NOT NULL,
     update_id      BIGINT      NOT NULL,
-    text           TEXT        NOT NULL,
+    text           TEXT        NOT NULL,   -- typed text, or the parser text BR-039 composed from a photo
+    description    TEXT,                   -- replaces the drafts' description (a photo's payee or caption; 0010)
     ref_date       DATE        NOT NULL,   -- the day the message was sent (BR-018)
     fixes          JSONB       NOT NULL DEFAULT '[]',
     rev            INTEGER     NOT NULL DEFAULT 1,
@@ -663,6 +664,10 @@ Migration `0007_chat_limits_cleanup.sql` (M9.4b) adds `ix_telegram_updates_from_
 SRS-RCP-004), `channel_links.last_recap_week` (the Monday of the week of the member's last
 recap, claimed with `UPDATE … WHERE last_recap_week IS NULL OR last_recap_week < @week`,
 SRS-RCP-003) and the outcomes `recap_on`, `recap_off`. Relinking keeps both columns.
+Migration `0010_chat_photos.sql` (M17.2, SRS-PHO-006) adds `chat_drafts.description` and the
+outcomes `photo_unread` (nothing read, or an image that cannot be opened) and
+`photo_unavailable` (OCR off or failing). The photo and its OCR text are never stored
+(SRS-PHO-002).
 
 Retention (job `capture.cleanup`, hourly, SRS-CHT-010): update-log texts, delivered or
 failed outbox rows and chat entries after 30 days; chat drafts 7 days after the question;

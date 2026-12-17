@@ -28,12 +28,12 @@ func newChatWorld(t *testing.T) chatWorld {
 }
 
 // newChatWorldAt is newChatWorld with the modules' clock.
-func newChatWorldAt(t *testing.T, clk clock.Clock) chatWorld {
+func newChatWorldAt(t *testing.T, clk clock.Clock, ocr ...capture.OCRConfig) chatWorld {
 	t.Helper()
 	bot := fakebot.New(fixed{}.Now)
 	srv := httptest.NewServer(bot.Handler())
 	t.Cleanup(srv.Close)
-	e := newChatEnvAt(t, capture.ChatConfig{Token: "t", APIBase: srv.URL}, clk)
+	e := newChatEnvAt(t, capture.ChatConfig{Token: "t", APIBase: srv.URL}, clk, ocr...)
 	ctx, cancel := context.WithCancel(context.Background())
 	wait := e.capt.Background(ctx)
 	t.Cleanup(func() { cancel(); wait() })

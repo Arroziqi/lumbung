@@ -15,8 +15,8 @@ ORDER BY created_at DESC
 LIMIT 1;
 
 -- name: InsertChatDraft :exec
-INSERT INTO capture.chat_drafts (id, user_id, household_id, chat_id, update_id, text, ref_date, fixes, rev, asked_at, expires_at)
-VALUES (@id, @user_id, @household_id, @chat_id, @update_id, @text, @ref_date, @fixes, 1, @asked_at, @expires_at);
+INSERT INTO capture.chat_drafts (id, user_id, household_id, chat_id, update_id, text, description, ref_date, fixes, rev, asked_at, expires_at)
+VALUES (@id, @user_id, @household_id, @chat_id, @update_id, @text, sqlc.narg('description'), @ref_date, @fixes, 1, @asked_at, @expires_at);
 
 -- name: OpenChatDraft :one
 -- The user's open draft, locked (one per user, uq_chat_drafts_open).

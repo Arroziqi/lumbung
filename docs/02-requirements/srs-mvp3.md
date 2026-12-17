@@ -122,7 +122,7 @@ of report figures (P4).
 | SRS-PHO-003 | The OCR engine MUST be the self-hosted service of ADR-0035; turning its text into drafts MUST be deterministic (BR-039) and go through the entry parser (SRS-PRS-001..010). | Must | D3-15 |
 | SRS-PHO-004 | When the OCR service is not configured, fails, or does not answer within 10 s, the operation MUST answer 503 `ocr_unavailable`; an image the service cannot decode is 422 `image` `unreadable`. | Must | FR-35 |
 | SRS-PHO-005 | The web MUST shrink a photo to at most 1600 px on the longest side before sending, show what was read, put the drafts in the entry form, and let the member move the text to the text mode to correct it. When nothing could be read, it MUST say so and offer the text mode with the OCR text. | Must | FR-35 |
-| SRS-PHO-006 | By chat, a photo with a caption MUST be read the same way (M17.2); until then SRS-CHT-008's reply stays. | Should | D3-15 |
+| SRS-PHO-006 | By chat, a photo (with or without a caption) from a linked member MUST be read the same way (BR-039) and then recorded or asked about as entry text (SRS-CHT-003, SRS-CHT-004). The size closest to 1600 px within 1 MiB is read. Nothing read → a reply asking to write it; an image that cannot be opened, or OCR off or failing → a clear reply; nothing recorded. The OCR runs before the update's transaction. A chat draft from a photo keeps the composed parser text and the description (24 hours, SRS-DRF-006), never the OCR text; the update log keeps neither the caption nor the OCR text. | Should | D3-15 |
 
 ### 2.8 Chat additions
 
@@ -359,6 +359,7 @@ Summary — normative sources: PRD MVP 3 §5 (NFR-17..NFR-20), constitution §6,
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.2.0 | 2026-12-17 | SRS-PHO-006 made precise for M17.2 (photos by chat). |
 | 1.1.0 | 2026-12-17 | BR-039 rules 2, 3 and 8c made robust after the Product Owner's SeaBank QRIS test (glued labels, icon noise, proof words before item rows). §2.9 photo entry (SRS-PHO-001..006) and BR-039 for D3-15 (ADR-0035). |
 | 1.0.1 | 2026-12-06 | BR-036 rules 1 and 3 made precise during M12.2 (category from a description word, date, unknown tag, which corrections apply); no change of meaning. |
 | 1.0.0 | 2026-12-06 | Accepted by the Product Owner. |

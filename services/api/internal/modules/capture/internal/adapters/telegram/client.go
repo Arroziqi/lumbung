@@ -13,9 +13,11 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path"
 	"time"
 
 	"lumbung/services/api/internal/modules/capture/internal/app"
+	"lumbung/services/api/internal/modules/capture/internal/domain/photo"
 )
 
 // Client calls the Bot API methods capture needs.
@@ -112,15 +114,16 @@ type Chat struct {
 	Type string `json:"type"` // private, group, supergroup, channel
 }
 
-// Message is the part of a Telegram message capture reads. Media fields are only
-// checked for presence (SRS-CHT-008).
+// Message is the part of a Telegram message capture reads. A photo is read
+// (SRS-PHO-006); other media are only checked for presence (SRS-CHT-008).
 type Message struct {
 	MessageID int64           `json:"message_id"`
 	From      *User           `json:"from"`
 	Chat      Chat            `json:"chat"`
 	Date      int64           `json:"date"`
 	Text      string          `json:"text"`
-	Photo     json.RawMessage `json:"photo,omitempty"`
+	Caption   string          `json:"caption,omitempty"`
+	Photo     []PhotoSize     `json:"photo,omitempty"`
 	Document  json.RawMessage `json:"document,omitempty"`
 	Voice     json.RawMessage `json:"voice,omitempty"`
 	Audio     json.RawMessage `json:"audio,omitempty"`
@@ -128,6 +131,96 @@ type Message struct {
 	Sticker   json.RawMessage `json:"sticker,omitempty"`
 	// ReplyTo is the message this one answers (BR-025 target).
 	ReplyTo *Message `json:"reply_to_message,omitempty"`
+}
+
+// PhotoSize is one size Telegram keeps of a photo.
+type PhotoSize struct {
+	FileID   string `json:"file_id"`
+	Width    int    `json:"width"`
+	Height   int    `json:"height"`
+	FileSize int    `json:"file_size"` // 0 = not given
+}
+
+// PhotoSide is the longest side the web shrinks photos to (SRS-PHO-005); the chat reads
+// the size closest to it.
+const PhotoSide = 1600
+
+// PickPhoto chooses the size to read (SRS-PHO-006): among the sizes within 1 MiB (or of
+// unknown size), the one whose longest side is closest to 1600 px, the larger on a tie;
+// when every size is larger than 1 MiB, the smallest (refused as too large later).
+func PickPhoto(sizes []PhotoSize) (PhotoSize, bool) {
+	if len(sizes) == 0 {
+		return PhotoSize{}, false
+	}
+	side := func(p PhotoSize) int { return max(p.Width, p.Height) }
+	dist := func(p PhotoSize) int {
+		if d := side(p) - PhotoSide; d > 0 {
+			return d
+		}
+		return PhotoSide - side(p)
+	}
+	var best *PhotoSize
+	smallest := sizes[0]
+	for i := range sizes {
+		p := sizes[i]
+		if p.FileSize < smallest.FileSize || p.FileSize == smallest.FileSize && side(p) < side(smallest) {
+			smallest = p
+		}
+		if p.FileSize > photo.MaxImageBytes {
+			continue
+		}
+		if best == nil || dist(p) < dist(*best) || dist(p) == dist(*best) && side(p) > side(*best) {
+			best = &sizes[i]
+		}
+	}
+	if best == nil {
+		return smallest, true
+	}
+	return *best, true
+}
+
+// Photo implements app.PhotoFiles: getFile, then the file download, reading at most
+// MaxImageBytes+1 bytes (a larger file is refused as too large). The token is in both
+// URLs, so no error carries a URL (ADR-0026).
+func (c *Client) Photo(ctx context.Context, fileID string) ([]byte, string, error) {
+	var f struct {
+		FilePath string `json:"file_path"`
+	}
+	if err := c.call(ctx, "getFile", map[string]any{"file_id": fileID}, &f); err != nil {
+		return nil, "", err
+	}
+	if f.FilePath == "" {
+		return nil, "", errors.New("telegram getFile: no file path")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/file/bot"+c.token+"/"+f.FilePath, nil)
+	if err != nil {
+		return nil, "", errors.New("telegram file: bad request")
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err
+		}
+		return nil, "", fmt.Errorf("telegram file: %w", err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusOK {
+		return nil, "", fmt.Errorf("telegram file: status %d", res.StatusCode)
+	}
+	b, err := io.ReadAll(io.LimitReader(res.Body, photo.MaxImageBytes+1))
+	if err != nil {
+		return nil, "", fmt.Errorf("telegram file: %w", stripURL(err))
+	}
+	return b, path.Base(f.FilePath), nil
+}
+
+func stripURL(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return ue.Err
+	}
+	return err
 }
 
 // CallbackQuery is a button press.
@@ -243,6 +336,9 @@ func Incoming(u Update) app.Incoming {
 			}
 			_ = json.Unmarshal(m.Document, &doc)
 			in.FileName, in.FileType = doc.FileName, doc.MimeType
+		}
+		if p, ok := PickPhoto(m.Photo); ok {
+			in.PhotoID, in.Caption = p.FileID, m.Caption
 		}
 		in.Media = len(m.Photo) > 0 || len(m.Document) > 0 || len(m.Voice) > 0 || len(m.Audio) > 0 || len(m.Video) > 0 || len(m.Sticker) > 0
 	case u.CallbackQuery != nil:

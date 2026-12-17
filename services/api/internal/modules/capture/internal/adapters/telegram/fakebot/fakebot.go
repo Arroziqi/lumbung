@@ -4,7 +4,9 @@
 // bot sent through its control endpoints. No test ever calls Telegram.
 //
 // Bot API (as Telegram): POST /bot<token>/<method> for getMe, getUpdates, sendMessage,
-// editMessageText, answerCallbackQuery, setMyCommands.
+// editMessageText, answerCallbackQuery, setMyCommands, getFile; GET
+// /file/bot<token>/photos/<name>.jpg downloads a photo (a tiny JPEG; the name keys the fake
+// OCR's fixture, ADR-0035; the name "huge" is over 1 MiB).
 // Control: POST /updates (a message or button press, returns its update_id), GET /sent
 // (?chat_id=), POST /fail (make the next calls of a method fail), POST /reset, POST /recap
 // (?chat_id=: run the weekly recap job now for that Telegram user).
@@ -55,6 +57,7 @@ type Server struct {
 	signal   chan struct{}
 	now      func() time.Time
 	onRecap  func(ctx context.Context, chatID int64) (int, error)
+	files    map[string][]byte // photos/<name>.jpg served as these bytes (SetFile)
 }
 
 // New returns an empty fake; now stamps injected messages. Update IDs start at the wall
@@ -68,6 +71,7 @@ func New(now func() time.Time) *Server {
 func (s *Server) Handler() http.Handler {
 	r := chi.NewRouter()
 	r.Post("/{bot}/{method}", s.bot)
+	r.Get("/file/{bot}/photos/{name}", s.file)
 	r.Post("/updates", s.inject)
 	r.Get("/sent", s.listSent)
 	r.Post("/fail", s.fail)
@@ -144,6 +148,14 @@ func (s *Server) bot(w http.ResponseWriter, r *http.Request) {
 		s.record(w, method, body)
 	case "setMyCommands":
 		writeOK(w, true)
+	case "getFile":
+		var id string
+		_ = json.Unmarshal(body["file_id"], &id)
+		if id == "" || strings.ContainsAny(id, "/\\") {
+			writeErr(w, http.StatusBadRequest, "Bad Request: invalid file_id", 0)
+			return
+		}
+		writeOK(w, map[string]any{"file_id": id, "file_path": "photos/" + id + ".jpg"})
 	default:
 		writeErr(w, http.StatusNotFound, "Not Found: method not found", 0)
 	}
@@ -210,6 +222,39 @@ func (s *Server) record(w http.ResponseWriter, method string, body map[string]js
 	writeOK(w, map[string]any{"message_id": x.MessageID, "chat": map[string]any{"id": x.ChatID, "type": "private"}, "date": s.now().Unix(), "text": text})
 }
 
+// jpeg is the start of a JPEG file: enough for the image type check (SRS-PHO-001).
+var jpeg = []byte{0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10, 'J', 'F', 'I', 'F', 0}
+
+func (s *Server) file(w http.ResponseWriter, r *http.Request) {
+	if !strings.HasPrefix(chi.URLParam(r, "bot"), "bot") {
+		http.NotFound(w, r)
+		return
+	}
+	name := chi.URLParam(r, "name")
+	s.mu.Lock()
+	body, ok := s.files[strings.TrimSuffix(name, ".jpg")]
+	s.mu.Unlock()
+	if !ok {
+		body = jpeg
+	}
+	if name == "huge.jpg" {
+		body = append(append([]byte{}, jpeg...), make([]byte, 1<<20)...)
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	_, _ = w.Write(body)
+}
+
+// SetFile makes the photo named name download as data (a real image, for a check with
+// the real OCR service).
+func (s *Server) SetFile(name string, data []byte) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.files == nil {
+		s.files = map[string][]byte{}
+	}
+	s.files[name] = data
+}
+
 // Inject is the body of POST /updates: a text message (chat_type defaults to private,
 // chat_id to from_id) or, with callback_data, a press of a button on message_id;
 // reply_to makes the message a reply.
@@ -219,6 +264,9 @@ type Inject struct {
 	ChatType string `json:"chat_type"`
 	Text     string `json:"text"`
 	Photo    bool   `json:"photo"`
+	// PhotoName sends a photo whose file is named so (photos/<name>.jpg: the fake OCR
+	// reads fixtures/<name>.txt), with Text as its caption (SRS-PHO-006).
+	PhotoName string `json:"photo_name"`
 	// Document sends a file with this name (SRS-CHT-008).
 	Document     string `json:"document"`
 	CallbackData string `json:"callback_data"`
@@ -258,8 +306,20 @@ func (s *Server) Push(in Inject) int64 {
 	case in.CallbackData != "":
 		msg["message_id"] = in.MessageID
 		u["callback_query"] = map[string]any{"id": "cb" + strconv.FormatInt(s.nextID, 10), "from": from, "message": msg, "data": in.CallbackData}
-	case in.Photo:
-		msg["photo"] = []map[string]any{{"file_id": "f", "width": 1, "height": 1}}
+	case in.Photo || in.PhotoName != "":
+		name := in.PhotoName
+		if name == "" {
+			name = "f"
+		}
+		// three sizes as Telegram sends them; the 1280 px one is the one to read
+		msg["photo"] = []map[string]any{
+			{"file_id": name + "-s", "width": 90, "height": 160, "file_size": 2000},
+			{"file_id": name, "width": 720, "height": 1280, "file_size": 90000},
+			{"file_id": name + "-xl", "width": 2160, "height": 3840, "file_size": 2 << 20},
+		}
+		if in.Text != "" {
+			msg["caption"] = in.Text
+		}
 		u["message"] = msg
 	case in.Document != "":
 		msg["document"] = map[string]any{"file_id": "d", "file_name": in.Document}

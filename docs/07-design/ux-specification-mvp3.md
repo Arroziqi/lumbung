@@ -82,6 +82,12 @@ six.
 | Shopping | "🛒 Belanja hari ini (Pasar): kacang panjang 2 ikat, jagung 4 pcs …" | — |
 | Target crossed | "⚠️ Minggu ini sudah Rp720.000 dari target Rp700.000." | — |
 | `/pengingat` | "Pengingat kamu:" with one row per switch | Nyala/Mati per row |
+| Photo recorded (SRS-PHO-006) | A QRIS proof with caption `bensin`: "✅ Tercatat · 1 item · Rp100.000 / bensin Rp100.000 / Transportasi · 2 Des 2026", as for text | Batalkan |
+| Photo with an issue | "Hampir selesai, ada yang perlu dicek: …", as for text | quick fixes · Buang |
+| Photo, nothing read | "Belum ada nominal yang terbaca dari foto ini. Tulis saja, mis. bensin 50k, atau kirim foto yang lebih jelas dan tegak." | — |
+| Photo cannot be opened | "Foto ini tidak bisa dibuka. Kirim sebagai foto biasa (bukan file), atau tulis saja, mis. bensin 50k." | — |
+| Photo reader off | "Pembaca foto sedang tidak aktif, jadi foto ini belum dicatat. Tulis saja, mis. bensin 50k, atau coba lagi nanti." | — |
+| Other media (SRS-CHT-008, changed) | "Aku bisa baca teks dan foto struk atau bukti bayar. Suara, stiker, video dan file lain belum bisa: kirim teksnya, mis. teh 10k." | — |
 
 ### 3.3 S-06 mode **Foto** (US-050)
 
@@ -126,6 +132,7 @@ the line name; TimesMarks has a text alternative; charts have a table equivalent
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.2.0 | 2026-12-17 | §3.2 S-20 photo replies (M17.2, SRS-PHO-006); `/bantuan` gains a **Foto** line. |
 | 1.1.0 | 2026-12-17 | §3.3 S-06 mode **Foto** (D3-15, US-050). |
 | 1.0.0 | 2026-12-06 | Accepted by the Product Owner. |
 | 0.2.0 | 2026-12-06 | Navigation decided (OQ-29 (a)). |

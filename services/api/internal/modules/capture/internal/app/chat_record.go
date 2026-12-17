@@ -17,6 +17,7 @@ import (
 	"lumbung/services/api/internal/kernel/quantity"
 	"lumbung/services/api/internal/modules/capture/internal/domain/chat"
 	"lumbung/services/api/internal/modules/capture/internal/domain/parser"
+	"lumbung/services/api/internal/modules/capture/internal/domain/photo"
 )
 
 // Chat recording (M9.4a; SRS-CHT-002..005, SRS-DRF-001..003, 006; BR-021, BR-024, BR-025;
@@ -40,12 +41,14 @@ const maxCategoryChoices = 8
 // ChatDraft is a chat message with blocking issues waiting for a fix. It is kept as text
 // and fixes and parsed again on every use, against its reference date.
 type ChatDraft struct {
-	ID            ids.ID
-	UserID        ids.ID
-	HouseholdID   ids.ID
-	ChatID        int64
-	UpdateID      int64
-	Text          string
+	ID          ids.ID
+	UserID      ids.ID
+	HouseholdID ids.ID
+	ChatID      int64
+	UpdateID    int64
+	Text        string
+	// Description replaces the drafts' description (a photo's payee or caption, BR-039).
+	Description   string
 	Ref           calendar.Date
 	Fixes         []parser.Fix
 	Rev           int
@@ -157,6 +160,8 @@ func (c *convo) serve(ctx context.Context) (result, error) {
 	switch {
 	case c.in.CallbackID != "":
 		return c.button(ctx)
+	case c.in.PhotoID != "":
+		return c.photo(ctx)
 	case c.in.Media && importable(c.in.FileName, c.in.FileType):
 		return c.text(OutcomeMedia, chat.ImportFile), nil
 	case c.in.Media:
@@ -193,12 +198,48 @@ func (c *convo) entry(ctx context.Context) (result, error) {
 	if r, ok, err := c.incomeEntry(ctx, text); ok || err != nil {
 		return r, err
 	}
+	return c.parseEntry(ctx, text, "", false)
+}
+
+// photo serves a photo message (SRS-PHO-006): its OCR text, read before the
+// transaction, is composed with the caption by BR-039, as on the web, then recorded or
+// asked about like entry text. Kind unknown asks the member to write it; an unreadable
+// image or OCR off or failing gets a clear reply. Nothing of the image or its OCR text is
+// stored or logged (SRS-PHO-002); a draft keeps only the composed parser text.
+func (c *convo) photo(ctx context.Context) (result, error) {
+	p := c.in.photo
+	if p == nil {
+		return c.text(OutcomePhotoUnavailable, chat.PhotoUnavailable), nil
+	}
+	if p.err != nil {
+		if e, ok := apperr.As(p.err); ok && e.Kind == apperr.KindValidation {
+			return c.text(OutcomePhotoUnread, chat.PhotoBadImage), nil
+		}
+		return c.text(OutcomePhotoUnavailable, chat.PhotoUnavailable), nil
+	}
+	r := photo.Compose(photo.Input{OCRText: p.text, Caption: c.in.Caption, Today: c.ref})
+	text := fitText(r.Text)
+	if text == "" {
+		return c.text(OutcomePhotoUnread, chat.PhotoUnread), nil
+	}
+	return c.parseEntry(ctx, text, r.Description, true)
+}
+
+// parseEntry parses expense text (typed, or composed from a photo with desc replacing
+// the description) and records it or keeps it as a draft.
+func (c *convo) parseEntry(ctx context.Context, text, desc string, fromPhoto bool) (result, error) {
 	h, err := c.snapshot(ctx, c.ref)
 	if err != nil {
 		return result{}, err
 	}
 	d := parser.ParseMessage(text, c.ref, h)
+	if desc != "" {
+		d.Description = desc
+	}
 	if len(d.Items) == 0 && len(d.Issues) == 0 {
+		if fromPhoto {
+			return c.text(OutcomePhotoUnread, chat.PhotoUnread), nil
+		}
 		return c.text(OutcomeNotUnderstood, chat.NotUnderstood), nil
 	}
 	// a new entry supersedes an open draft (one per user)
@@ -217,7 +258,7 @@ func (c *convo) entry(ctx context.Context) (result, error) {
 	}
 	dr := ChatDraft{
 		ID: c.uc.NewID(), UserID: c.a.UserID, HouseholdID: c.a.HouseholdID, ChatID: c.in.ChatID, UpdateID: c.in.UpdateID,
-		Text: text, Ref: c.ref, Rev: 1, AskedAt: c.now, ExpiresAt: c.now.Add(DraftTTL),
+		Text: text, Description: desc, Ref: c.ref, Rev: 1, AskedAt: c.now, ExpiresAt: c.now.Add(DraftTTL),
 	}
 	if err := c.uc.State.InsertDraft(ctx, dr); err != nil {
 		return result{}, err
@@ -338,6 +379,9 @@ func (c *convo) rebuild(ctx context.Context, dr *ChatDraft) (parser.Draft, parse
 		return parser.Draft{}, parser.History{}, err
 	}
 	d := parser.ParseMessage(dr.Text, dr.Ref, h)
+	if dr.Description != "" {
+		d.Description = dr.Description
+	}
 	for _, f := range dr.Fixes {
 		if next, ok := parser.Apply(d, f, dr.Ref, h); ok {
 			d = next
