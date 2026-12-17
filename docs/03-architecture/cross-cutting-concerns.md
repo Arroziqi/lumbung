@@ -80,7 +80,10 @@ filtering + tests); may be added later as defense in depth (tech radar: Assess).
   `SENTRY_DSN` (API), `TELEGRAM_BOT_TOKEN` (secret; chat disabled when empty),
   `TELEGRAM_API_BASE` (default `https://api.telegram.org`; tests point it at a fake
   server; ADR-0026), `TELEGRAM_FAKE` (`true` serves the fake Bot API inside the API and
-  points the bot at it; allowed only with `APP_ENV=test`, ADR-0029); `API_ORIGIN`,
+  points the bot at it; allowed only with `APP_ENV=test`, ADR-0029), `OCR_URL` (base URL of
+  the self-hosted OCR service, e.g. `http://127.0.0.1:8001`; photo entry is off when
+  empty), `OCR_FAKE` (`true` reads photos with the built-in fake; `APP_ENV=test` only,
+  ADR-0035); `API_ORIGIN`,
   `NEXT_PUBLIC_SENTRY_DSN` (web).
 - `.env.example` committed; real `.env` never committed.
 - Outbound calls carrying a secret in the URL (Telegram Bot API) MUST NOT log the URL;

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumbung API
-  version: 1.21.0
+  version: 1.23.0
   summary: Household expense tracking and adaptive weekly budgeting (MVP 1); flexible entry (MVP 2).
   description: |
     Status: Living (docs/00-governance/documentation-standards.md §1) — approved
@@ -907,6 +907,45 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
+  /households/{householdId}/entry-drafts/parse-photo:
+    parameters:
+      - $ref: '#/components/parameters/HouseholdId'
+    post:
+      tags: [capture]
+      operationId: parseEntryPhoto
+      summary: Read a photo of a receipt or payment proof into drafts, without saving (SRS-PHO-001)
+      description: |
+        Any member. The image (JPEG, PNG or WebP by content, at most 1 MiB; the web shrinks
+        photos first, SRS-PHO-005) is read by the self-hosted OCR service (ADR-0035); the
+        text is turned into parser input by SRS MVP 3 BR-039 together with the optional
+        `caption` (at most 500 characters), then parsed like `parseEntry`. Nothing is
+        stored: neither the image nor the OCR text (SRS-PHO-002). `kind` `unknown` means no
+        amount was found: `drafts` is empty and `text` is null; the client offers the text
+        mode with `ocr_text`. 422 on field `image`: `required`, `too_large`,
+        `unsupported` (not JPEG, PNG or WebP), `unreadable` (the OCR service could not
+        decode it); on field `caption`: `too_long`. 503 `ocr_unavailable` when the OCR
+        service is not configured, fails or takes longer than 10 s (SRS-PHO-004).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image: { type: string, format: binary }
+                caption: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: What was read and the drafts.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PhotoReading' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
   /households/{householdId}/imports:
     parameters:
       - $ref: '#/components/parameters/HouseholdId'
@@ -1442,6 +1481,11 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    ServiceUnavailable:
+      description: '`ocr_unavailable`: the OCR service is not configured, failed or timed out (ADR-0035).'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     TooManyRequests:
       description: '`rate_limited`. Includes `Retry-After` header.'
       headers:
@@ -1876,6 +1920,22 @@ components:
               count: { type: integer }
 
     # ── capture ──
+    PhotoReading:
+      type: object
+      description: The reading of one photo (SRS MVP 3 BR-039). Nothing is stored.
+      required: [kind, ocr_text, text, drafts]
+      properties:
+        kind:
+          type: string
+          enum: [payment, receipt, unknown]
+          description: '`payment` a transfer, QRIS or e-wallet proof; `receipt` a shop receipt; `unknown` no amount found.'
+        ocr_text: { type: string, description: 'The text the OCR service read, line by line (may be empty).' }
+        text:
+          type: [string, 'null']
+          description: The composed parser input (BR-039 rule 8); null when `kind` is `unknown`. The client may show it in the text mode for corrections.
+        drafts:
+          type: array
+          items: { $ref: '#/components/schemas/EntryDraft' }
     EntryDraft:
       type: object
       description: One proposed transaction (SRS-PRS-005). Nothing is stored.

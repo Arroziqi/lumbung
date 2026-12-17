@@ -20,6 +20,8 @@ import (
 	"lumbung/services/api/internal/kernel/money"
 	"lumbung/services/api/internal/modules/capture/internal/adapters/delimited"
 	"lumbung/services/api/internal/modules/capture/internal/adapters/http"
+	"lumbung/services/api/internal/modules/capture/internal/adapters/ocr"
+	"lumbung/services/api/internal/modules/capture/internal/adapters/ocr/fakeocr"
 	"lumbung/services/api/internal/modules/capture/internal/adapters/postgres"
 	"lumbung/services/api/internal/modules/capture/internal/adapters/telegram"
 	"lumbung/services/api/internal/modules/capture/internal/adapters/telegram/fakebot"
@@ -52,7 +54,9 @@ type Deps struct {
 	History ledger.HistoryReader
 	Writer  ledger.TransactionWriter
 	Chat    ChatConfig
-	Log     *slog.Logger
+	// OCR configures photo entry (ADR-0035).
+	OCR OCRConfig
+	Log *slog.Logger
 	// Chat users (M9.3): the household a user acts in (D2-10) and display names.
 	Households household.Primary
 	// Overview answers chat questions (M10.1, BR-026); nil leaves them unanswered.
@@ -72,6 +76,24 @@ type ChatConfig struct {
 	// (APP_ENV=test only, enforced by config). SelfURL is this API's own origin.
 	Fake    bool
 	SelfURL string
+}
+
+// OCRConfig configures photo entry (ADR-0035): URL is OCR_URL; Fake (APP_ENV=test
+// only, enforced by config) reads photos with fakeocr. Neither = photo entry off.
+type OCRConfig struct {
+	URL  string
+	Fake bool
+}
+
+// ocrReader returns the OCR the configuration asks for; nil = off.
+func ocrReader(c OCRConfig) app.OCR {
+	switch {
+	case c.Fake:
+		return fakeocr.Reader{}
+	case c.URL != "":
+		return ocr.New(c.URL)
+	}
+	return nil
 }
 
 // FakePath is where the fake Bot API is served under /api/v1 (APP_ENV=test only).
@@ -97,6 +119,7 @@ func New(d Deps) *Module {
 	imports, records := postgres.NewImports(d.UoW), postgres.NewRecords(d.UoW)
 	m.http = &http.Handlers{
 		Parse:         app.ParseEntry{History: hist, Clock: d.Clock},
+		ParsePhoto:    app.ParsePhoto{Entry: app.ParseEntry{History: hist, Clock: d.Clock}, OCR: ocrReader(d.OCR)},
 		StartImport:   app.StartImport{Repo: imports, Records: records, Readers: readers{}, UoW: d.UoW, Clock: d.Clock, NewID: ids.New},
 		GetImport:     app.GetImport{Repo: imports, Records: records, Readers: readers{}, Clock: d.Clock},
 		PreviewImport: app.PreviewImport{Repo: imports, Records: records, Readers: readers{}, History: hist, Clock: d.Clock},

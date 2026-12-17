@@ -2,9 +2,9 @@
 id: PRD-MVP3
 title: Product Requirements — MVP 3 Financial Intelligence and Household Planning
 status: Accepted
-version: 1.0.0
+version: 1.1.0
 owner: Product Owner
-last_updated: 2026-12-06
+last_updated: 2026-12-17
 related: [PRODUCT-VISION, PRD-MVP1, PRD-MVP2, SRS-MVP1, SRS-MVP2, GOV-OPEN-QUESTIONS]
 ---
 
@@ -61,6 +61,7 @@ Household members can:
 | D3-11 | Shopping | No pantry stock: the list is the planned ingredients; the user ticks off what is not needed; recorded purchases tick items off. Store sections are defined by the household, with Pasar, Minimarket, Buah, Lainnya as defaults (OQ-25). |
 | D3-12 | Forecast | Spending so far + the average daily spending of the last 3 periods for the days left; large one-off purchases counted once (OQ-26). |
 | D3-13 | Roles and defaults | Any member records income and plans meals and shopping; the owner manages the budget period, income categories, recipes and store sections. Reminders are off by default except the weekly recap (OQ-27). |
+| D3-15 | Photo entry | Added 2026-12-17 by the Product Owner: a photo of a receipt or a transfer/QRIS proof, with an optional caption (`bensin`), becomes an entry. Text is read by the self-hosted OCR service `ocr-struk` (ADR-0035, Rp0); turning the text into an entry stays rule-based (BR-039), so D3-02 still holds. Web first (M17.1), Telegram photos after (M17.2). Replaces MVP 2 D2-03 "no in-app OCR". |
 | D3-14 | Order | Phases 3a income + period → 3b trends, forecast, insights → 3c meals and shopping → 3d reminders (OQ-28). |
 
 ### 1.4 Principles
@@ -95,6 +96,7 @@ sections, as categories today.
 | Insights | Rule-based findings (rises, unusual spending, repeated items, price rises, savings) with a reason and a suggestion; on the web, in the weekly recap and in chat answers. |
 | Meal plan | A plan per day and per meal (D3-09) with dishes; recipes with ingredients. |
 | Shopping | A shopping list from the planned meals; a monthly shopping plan per item (planned amount, times, expected price), ticked off by recorded purchases. |
+| Photo entry | A receipt or transfer/QRIS screenshot plus an optional caption becomes a draft entry (D3-15, FR-35). |
 | Notifications | Chat reminders: today's menu, shopping days, a target or budget crossed, findings — each switchable per member. |
 
 ### 3.2 Phases (D3-14)
@@ -177,6 +179,13 @@ FR-01..FR-23 (MVP 1 and MVP 2) still apply. Numbers continue from FR-24.
 - Sent while the API runs; a missed one is sent once within its window, then skipped
   (D3-06).
 
+### FR-35 Photo entry
+A member picks a photo of a receipt or of a transfer, QRIS or e-wallet proof and may add
+a caption naming what was bought (`bensin`). The amount, date and payee come from the
+photo, the name from the caption, and the result is a draft in the usual entry form;
+nothing is saved before the member saves. Web first; Telegram photos with a caption
+follow (D3-15).
+
 ### FR-34 Chat additions
 - Questions: income and balance, forecast, findings, "masak apa hari ini", "belanja apa
   minggu ini".
@@ -231,5 +240,6 @@ OQ-22..OQ-28 were raised by version 0.1.0 and resolved by the Product Owner on
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.1.0 | 2026-12-17 | D3-15 and FR-35 photo entry, added by the Product Owner. |
 | 0.2.0 | 2026-12-06 | OQ-22..OQ-28 resolved: D3-08..D3-14. |
 | 0.1.0 | 2026-12-06 | First draft from the Product Owner's scope decisions (D3-01..D3-07). |

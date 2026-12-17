@@ -626,6 +626,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/households/{householdId}/entry-drafts/parse-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a photo of a receipt or payment proof into drafts, without saving (SRS-PHO-001)
+         * @description Any member. The image (JPEG, PNG or WebP by content, at most 1 MiB; the web shrinks
+         *     photos first, SRS-PHO-005) is read by the self-hosted OCR service (ADR-0035); the
+         *     text is turned into parser input by SRS MVP 3 BR-039 together with the optional
+         *     `caption` (at most 500 characters), then parsed like `parseEntry`. Nothing is
+         *     stored: neither the image nor the OCR text (SRS-PHO-002). `kind` `unknown` means no
+         *     amount was found: `drafts` is empty and `text` is null; the client offers the text
+         *     mode with `ocr_text`. 422 on field `image`: `required`, `too_large`,
+         *     `unsupported` (not JPEG, PNG or WebP), `unreadable` (the OCR service could not
+         *     decode it); on field `caption`: `too_long`. 503 `ocr_unavailable` when the OCR
+         *     service is not configured, fails or takes longer than 10 s (SRS-PHO-004).
+         */
+        post: operations["parseEntryPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/households/{householdId}/imports": {
         parameters: {
             query?: never;
@@ -1389,6 +1420,19 @@ export interface components {
                 count: number;
             }[];
         };
+        /** @description The reading of one photo (SRS MVP 3 BR-039). Nothing is stored. */
+        PhotoReading: {
+            /**
+             * @description `payment` a transfer, QRIS or e-wallet proof; `receipt` a shop receipt; `unknown` no amount found.
+             * @enum {string}
+             */
+            kind: "payment" | "receipt" | "unknown";
+            /** @description The text the OCR service read, line by line (may be empty). */
+            ocr_text: string;
+            /** @description The composed parser input (BR-039 rule 8); null when `kind` is `unknown`. The client may show it in the text mode for corrections. */
+            text: string | null;
+            drafts: components["schemas"]["EntryDraft"][];
+        };
         /** @description One proposed transaction (SRS-PRS-005). Nothing is stored. */
         EntryDraft: {
             items: components["schemas"]["DraftItem"][];
@@ -1842,6 +1886,15 @@ export interface components {
         };
         /** @description `validation_failed` with `errors[]`. */
         ValidationFailed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `ocr_unavailable`: the OCR service is not configured, failed or timed out (ADR-0035). */
+        ServiceUnavailable: {
             headers: {
                 [name: string]: unknown;
             };
@@ -2983,6 +3036,40 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    parseEntryPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    image: string;
+                    caption?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description What was read and the drafts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoReading"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     startImport: {

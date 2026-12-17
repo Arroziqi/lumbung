@@ -2,9 +2,9 @@
 id: TECH-RADAR
 title: Technology Radar
 status: Accepted
-version: 1.8.0
+version: 1.9.0
 owner: Tech Lead
-last_updated: 2026-12-02
+last_updated: 2026-12-17
 ---
 
 # Technology Radar
@@ -105,3 +105,4 @@ don't use yet) · **Hold** (do not use).
 | Transactional email provider (Resend, Brevo, …) | Assess | When a custom domain exists or Gmail limits are reached |
 | Kubernetes | Hold | Not justified at this scale |
 | Redis | Hold | No need for cache/queue in MVP 1 |
+| `ocr-struk` (own repository: Python, FastAPI, RapidOCR `rapidocr-onnxruntime`, CPU) | Trial | Self-hosted OCR for photo entry, called by the API over HTTP; optional locally, faked in tests (ADR-0035) |

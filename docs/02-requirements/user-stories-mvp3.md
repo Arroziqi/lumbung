@@ -2,9 +2,9 @@
 id: US-MVP3
 title: User Stories and Acceptance Criteria — MVP 3
 status: Accepted
-version: 1.0.0
+version: 1.1.0
 owner: Product Owner
-last_updated: 2026-12-06
+last_updated: 2026-12-17
 related: [PRD-MVP3, SRS-MVP3, US-MVP2]
 ---
 
@@ -179,11 +179,27 @@ Satisfies: SRS-NTF-001..004, SRS-CHT-016, BR-038 · Priority: Must
 | AC-049-5 | — | Budi sends `/pengingat` | his switches with buttons; tapping one changes it |
 | AC-049-6 | all switches off (default) | — | nothing is sent except the weekly recap |
 
+## E17 — Photo entry
+
+### US-050 — Record an expense from a photo
+**As a** member **I want** to pick a receipt or a transfer/QRIS screenshot and add a word
+like "bensin" **so that** I don't type the amount again.
+Satisfies: SRS-PHO-001..005, BR-039 · Priority: Must
+
+| AC | Given | When | Then |
+| -- | ----- | ---- | ---- |
+| AC-050-1 | a QRIS proof "Total Bayar Rp100.000", "17 Des 2026", merchant "SPBU PERTAMINA" | Budi picks it, types caption `bensin`, taps **Baca foto** | the form shows item "bensin", Rp100.000, 17 Des 2026, description the merchant; nothing saved until **Simpan** |
+| AC-050-2 | a shop receipt with three item rows and TOTAL | Ani picks it without a caption | three items with their prices, the receipt total checked (BR-020) |
+| AC-050-3 | a transfer proof Rp150.000 | caption `beras 5kg 100rb` and `telur 1kg 40rb` on two lines | the two items (Rp140.000) and a warning that the stated total Rp150.000 differs (BR-021) |
+| AC-050-4 | a photo with no amount read | **Baca foto** | "Tidak ada nominal yang terbaca" and **Tulis sendiri** opens the text mode with the read text |
+| AC-050-5 | the OCR service is off | **Baca foto** | "Pembaca foto sedang tidak aktif" and the text mode is offered |
+
 ---
 
 ## Change log
 
 | Version | Date | Change |
 | ------- | ---- | ------ |
+| 1.1.0 | 2026-12-17 | US-050 photo entry (D3-15). |
 | 1.0.0 | 2026-12-06 | Accepted by the Product Owner. |
 | 0.1.0 | 2026-12-06 | First draft from SRS MVP 3 0.1.0. |

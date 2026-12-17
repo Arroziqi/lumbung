@@ -23,14 +23,14 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 3 | PRODUCT-VISION | [Vision and roadmap](01-product/vision-and-roadmap.md) | Accepted | 1.3.0 |
 | 3 | PRD-MVP1 | [PRD — MVP 1](01-product/prd-mvp1.md) | Accepted | 1.4.0 |
 | 3 | PRD-MVP2 | [PRD — MVP 2](01-product/prd-mvp2.md) | Accepted | 1.2.0 |
-| 3 | PRD-MVP3 | [PRD — MVP 3](01-product/prd-mvp3.md) | Accepted | 1.0.0 |
-| 3 | GLOSSARY | [Glossary](01-product/glossary.md) | Accepted | 1.6.0 |
+| 3 | PRD-MVP3 | [PRD — MVP 3](01-product/prd-mvp3.md) | Accepted | 1.1.0 |
+| 3 | GLOSSARY | [Glossary](01-product/glossary.md) | Accepted | 1.7.0 |
 | 4 | SRS-MVP1 | [SRS — MVP 1](02-requirements/srs-mvp1.md) | Accepted | 1.6.1 |
 | 4 | SRS-MVP2 | [SRS — MVP 2](02-requirements/srs-mvp2.md) | Accepted | 1.3.1 |
-| 4 | SRS-MVP3 | [SRS — MVP 3](02-requirements/srs-mvp3.md) | Accepted | 1.0.0 |
+| 4 | SRS-MVP3 | [SRS — MVP 3](02-requirements/srs-mvp3.md) | Accepted | 1.1.0 |
 | 4 | US-MVP1 | [User stories — MVP 1](02-requirements/user-stories-mvp1.md) | Accepted | 1.4.0 |
 | 4 | US-MVP2 | [User stories — MVP 2](02-requirements/user-stories-mvp2.md) | Accepted | 1.1.0 |
-| 4 | US-MVP3 | [User stories — MVP 3](02-requirements/user-stories-mvp3.md) | Accepted | 1.0.0 |
+| 4 | US-MVP3 | [User stories — MVP 3](02-requirements/user-stories-mvp3.md) | Accepted | 1.1.0 |
 | 5 | DOMAIN-MODEL | [Domain model](04-domain/domain-model.md) | Living | 1.4.0 |
 | 5 | BUDGET-ENGINE | [Budget engine](04-domain/budget-engine.md) | Accepted | 1.1.0 |
 | 6 | API-CONTRACT | [OpenAPI contract](../contracts/openapi/openapi.yaml) | Living | 1.12.0 |
@@ -39,11 +39,11 @@ development. Rank and conflict rules: [constitution §2](00-governance/constitut
 | 7 | ARCH-BACKEND | [Backend architecture](03-architecture/backend-architecture.md) | Accepted | 1.1.1 |
 | 7 | ARCH-FRONTEND | [Frontend architecture](03-architecture/frontend-architecture.md) | Accepted | 1.3.0 |
 | 7 | ARCH-CROSS-CUTTING | [Cross-cutting concerns](03-architecture/cross-cutting-concerns.md) | Accepted | 1.2.1 |
-| 7 | TECH-RADAR | [Tech radar](03-architecture/tech-radar.md) | Accepted | 1.8.0 |
+| 7 | TECH-RADAR | [Tech radar](03-architecture/tech-radar.md) | Accepted | 1.9.0 |
 | 7 | API-GUIDELINES | [API guidelines](06-api/api-guidelines.md) | Accepted | 1.5.0 |
 | 7 | UX-SPEC | [UX specification](07-design/ux-specification.md) | Accepted | 1.1.1 |
 | 7 | UX-SPEC-MVP2 | [UX specification — MVP 2 additions](07-design/ux-specification-mvp2.md) | Accepted | 1.2.1 |
-| 7 | UX-SPEC-MVP3 | [UX specification — MVP 3 additions](07-design/ux-specification-mvp3.md) | Accepted | 1.0.0 |
+| 7 | UX-SPEC-MVP3 | [UX specification — MVP 3 additions](07-design/ux-specification-mvp3.md) | Accepted | 1.1.0 |
 | 7 | DESIGN-SYSTEM | [Design system](07-design/design-system.md) | Accepted | 1.5.0 |
 | 7 | DESIGN | [Design tokens + prototype](../design/README.md) | Accepted | 2.2.0 |
 | 7 | TEST-STRATEGY | [Testing strategy](08-quality/testing-strategy.md) | Accepted | 1.12.0 |

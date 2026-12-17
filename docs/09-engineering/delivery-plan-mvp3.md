@@ -77,6 +77,15 @@ item history; reminders need both.
 | M15.2 | Timed reminders (menu, shopping) with catch-up within the day | test-clock tests for AC-049-1, 2, 4 |
 | M15.3 | Crossing alerts from ledger events, hourly safety check | tests for AC-049-3; Playwright **E2E-22** (switch on in Profil, cross the target, the alert reaches the fake Bot API once) |
 
+### M17 — Photo entry (D3-15, added 2026-12-17)
+
+Independent of M12–M16; the Product Owner asked for it before them.
+
+| PR | Work | Done when |
+| -- | ---- | --------- |
+| M17.1 | ADR-0035; capture `domain/photo` (BR-039, one function per step), OCR client and fake, `parseEntryPhoto` (contract), S-06 mode **Foto** | BR-039 table tests (PH-*), client tests against a fake server, integration test through HTTP; Playwright **E2E-23** |
+| M17.2 | Telegram photos with a caption (SRS-PHO-006): download through the Bot API, the same use case, bot replies as for text | chat tests with the fake Bot API |
+
 ### M16 — Hardening
 
 | PR | Work | Done when |
@@ -96,12 +105,14 @@ item history; reminders need both.
 | E2E-19 | A finding on Ringkasan → Dari mana angka ini? → Sembunyikan → gone after reload |
 | E2E-20 | Plan two days → Buat daftar belanja → record a purchase → its line ticked |
 | E2E-21 | Monthly plan item 3× → a purchase ticks one → totals update |
+| E2E-23 | S-06 **Foto**: a QRIS proof with caption `bensin` → form filled → saved; a photo with nothing read → text mode |
 | E2E-22 | Switch on the target alert in Profil → cross the target → one alert at the fake Bot API |
 
 ## Progress
 
 | Date | Note |
 | ---- | ---- |
+| 2026-12-17 | M17.1 (branch `feat/capture-photo-entry`, D3-15 added by the Product Owner): ADR-0035 (Proposed); capture `domain/photo` (BR-039, one function per step), OCR client for `ocr-struk` and the test-mode fake (`OCR_FAKE`), `parseEntryPhoto` (contract 1.23.0, 503 `ocr_unavailable`; kernel `apperr.Unavailable`), config `OCR_URL`/`OCR_FAKE`; web S-06 mode **Foto** (photo shrunk to 1600 px JPEG, caption, "Tulis sendiri" fallback). Tests: BR-039 table tests, client tests against a fake ocr-struk, `TestParsePhoto_*` through HTTP (AC-050-1..5, authorization, contract), Playwright **E2E-23**. Checked by hand against the real `ocr-struk` with sample images. Not done: Telegram photos (M17.2). |
 | 2026-12-06 | M12.3 (branch `feat/budget-period`): kernel `calendar.Period` is a date range `[Start, End]` keyed by `Start` (`Month`, `PeriodOf`, `NextDayOn`); budgeting migration 0003 (budgets keyed by `period_start` with `period_end`, `period_changes`, allocation `superseded_at`); `Timeline` with `ChangeStartDay` and `SuggestedBudget` (BR-033); `GET`/`PUT /budget-period`, `DELETE /budget-period/pending-change` (owner), period path values `YYYY-MM-DD` or `YYYY-MM`, 422 `not_period_start`, `period_start`/`period_end` on budgets (contract 1.21.0); `PeriodReader` contract for M12.4; corrections use the household's period. OQ-30 raised, recommendation (a) implemented. Reporting, capture and the web still use calendar months (M12.4). Tests: golden vectors TV-013..TV-018 (TV-001..TV-012 unchanged), `TestPeriods_US040` (AC-040-1..3, 5, 6 through HTTP), `TestPeriods_Authorization`, `TestMigration0003_PeriodKeys`; migration up and down run on a copy of the Product Owner's data (3 budgets, every amount, revision and target identical). |
 | 2026-12-06 | M12.2 (branch `feat/income-chat`): ledger `IncomeReader` and `HistoryReader.Income`, `TransactionWriter.RecordIncome`/`UpdateIncome`; reporting `savings` on the dashboard (income, spending, net, rate; contract 1.20.0) and on `OverviewReader`; capture parser `ParseIncome`/`LooksLikeIncome` (BR-036), chat income with **Batalkan**, "Ini pemasukan?" with **Pemasukan**/**Pengeluaran**, income corrections, `sisa uang`/`pemasukan bulan ini` (SRS-CHT-015); web S-05 **Pemasukan & sisa** with the empty state and **Catat pemasukan**. SRS MVP 3 1.0.1 (BR-036 made precise). Tests: parser and chat unit tests, `TestChat_Income_US039`, `TestChat_SavingsQuestion_US041`, `TestDashboard_Savings_US041`, Playwright E2E-16b. |
 | 2026-12-06 | M12.1 (branch `feat/ledger-income`): ledger migration 0006 (`kind`, income `type` with no items, defaults Gaji/Usaha/Lainnya), `POST /incomes`, `kind` and `type` filters, `income_amount` in the list summary, `amount` on income updates (contract 1.19.0); spending reads filter `type = 'expense'`; web S-06 type switch and income form, S-08 income rows and **Jenis** filter, S-09 income detail, S-14 tabs. Tests: `TestLedger_Income` (income never in spending: Actual, ByDay, ByCategory, Recent, TopItems, events), unit tests, Playwright **E2E-16**. |

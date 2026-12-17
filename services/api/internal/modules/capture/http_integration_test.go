@@ -59,7 +59,7 @@ func newChatEnv(t *testing.T, chat capture.ChatConfig) *env {
 }
 
 // newChatEnvAt is newChatEnv with the modules' clock (the weekly recap moves it).
-func newChatEnvAt(t *testing.T, chat capture.ChatConfig, clk clock.Clock) *env {
+func newChatEnvAt(t *testing.T, chat capture.ChatConfig, clk clock.Clock, ocr ...capture.OCRConfig) *env {
 	t.Helper()
 	pool := dbtest.New(t, identity.Migrations(), household.Migrations(), ledger.Migrations(), budgeting.Migrations(), capture.Migrations())
 	keys, err := auth.NewKeyring(auth.GenerateKey(), "")
@@ -78,6 +78,7 @@ func newChatEnvAt(t *testing.T, chat capture.ChatConfig, clk clock.Clock) *env {
 	capt := capture.New(capture.Deps{
 		UoW: uow, Bus: bus, Clock: clk, Tokens: e.tokens, Members: house.Resolver(), History: led.History(), Writer: led.Writer(),
 		Households: house.Primary(), Users: ident.Directory(), Overview: rep.Overview(), Recaps: rep.Recap(), WebBaseURL: "http://web.test", Chat: chat,
+		OCR: firstOCR(ocr),
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	e.capt = capt
@@ -94,6 +95,14 @@ func newChatEnvAt(t *testing.T, chat capture.ChatConfig, clk clock.Clock) *env {
 	}))
 	t.Cleanup(e.h.Close)
 	return e
+}
+
+// firstOCR is the photo entry configuration of a test env (none = off).
+func firstOCR(c []capture.OCRConfig) capture.OCRConfig {
+	if len(c) == 0 {
+		return capture.OCRConfig{}
+	}
+	return c[0]
 }
 
 func (e *env) user(name string) (ids.ID, string) {
@@ -202,7 +211,8 @@ type draft struct {
 	}
 	CategoryID      *string `json:"category_id"`
 	TransactionDate string  `json:"transaction_date"`
-	TotalAmount     int64   `json:"total_amount"`
+	Description     *string
+	TotalAmount     int64 `json:"total_amount"`
 	Issues          []struct{ Code string }
 	Notes           []struct{ Code string }
 	Warnings        []struct {
@@ -343,7 +353,10 @@ func TestCapture_ContractCoverage(t *testing.T) {
 	t.Run("telegram matrix", TestTelegramLink_Authorization)
 	t.Run("telegram flow", TestTelegramLink_Flow)
 	t.Run("telegram unavailable", TestTelegramLink_Unavailable)
-	for _, op := range []string{"parseEntry", "startImport", "getImport", "previewImport", "confirmImport", "getTelegramLink", "createTelegramLinkCode", "unlinkTelegram", "updateTelegramLink"} {
+	t.Run("photo matrix", TestParsePhoto_Authorization)
+	t.Run("photo reading", TestParsePhoto_US050)
+	t.Run("photo off", TestParsePhoto_Off)
+	for _, op := range []string{"parseEntry", "parseEntryPhoto", "startImport", "getImport", "previewImport", "confirmImport", "getTelegramLink", "createTelegramLinkCode", "unlinkTelegram", "updateTelegramLink"} {
 		if !contracttest.Covered(op) {
 			t.Errorf("operation %s has no contract-checked response", op)
 		}

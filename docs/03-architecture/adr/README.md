@@ -48,6 +48,7 @@ ADRs (process: ADR-0001, template: `0000-template.md`, skill: `architecture-deci
 | [0032](0032-planning-module.md) | New planning module for recipes, meal plans and shopping | Accepted |
 | [0033](0033-chat-reminders.md) | Reminders by chat through capture's outbox and job runner | Accepted |
 | [0034](0034-rule-based-insights.md) | Rule-based insights and the forecast in reporting | Accepted |
+| [0035](0035-photo-entry-with-self-hosted-ocr.md) | Photo entry through a self-hosted OCR service | Proposed |
 
 ADR-0001..0013 were accepted by the Product Owner on 2026-11-25; ADR-0014 on the same day (choice of design approach); ADR-0017, ADR-0018 and ADR-0019 on 2026-11-29; ADR-0020 and ADR-0021 on 2026-11-30; ADR-0022, ADR-0023 and ADR-0024 on 2026-12-01; ADR-0025..ADR-0028 on 2026-12-02; ADR-0029 and ADR-0030 on 2026-12-03 (decided with the M9 plan); ADR-0031..ADR-0034 on 2026-12-06 (MVP 3 planning). New ADRs start as `Proposed`. An Accepted ADR can be superseded
 by a new ADR, never edited in meaning.

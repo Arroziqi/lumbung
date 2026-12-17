@@ -65,6 +65,7 @@ export default defineConfig({
         TEST_CLOCK, // the E2E date, ADR-0022 (APP_ENV=test only)
         TELEGRAM_FAKE: 'true', // fake Bot API inside the API, ADR-0029 (APP_ENV=test only)
         TELEGRAM_BOT_TOKEN: '',
+        OCR_FAKE: 'true', // photo entry reads fixtures by file name, ADR-0035 (APP_ENV=test only)
       },
     },
     {

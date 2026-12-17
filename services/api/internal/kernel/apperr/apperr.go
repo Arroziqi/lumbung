@@ -20,6 +20,8 @@ const (
 	KindConflict
 	KindBadRequest
 	KindRateLimited
+	// KindUnavailable is a dependency that is off or not answering (503).
+	KindUnavailable
 )
 
 // FieldError describes one invalid field.
@@ -76,6 +78,14 @@ func Unauthenticated(code string) *Error {
 func Conflict(code, msg string) *Error   { return newErr(KindConflict, code, msg) }
 func BadRequest(code, msg string) *Error { return newErr(KindBadRequest, code, msg) }
 func RateLimited() *Error                { return newErr(KindRateLimited, "rate_limited", "too many requests") }
+
+// Unavailable is a dependency that is off, failing or too slow (503, e.g.
+// ocr_unavailable, ADR-0035); the cause is logged, never returned to clients.
+func Unavailable(code string, cause error) *Error {
+	e := newErr(KindUnavailable, code, "service unavailable")
+	e.Err = cause
+	return e
+}
 
 // RateLimitedFor returns rate_limited with a Retry-After hint.
 func RateLimitedFor(d time.Duration) *Error {

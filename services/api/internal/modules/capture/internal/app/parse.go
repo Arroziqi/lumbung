@@ -63,11 +63,21 @@ func (uc ParseEntry) Execute(ctx context.Context, a actor.Actor, text string) ([
 	case n > parser.MaxTextLen:
 		return nil, apperr.Validation(apperr.FieldError{Field: "text", Code: "too_long"})
 	}
+	return uc.parse(ctx, a, text, uc.today(a))
+}
+
+// today is today in the actor's household timezone.
+func (uc ParseEntry) today(a actor.Actor) calendar.Date {
 	loc := a.Timezone
 	if loc == nil {
 		loc = time.UTC
 	}
-	today := calendar.Today(uc.Clock.Now(), loc)
+	return calendar.Today(uc.Clock.Now(), loc)
+}
+
+// parse loads the snapshot and parses valid text against today (also used by
+// ParsePhoto).
+func (uc ParseEntry) parse(ctx context.Context, a actor.Actor, text string, today calendar.Date) ([]parser.Draft, error) {
 	h, err := uc.History.Snapshot(ctx, a.HouseholdID, a.UserID, today.AddDays(-HistoryWindowDays))
 	if err != nil {
 		return nil, err

@@ -29,6 +29,7 @@ var statusOf = map[apperr.Kind]int{
 	apperr.KindConflict:        http.StatusConflict,
 	apperr.KindBadRequest:      http.StatusBadRequest,
 	apperr.KindRateLimited:     http.StatusTooManyRequests,
+	apperr.KindUnavailable:     http.StatusServiceUnavailable,
 	apperr.KindInternal:        http.StatusInternalServerError,
 }
 

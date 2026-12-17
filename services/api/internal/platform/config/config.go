@@ -50,6 +50,11 @@ type Config struct {
 	// TelegramFake serves a fake Bot API inside the API and points the bot at it
 	// (APP_ENV=test only; E2E, ADR-0020).
 	TelegramFake bool
+	// OCRURL is the base URL of the self-hosted OCR service (ADR-0035); empty = photo
+	// entry off.
+	OCRURL string
+	// OCRFake reads photos with the built-in fake OCR (APP_ENV=test only, ADR-0035).
+	OCRFake bool
 }
 
 // ChatEnabled reports whether the Telegram bot runs.
@@ -73,6 +78,7 @@ func load(get func(string) string) (Config, error) {
 
 		TelegramBotToken: strings.TrimSpace(get("TELEGRAM_BOT_TOKEN")),
 		TelegramAPIBase:  strings.TrimRight(or(get("TELEGRAM_API_BASE"), "https://api.telegram.org"), "/"),
+		OCRURL:           strings.TrimRight(strings.TrimSpace(get("OCR_URL")), "/"),
 	}
 	switch c.Env {
 	case EnvDev, EnvTest, EnvProd:
@@ -114,6 +120,14 @@ func load(get func(string) string) (Config, error) {
 		errs = append(errs, errors.New("TELEGRAM_FAKE must be true or false"))
 	} else if c.TelegramFake && c.Env != EnvTest {
 		errs = append(errs, fmt.Errorf("TELEGRAM_FAKE is allowed only with APP_ENV=test, got APP_ENV=%q", c.Env))
+	}
+	if c.OCRFake, err = strconv.ParseBool(or(get("OCR_FAKE"), "false")); err != nil {
+		errs = append(errs, errors.New("OCR_FAKE must be true or false"))
+	} else if c.OCRFake && c.Env != EnvTest {
+		errs = append(errs, fmt.Errorf("OCR_FAKE is allowed only with APP_ENV=test, got APP_ENV=%q", c.Env))
+	}
+	if c.OCRURL != "" && !strings.HasPrefix(c.OCRURL, "https://") && !strings.HasPrefix(c.OCRURL, "http://") {
+		errs = append(errs, errors.New("OCR_URL must be an http(s) URL"))
 	}
 	if !strings.HasPrefix(c.TelegramAPIBase, "https://") && !strings.HasPrefix(c.TelegramAPIBase, "http://") {
 		errs = append(errs, errors.New("TELEGRAM_API_BASE must be an http(s) URL"))
